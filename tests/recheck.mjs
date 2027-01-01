@@ -17,6 +17,7 @@ import { compare } from '../scripts/compare.mjs'
 // runner and playback sequence. Neither the working tree nor HEAD changes.
 const task = process.argv[2]
 const measurements = {
+  live: ['p95', 'commitP95', 'maxGap', 'drawn', 'missed', 'underruns'],
   'live-cuts': [
     'p95',
     'maxGap',
