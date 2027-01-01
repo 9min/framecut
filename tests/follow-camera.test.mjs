@@ -1,0 +1,121 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { blank, clip, edit, validate } from '../src/model.ts'
+import { cameraRun } from '../src/multicam.ts'
+import { projectMic } from '../src/camera-mic.ts'
+import { followPlan } from '../src/camera-audio.ts'
+import { audioPlan } from '../src/audio-plan.ts'
+import { plan } from '../src/commands.ts'
+import { parseCommands } from '../src/quick.ts'
+
+const p = blank()
+p.assets = ['a', 'b', 'c', 'd'].map((id) => ({
+  id,
+  name: id + '.mp4',
+  kind: 'video',
+  frames: 350,
+  hasSound: id !== 'd',
+  info: { channels: 2 },
+}))
+const master = {
+  ...clip(p.assets[0], 36),
+  offset: 21,
+  len: 240,
+  gain: -2,
+  volume: [
+    { frame: 21, db: -6 },
+    { frame: 110, db: 6 },
+  ],
+  fadeIn: { a: 21, b: 90, curve: 'smooth' },
+  fadeOut: { a: 140, b: 261 },
+}
+p.clips = [master]
+const angles = [
+  { id: 'a', delta: 0 },
+  { id: 'b', delta: 3, drift: { a: 21, b: 260, change: 6 } },
+  { id: 'c', delta: -39 },
+  { id: 'd', delta: 0 },
+]
+const cuts = [36, 76, 136, 196].map((frame, i) => ({ frame, camera: i + 1 }))
+const q = edit(p, { type: 'multicam', angles, id: master.id, cuts })
+const id = q.clips[1].id
+const op = { type: 'followCameraAudio', id, on: true }
+const on = validate(JSON.parse(JSON.stringify(edit(q, op))))
+const sounds = (p) =>
+  audioPlan(p, 0, 400)
+    .block(0, 400)
+    .map((e) => e.clip)
+    .sort((a, b) => a.start - b.start)
+const mics = (p) => sounds(p).map((c) => c.asset)
+test('follow the pictured camera across a run, use the reference when a shot has no mic', () => {
+  assert.deepEqual(mics(q), ['a', 'a', 'a', 'a'])
+  assert.deepEqual(mics(on), ['a', 'b', 'c', 'a'])
+  assert.deepEqual(cameraRun(on, on.clips[3]).cuts, cuts)
+  const { changes } = plan(q, [op])
+  assert.match(changes[0], /4컷.*기준 소리 대체 1컷/)
+  assert.deepEqual(mics(parseCommands(on, id, 78, '멀티캠 기준 소리 유지').project), mics(q))
+  assert.deepEqual(mics(parseCommands(q, id, 78, '카메라 따라 소리 전환').project), mics(on))
+  assert.throws(() => edit(edit(q, { type: 'lock', lane: 'V1' }), op), /잠금/)
+  assert.throws(() => edit(q, { type: 'change', id, patch: { followAudio: true } }))
+  assert.throws(() => edit(p, { ...op, id: master.id }), /멀티캠/)
+  assert.throws(() => validate({ ...p, clips: [{ ...master, followAudio: true }] }), /멀티캠/)
+  const alt = on.clips[1]
+  assert.equal(projectMic(alt, { ...p.assets[1], frames: 110 }), alt)
+  assert.equal(followPlan(on, alt).fallback, 1)
+})
+test('audio drift, automation and fades use the same clock after nesting, detach, split and flatten', () => {
+  const clips = sounds(on)
+  const b = clips[1],
+    c = clips[2]
+  assert.equal(b.clock.from, 100 * (1 + 6 / 239))
+  assert.ok(Math.abs(b.clock.lo - (64 + (40 * 6) / 239)) < 1e-8)
+  for (const x of [b, c]) {
+    const base = x.start - master.start + master.offset
+    assert.equal(x.volume[0].frame - x.offset, master.volume[0].frame - base)
+    assert.equal(x.fadeIn.a - x.offset, master.fadeIn.a - base)
+    assert.equal(x.fadeOut.b - x.offset, master.fadeOut.b - base)
+  }
+  const nested = edit(on, { type: 'nest', ids: on.clips.map((c) => c.id) })
+  const split = edit(on, { type: 'splitStereo', id })
+  const detached = edit(on, { type: 'detachAudio', id })
+  const flat = edit(on, { type: 'flattenCamera', id })
+  assert.deepEqual(mics(nested), mics(on))
+  assert.deepEqual(mics(flat), mics(on))
+  assert.ok(flat.clips.every((c) => !c.followAudio && !c.rig))
+  for (const sound of [sounds(nested)[1], flat.clips[5], detached.clips.at(-1), ...split.clips.slice(-2)])
+    for (const k of ['asset', 'len', 'offset', 'clock', 'fadeIn', 'fadeOut', 'volume', 'gain'])
+      assert.deepEqual(sound[k], b[k])
+})
+test('camera replacements and rolled edit points change the mic without creating extra tracks', () => {
+  const rolled = edit(on, { type: 'cameraRoll', id, frame: 85, delta: 4 })
+  assert.deepEqual(
+    sounds(rolled).map((c) => c.start),
+    [36, 80, 136, 196],
+  )
+  const replaced = edit(rolled, { type: 'cameraReplace', id, frame: 90, camera: 3 })
+  assert.deepEqual(mics(replaced), ['a', 'c', 'a'])
+  assert.deepEqual(
+    replaced.clips.map((c) => c.lane),
+    ['V1', 'V1', 'V1'],
+  )
+  const listen = edit(on, { type: 'cameraAudio', id, cameras: [1], listen: 1 })
+  assert.ok(listen.clips.slice(0, 4).every((x) => x.muted && !x.followAudio))
+  assert.deepEqual(mics(listen), ['a'])
+})
+test('a silent first camera leaves real gaps on flatten and can be restored after changing the mix', () => {
+  const silent = structuredClone(on)
+  silent.assets[0].hasSound = false
+  const gain = edit(silent, { type: 'change', id, patch: { audioChannels: 'left' } })
+  assert.deepEqual(mics(gain), ['b', 'c'])
+  const flat = edit(gain, { type: 'flattenCamera', id })
+  assert.deepEqual(mics(flat), mics(gain))
+  const run = edit(silent, { type: 'flattenCamera', id })
+  assert.deepEqual(
+    run.clips.slice(4).map((c) => [c.asset, c.start, c.len]),
+    [
+      ['b', 76, 60],
+      ['c', 136, 60],
+    ],
+  )
+  assert.deepEqual(mics(edit(silent, { ...op, on: false })), [])
+})

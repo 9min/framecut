@@ -1,3 +1,4 @@
+import { soundSource } from './camera-mic.ts'
 import type { Clip, Project } from './model.ts'
 import { setFade, type Fade, type FadeShape } from './fades.ts'
 import { activeBus } from './mixer.ts'
@@ -20,9 +21,7 @@ function same(fade: Fade | undefined, from: number, frames: number) {
 export function crossfadeInfo(p: Project, clips: Clip[]) {
   if (
     clips.length !== 2 ||
-    clips.some(
-      (c) => c.clock?.from === 0 || !(c.sequence || p.assets.find((a) => a.id === c.asset)?.hasSound),
-    )
+    clips.some((c) => c.clock?.from === 0 || !(c.sequence || soundSource(p, c)?.hasSound))
   )
     return
   const [left, right] = clips[0].start < clips[1].start ? clips : [clips[1], clips[0]]

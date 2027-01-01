@@ -62,7 +62,11 @@ export function FlattenFields({
           ))}
           <div className="flatten-mic">
             <AudioLines size={14} />
-            {data.lane ? '기준 음향 → ' + data.lane + ' 한 클립' : '기존 오디오 트랙 유지'}
+            {data.lane
+              ? item.followAudio
+                ? '컷별 마이크 → ' + data.lane
+                : '기준 음향 → ' + data.lane + ' 한 클립'
+              : '기존 오디오 트랙 유지'}
           </div>
           {!!data.synced && <small>보조 카메라 {data.synced}대의 두 지점 싱크를 배속에 유지합니다.</small>}
           <small>

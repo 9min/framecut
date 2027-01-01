@@ -24,6 +24,7 @@ const total = (key) => results.reduce((s, r) => s + r[key], 0)
 const pairs = proxy.before.samples.map((ms, i) => [ms, proxy.after.samples[i]])
 const max = Math.ceil(Math.max(...pairs.flat()) / 50) * 50
 const labels = {
+  'follow-camera': '멀티캠 마이크 전환, 240프레임과 WAV·AAC, 일반 컷으로 변환한 음향 비교',
   'split-stereo': '인터뷰 마이크를 두 트랙으로 분리, 좌우 음량 대조, 채팅과 MCP 미리보기',
   'audio-channels': '마이크 채널 선택과 교환, 파형, 분리 후 복원과 WAV·MP4의 주파수 대조',
   'queue-recovery': '탭을 닫은 뒤 대기열의 컷과 출력 설정 복구, 탭 간 중복과 자동 다운로드 방지',

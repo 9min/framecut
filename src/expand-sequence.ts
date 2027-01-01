@@ -1,3 +1,4 @@
+import { soundingClip } from './camera-mic.ts'
 import { hasTone } from './tone.ts'
 import { duration, stop, tc, type Clip, type Project } from './model.ts'
 import type { Fade } from './fades.ts'
@@ -166,7 +167,7 @@ export function expansion(p: Project, clipId: string) {
       }
     }
     if (c.exit && !sourceIds.has(c.exit.target)) c.exit = undefined
-    if (!isText(c.lane) && (c.sequence || audible.has(c.asset)))
+    if (!isText(c.lane) && (c.sequence || audible.has(c.followAudio ? soundingClip(p, c).asset : c.asset)))
       Object.assign(c, audioSettings(next, child, entry, c, a))
     return c
   })

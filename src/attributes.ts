@@ -1,3 +1,4 @@
+import { soundSource } from './camera-mic.ts'
 import { isAudio as isAudioTrack, isVideo, isText } from './tracks.ts'
 import type { Clip, Project } from './model.ts'
 import { axes, pose, type Point } from './motion.ts'
@@ -32,7 +33,7 @@ export function eligible(p: Project, c: Clip, field: Field) {
     case 'audio':
     case 'volume':
     case 'fades':
-      return c.clock?.from !== 0 && (!!c.sequence || !!p.assets.find((x) => x.id === c.asset)?.hasSound)
+      return c.clock?.from !== 0 && (!!c.sequence || !!soundSource(p, c)?.hasSound)
     case 'title':
       return isText(c.lane)
     default:

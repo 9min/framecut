@@ -1,13 +1,26 @@
 import { useMemo, useState } from 'react'
 import { AudioLines, Check, Volume2, VolumeX } from 'lucide-react'
 import { type Clip, type Project, tc } from './model.ts'
-import { cameraAudio, microphoneOptions, type CameraAudioEdit } from './camera-audio.ts'
+import { cameraAudio, followPlan, type FollowCameraEdit, type CameraAudioEdit } from './camera-audio.ts'
 import { Modal } from './ui.tsx'
 import './camera-audio.css'
 
-type Props = { p: Project; item: Clip; apply: (op: CameraAudioEdit) => boolean; close: () => void }
+type Props = {
+  p: Project
+  item: Clip
+  apply: (op: CameraAudioEdit | FollowCameraEdit) => boolean
+  close: () => void
+}
 export function CameraAudio({ p, item, apply, close }: Props) {
-  const { options, first, end, run } = useMemo(() => microphoneOptions(p, item), [p, item])
+  const {
+    options,
+    first,
+    end,
+    run,
+    issue: followIssue,
+    fallback,
+    silent,
+  } = useMemo(() => followPlan(p, item), [p, item])
   const [picked, select] = useState(() => options.filter((x) => x.span).map((x) => x.number))
   const [listen, hear] = useState(0)
   const op: CameraAudioEdit = { type: 'cameraAudio', id: item.id, cameras: picked, listen }
@@ -31,7 +44,40 @@ export function CameraAudio({ p, item, apply, close }: Props) {
             {tc(first.start)} – {tc(end)}
           </time>
         </div>
-        <p>카메라마다 한 트랙으로 가져옵니다. 전환점에서 소리를 자르지 않습니다.</p>
+        <div className="mic-follow">
+          <div>
+            <b>
+              {item.followAudio
+                ? '화면에 따라 마이크 전환'
+                : item.muted
+                  ? '내장 마이크 꺼짐'
+                  : '1번 마이크 고정'}
+            </b>
+            <button
+              className="secondary"
+              disabled={
+                !!(
+                  p.locks[item.lane] ||
+                  p.muted[item.lane] ||
+                  item.disabled ||
+                  (!item.followAudio && followIssue)
+                )
+              }
+              onClick={() => {
+                if (apply({ type: 'followCameraAudio', id: item.id, on: !item.followAudio })) close()
+              }}
+            >
+              {item.followAudio ? '1번 마이크 고정' : '화면에 따라 전환'}
+            </button>
+          </div>
+          <small>{followIssue || '화면에 맞춰 마이크를 바꾸면 녹음이 부족한 컷은 1번을 사용합니다.'}</small>
+          {!followIssue && !!(fallback || silent) && (
+            <small>
+              화면에 따라 전환 시 · 1번 대체 {fallback}컷 · 무음 {silent}컷
+            </small>
+          )}
+        </div>
+        <p>별도 트랙에 녹음 가져오기 · 전환점에서 자르지 않습니다.</p>
         <div className="mic-list">
           {options.map(({ number, span, asset, complete }) => {
             const yes = picked.includes(number)

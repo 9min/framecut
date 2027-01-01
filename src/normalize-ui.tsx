@@ -1,3 +1,4 @@
+import { soundSource } from './camera-mic.ts'
 import { useEffect, useState } from 'react'
 import { AudioLines, Check } from 'lucide-react'
 import { Modal, NumberBox } from './ui.tsx'
@@ -105,7 +106,7 @@ export function PeakPanel({ s, close }: { s: Session; close: () => void }) {
                 <div key={c.id}>
                   <span>
                     <AudioLines size={14} />
-                    <b>{project.assets.find((a) => a.id === c.asset)?.name}</b>
+                    <b>{soundSource(project, c)?.name}</b>
                     <small>
                       {c.lane} · {tc(c.start)}
                     </small>

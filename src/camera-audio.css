@@ -100,3 +100,29 @@ dialog:has(.mic-panel) {
   border-top: 1px solid #393b40;
   padding-top: 12px;
 }
+.mic-follow {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  background: #192524;
+  border: 1px solid #35504c;
+  border-radius: 8px;
+}
+.mic-follow > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: space-between;
+}
+.mic-follow b {
+  color: #95e1cf;
+  font-weight: 600;
+}
+.mic-follow button {
+  font-size: 12px;
+  min-height: 30px;
+}
+.mic-follow small {
+  color: #c6d7d4;
+}

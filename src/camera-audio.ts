@@ -1,31 +1,12 @@
 import { clip, stop, type Clip, type Project } from './model.ts'
 import { cameraRun } from './multicam.ts'
-import type { Angle } from './camera-time.ts'
+import { micSpan, projectMic } from './camera-mic.ts'
+export { micSpan } from './camera-mic.ts'
 import { activeBus } from './mixer.ts'
 import { changeTracks, isAudio, layout, nextLane } from './tracks.ts'
-import type { Clock } from './retime.ts'
+export type FollowCameraEdit = { type: 'followCameraAudio'; id: string; on: boolean }
 
 export type CameraAudioEdit = { type: 'cameraAudio'; id: string; cameras: number[]; listen?: number }
-
-// The picture picks whole frames. Audio uses one continuous mapping across
-// the full run, so drift never drops or repeats an entire video frame of PCM.
-export function micSpan(angle: Angle, first: Clip, end: number, frames: number) {
-  const d = angle.drift
-  const slope = d ? d.change / (d.b - d.a) : 0
-  const rate = 1 + slope
-  if (rate < 0.25 || rate > 4) return
-  const source = first.offset + angle.delta + slope * (first.offset - (d?.a ?? 0))
-  const a = Math.max(0, Math.ceil(-source / rate - 1e-8))
-  const b = Math.min(end - first.start, Math.floor((frames - source) / rate + 1e-8))
-  if (b <= a) return
-  const start = first.start + a
-  const len = b - a
-  const lo = Math.max(0, source + a * rate)
-  if (!d) return { start, len, offset: lo }
-  const hi = Math.min(frames, source + b * rate)
-  const clock: Clock = { lo, hi, duration: len, from: rate * 100, to: rate * 100, reverse: false }
-  return { start, len, offset: 0, clock }
-}
 
 export function microphoneOptions(p: Project, c: Clip) {
   if (!c.rig) throw Error('멀티캠을 적용한 컷을 선택하세요.')
@@ -39,6 +20,41 @@ export function microphoneOptions(p: Project, c: Clip) {
   return { first, end, run, options }
 }
 
+export function followPlan(p: Project, c: Clip) {
+  const preview = microphoneOptions(p, c)
+  const assets = new Map(preview.options.map(({ asset }) => [asset.id, asset]))
+  let fallback = 0,
+    silent = 0
+  for (const shot of preview.run) {
+    const mic = projectMic({ ...shot, followAudio: true }, shot.visual && assets.get(shot.visual.id))
+    if (shot.visual && mic.asset !== shot.visual.id) fallback++
+    if (!assets.get(mic.asset)?.hasSound) silent++
+  }
+  const issue =
+    c.disabled || p.locks[c.lane] || p.muted[c.lane]
+      ? '멀티캠 트랙의 잠금과 표시 상태를 확인하세요.'
+      : c.muted
+        ? '클립 음소거를 먼저 해제하세요. 별도 음원과 중복될 수 있습니다.'
+        : !preview.options.some((m) => m.span)
+          ? '이 구간에 녹음된 소리가 없습니다.'
+          : ''
+  return { ...preview, fallback, silent, issue }
+}
+export function followCameraAudio(p: Project, op: FollowCameraEdit) {
+  const c = p.clips.find((x) => x.id === op.id)
+  if (!c || typeof op.on !== 'boolean') throw Error('멀티캠 컷과 전환 방식을 확인하세요.')
+  const plan = followPlan(p, c)
+  if (plan.issue && (op.on || c.disabled || p.locks[c.lane] || p.muted[c.lane])) throw Error(plan.issue)
+  if (!!c.followAudio === op.on) throw Error('이미 같은 오디오 전환 방식입니다.')
+  const selected = new Set(plan.run)
+  return {
+    ...plan,
+    project: {
+      ...p,
+      clips: p.clips.map((x) => (selected.has(x) ? { ...x, followAudio: op.on || undefined } : x)),
+    },
+  }
+}
 export function cameraAudio(p: Project, op: CameraAudioEdit) {
   const c = p.clips.find((x) => x.id === op.id)
   if (!c) throw Error('멀티캠 컷을 찾지 못했습니다.')
@@ -93,7 +109,7 @@ export function cameraAudio(p: Project, op: CameraAudioEdit) {
   }
   if (listen) {
     const selected = new Set(run)
-    q.clips = q.clips.map((x) => (selected.has(x) ? { ...x, muted: true } : x))
+    q.clips = q.clips.map((x) => (selected.has(x) ? { ...x, muted: true, followAudio: undefined } : x))
   }
   return { project: q, rows, a: first.start, b: end }
 }

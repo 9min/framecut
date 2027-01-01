@@ -16,7 +16,13 @@ import { alignRecording, type RecordingEdit } from './recording.ts'
 import { addAdjustment, checkLayer, type AdjustmentEdit } from './adjustment.ts'
 import { validAngle, validSpan, sameAngle } from './camera-time.ts'
 import { flattenCamera, type FlattenCamera } from './flatten-camera.ts'
-import { cameraAudio, type CameraAudioEdit } from './camera-audio.ts'
+import { soundSource, soundingClip } from './camera-mic.ts'
+import {
+  cameraAudio,
+  followCameraAudio,
+  type FollowCameraEdit,
+  type CameraAudioEdit,
+} from './camera-audio.ts'
 import { checkAngles, cutCameras, type CameraEdit, type CameraRefine, type Angle } from './multicam.ts'
 import { channelModes, type ChannelMode } from './audio-channels.ts'
 import { checkVolume, volumeEdit, type VolumePoint, type VolumeEdit } from './volume.ts'
@@ -105,6 +111,7 @@ export type Clip = Tone & {
   asset: string
   visual?: Angle
   rig?: Angle[]
+  followAudio?: boolean
   adjustment?: true
   sequence?: string
   lane: Lane
@@ -325,6 +332,7 @@ export const actions = {
   take: '영상 테이크 교체',
   multicam: '멀티캠 편집',
   flattenCamera: '멀티캠을 일반 컷으로 변환',
+  followCameraAudio: '화면에 맞춰 오디오 전환',
   cameraAudio: '멀티캠 오디오 가져오기',
   cameraRoll: '멀티캠 전환점 이동',
   cameraReplace: '멀티캠 컷 교체',
@@ -346,6 +354,7 @@ export type Action =
   | CameraRefine
   | FlattenCamera
   | CameraAudioEdit
+  | FollowCameraEdit
   | TrackEdit
   | CaptionTrackEdit
   | SyncEdit
@@ -436,6 +445,10 @@ function validateTimeline(p: Project) {
       guard(c.clock && asset && asset.kind !== 'image' && !isText(c.lane), '속도 변경 대상을 확인하세요.')
       checkClock(c, asset.frames)
     }
+    guard(
+      c.followAudio === undefined || (typeof c.followAudio === 'boolean' && !!c.rig),
+      '오디오 전환은 멀티캠에서만 지원합니다.',
+    )
     if (c.rig !== undefined) {
       checkAngles(c, assets, c.rig)
       guard(!c.visual || c.rig.some((a) => sameAngle(a, c.visual!)), '멀티캠 원본을 확인하세요.')
@@ -450,16 +463,16 @@ function validateTimeline(p: Project) {
     validateExit(c)
     checkMotion(c)
     checkVolume(c.volume)
+    const audioSettings =
+      !!(c.volume || c.audioChannels) &&
+      (assets.get(c.asset)?.hasSound || c.rig?.some((a) => assets.get(a.id)?.hasSound))
     if (c.volume)
       guard(
-        (!!c.sequence || assets.get(c.asset)?.hasSound) && c.clock?.from !== 0,
+        (!!c.sequence || audioSettings) && c.clock?.from !== 0,
         '소리가 있는 클립에만 음량 키프레임을 설정할 수 있습니다.',
       )
     if (c.audioChannels !== undefined)
-      guard(
-        channelModes.includes(c.audioChannels) && !!assets.get(c.asset)?.hasSound,
-        '채널을 설정할 음향 원본을 선택하세요.',
-      )
+      guard(channelModes.includes(c.audioChannels) && audioSettings, '채널을 설정할 음향 원본을 선택하세요.')
     checkFade(c.fadeIn)
     checkFade(c.fadeOut)
     if (c.sequence !== undefined) {
@@ -597,12 +610,13 @@ export function edit(p: Project, a: Action): Project {
     case 'splitStereo':
     case 'detachAudio': {
       const source = find(a.id)
-      const pair = a.type === 'splitStereo' ? splitTargets(p, source) : undefined
+      const projected = soundingClip(p, source)
+      const pair = a.type === 'splitStereo' ? splitTargets(p, projected) : undefined
       const { lane, project } = pair
         ? { lane: pair.left, project: pair.project }
-        : audioTarget(p, source, a.type === 'detachAudio' ? a.lane : undefined)
-      const asset = p.assets.find((x) => x.id === source.asset)!
-      const { offset, len, clock, muted, gain, fadeIn, fadeOut, color, disabled } = source
+        : audioTarget(p, projected, a.type === 'detachAudio' ? a.lane : undefined)
+      const asset = p.assets.find((x) => x.id === projected.asset)!
+      const { offset, len, clock, muted, gain, fadeIn, fadeOut, color, disabled } = projected
       const sound = {
         ...clip(asset, source.start, lane),
         offset,
@@ -611,7 +625,7 @@ export function edit(p: Project, a: Action): Project {
         muted,
         gain,
         audioChannels: source.audioChannels,
-        volume: source.volume,
+        volume: projected.volume,
         fadeIn,
         fadeOut,
         color,
@@ -684,7 +698,7 @@ export function edit(p: Project, a: Action): Project {
     case 'volume': {
       const c = find(a.id)
       guard(
-        (!!c.sequence || p.assets.find((src) => src.id === c.asset)?.hasSound) && c.clock?.from !== 0,
+        (!!c.sequence || soundSource(p, c)?.hasSound) && c.clock?.from !== 0,
         '음향이 있는 클립을 선택하세요.',
       )
       update(c, { volume: volumeEdit(c, a) })
@@ -698,10 +712,7 @@ export function edit(p: Project, a: Action): Project {
     }
     case 'fade': {
       const c = find(a.id)
-      guard(
-        !!c.sequence || p.assets.find((src) => src.id === c.asset)?.hasSound,
-        '음향이 있는 클립을 선택하세요.',
-      )
+      guard(!!c.sequence || soundSource(p, c)?.hasSound, '음향이 있는 클립을 선택하세요.')
       update(c, setFade(c, a))
       break
     }
@@ -763,6 +774,7 @@ export function edit(p: Project, a: Action): Project {
           'clock' in a.patch ||
           'visual' in a.patch ||
           'rig' in a.patch ||
+          'followAudio' in a.patch ||
           'adjustment' in a.patch ||
           'sequence' in a.patch
         ),
@@ -803,6 +815,8 @@ export function edit(p: Project, a: Action): Project {
       return validate(addAdjustment(p, a))
     case 'flattenCamera':
       return validate(flattenCamera(p, a))
+    case 'followCameraAudio':
+      return validate(followCameraAudio(p, a).project)
     case 'cameraAudio':
       return validate(cameraAudio(p, a).project)
     case 'cameraRoll':
@@ -815,6 +829,7 @@ export function edit(p: Project, a: Action): Project {
       break
     case 'take': {
       const c = find(a.id)
+      guard(!c.followAudio, '마이크 전환을 유지하려면 멀티캠을 일반 컷으로 먼저 변환하세요.')
       guard(
         isVideo(c.lane) && a.a >= c.start && a.b <= stop(c) && a.b > a.a,
         '한 영상 클립 안에서 비교할 구간을 선택하세요.',
@@ -828,6 +843,7 @@ export function edit(p: Project, a: Action): Project {
         offset,
         len: a.b - a.a,
         rig: undefined,
+        followAudio: undefined,
         visual: { id: a.asset, delta: a.offset - offset },
       })
       break

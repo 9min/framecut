@@ -299,6 +299,17 @@ try {
   )
   assert.match(cameras.changes[0], /기준 소리 유지 · 2컷/)
   assert.equal(cameras.framesAfter, 600)
+  const followMic = await invoke('edit_preview', {
+    ...scope,
+    operations: [sequence, { type: 'followCameraAudio', id: ctx.clips[0].id, on: true }],
+  })
+  assert.match(followMic.changes[1], /2컷 · 카메라 따라 소리 전환/)
+  assert.equal(followMic.result.clips.filter((c) => c.followAudio).length, 2)
+  await invoke(
+    'edit_preview',
+    { ...scope, operations: [{ type: 'followCameraAudio', id: ctx.clips[0].id, on: true }] },
+    true,
+  )
   const pitch = await invoke('edit_preview', {
     ...scope,
     operations: [{ type: 'speed', id: ctx.clips[0].id, from: 125, preservePitch: true }],

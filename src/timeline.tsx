@@ -9,6 +9,7 @@ import { stretchAction, stretchBounds, stretchGhost, type Stretch } from './stre
 import { Gauge, Link2, Unlink2, ChevronsRight } from 'lucide-react'
 import { transitionNames } from './transitions.ts'
 import { pictureTime, rateLabel } from './retime.ts'
+import { projectMic } from './camera-mic.ts'
 import { Wave, useWaveforms } from './waveform.tsx'
 import type { Sources } from './media.ts'
 import {
@@ -427,6 +428,7 @@ const DetailedClip = memo(function DetailedClip({
   seq,
   a,
   original,
+  sound,
   peaks,
   scale,
   low,
@@ -443,6 +445,7 @@ const DetailedClip = memo(function DetailedClip({
   seq?: Sequence
   a?: Asset
   original?: Asset
+  sound: Clip
   peaks?: number[] | Uint8Array
   scale: number
   low: number
@@ -461,7 +464,11 @@ const DetailedClip = memo(function DetailedClip({
     <div
       role="button"
       tabIndex={0}
-      title={a?.name || c.text}
+      title={
+        c.followAudio
+          ? (a?.name || '') + ' · 마이크 ' + (original?.hasSound ? original.name : '무음')
+          : a?.name || c.text
+      }
       aria-label={'클립 ' + (a?.name || c.text)}
       aria-pressed={isSelected}
       data-sequence={c.sequence}
@@ -498,6 +505,11 @@ const DetailedClip = memo(function DetailedClip({
       <span className="clip-title">
         {c.group ? <Link2 size={12} /> : <I size={12} />}
         {c.clock && <strong>{rateLabel(c.clock)}</strong>}
+        {!c.muted && c.followAudio && (
+          <strong className="audio-tag" data-mic={sound.asset}>
+            {original?.hasSound ? 'MIC ' + (c.rig!.findIndex((x) => x.id === sound.asset) + 1) : '무음'}
+          </strong>
+        )}
         {!c.muted && c.audioChannels && c.audioChannels !== 'stereo' && (
           <strong className="audio-tag">
             {{ left: 'L', right: 'R', mono: 'L+R', swap: 'R/L' }[c.audioChannels]}
@@ -515,7 +527,7 @@ const DetailedClip = memo(function DetailedClip({
       {!isAudio(lane) && a?.strip && (
         <div className="strip">{strip(a, c, width, low - c.start * scale, high - c.start * scale)}</div>
       )}
-      {original && peaks && <Wave asset={original} c={c} width={width} peaks={peaks} />}
+      {original && peaks && <Wave asset={original} c={sound} width={width} peaks={peaks} />}
       {allowFade && isSelected && width >= 64 && (original?.hasSound || seq) && c.clock?.from !== 0 && (
         <FadeHandles c={c} scale={scale} events={events} />
       )}
@@ -624,6 +636,18 @@ export function Timeline({
   const [forward, setForward] = useState(false)
   const waveforms = useWaveforms(p.assets, p.clips, files)
   const byAsset = useMemo(() => assetIndex(p.assets), [p.assets])
+  const micForWave = useMemo(() => {
+    const cache = new WeakMap<Clip, Clip>()
+    return (c: Clip) => {
+      if (!c.followAudio || !c.visual) return c
+      let mic = cache.get(c)
+      if (!mic) {
+        mic = projectMic(c, byAsset.get(c.visual.id))
+        cache.set(c, mic)
+      }
+      return mic
+    }
+  }, [byAsset])
   const scroll = useRef<HTMLDivElement>(null),
     [viewport, setViewport] = useState(900)
   const [razor, setRazor] = useState(false)
@@ -1368,8 +1392,9 @@ export function Timeline({
                               events={events}
                             />
                           )
-                        const original = c.visual ? byAsset.get(c.asset) : a
-                        const envelope = waveforms.get(c.asset)
+                        const sound = micForWave(c)
+                        const original = c.visual ? byAsset.get(sound.asset) : a
+                        const envelope = waveforms.get(sound.asset)
                         const sourceWave =
                           c.audioChannels && c.audioChannels !== 'swap' && c.audioChannels !== 'stereo'
                             ? envelope?.[c.audioChannels]
@@ -1382,6 +1407,7 @@ export function Timeline({
                             actual={actual}
                             seq={c.sequence ? p.sequences?.find((s) => s.id === c.sequence) : undefined}
                             a={a}
+                            sound={sound}
                             original={original}
                             peaks={peaks}
                             scale={scale}

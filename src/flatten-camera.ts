@@ -1,6 +1,6 @@
 import { audioTarget } from './audio-edits.ts'
 import { clip, stop, type Project } from './model.ts'
-import { micSpan } from './camera-audio.ts'
+import { micSpan, projectMic } from './camera-mic.ts'
 import type { Clock } from './retime.ts'
 import { cameraRun } from './multicam.ts'
 
@@ -35,13 +35,24 @@ export function flattenPlan(p: Project, op: FlattenCamera) {
     if (x.offset < timing.base || x.offset + x.len > timing.base + timing.clock.duration)
       throw Error('보정한 원본의 끝에 여유가 부족합니다. 해당 컷의 양 끝을 확인하세요.')
   }
-  const sound =
-    master.hasSound && !first.muted ? audioTarget(p, { ...first, len: end - first.start }) : undefined
-  return { first, run, end, master, sound, calibrated }
+  const assets = new Map(p.assets.map((a) => [a.id, a]))
+  const sounds = first.muted
+    ? []
+    : first.followAudio
+      ? run
+          .map((c) => projectMic(c, c.visual && assets.get(c.visual.id)))
+          .filter((c) => assets.get(c.asset)?.hasSound)
+      : master.hasSound
+        ? [{ ...first, len: end - first.start }]
+        : []
+  const sound = sounds.length
+    ? audioTarget(p, { ...sounds[0], start: first.start, len: end - first.start })
+    : undefined
+  return { first, run, end, master, sound, sounds, assets, calibrated }
 }
 
 export function flattenCamera(p: Project, op: FlattenCamera) {
-  const { first, run, end, master, sound, calibrated } = flattenPlan(p, op)
+  const { run, sound, sounds, assets, calibrated } = flattenPlan(p, op)
   const selected = new Set(run)
   const clips = p.clips.map((x) => {
     if (!selected.has(x)) return x
@@ -53,6 +64,7 @@ export function flattenCamera(p: Project, op: FlattenCamera) {
       offset: x.offset + delta,
       clock: timing?.clock,
       rig: undefined,
+      followAudio: undefined,
       visual: undefined,
       motion: delta ? x.motion?.map((k) => ({ ...k, frame: k.frame + delta })) : x.motion,
       muted: true,
@@ -63,20 +75,22 @@ export function flattenCamera(p: Project, op: FlattenCamera) {
       gain: 0,
     }
   })
-  if (sound) {
-    const { offset, gain, volume, fadeIn, fadeOut, disabled, color } = first
-    clips.push({
-      ...clip(master, first.start, sound.lane),
-      len: end - first.start,
-      offset,
-      gain,
-      audioChannels: first.audioChannels,
-      volume,
-      fadeIn,
-      fadeOut,
-      disabled,
-      color,
-    })
-  }
+  if (sound)
+    for (const mic of sounds) {
+      const { offset, len, clock, gain, volume, fadeIn, fadeOut, disabled, color, audioChannels } = mic
+      clips.push({
+        ...clip(assets.get(mic.asset), mic.start, sound.lane),
+        len,
+        offset,
+        clock,
+        gain,
+        audioChannels,
+        volume,
+        fadeIn,
+        fadeOut,
+        disabled,
+        color,
+      })
+    }
   return { ...(sound?.project ?? p), clips }
 }

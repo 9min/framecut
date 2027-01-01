@@ -1,15 +1,10 @@
+import { soundSource } from './camera-mic.ts'
 import type { Clip, Project } from './model.ts'
 
 export type Peak = { id: string; db: number | null; gain: number }
 export type PeakResult = Peak & { next: number; clipped: boolean }
 export function possible(p: Project, c: Clip) {
-  return (
-    !c.disabled &&
-    !c.muted &&
-    !p.locks[c.lane] &&
-    c.clock?.from !== 0 &&
-    p.assets.some((a) => a.id === c.asset && a.hasSound)
-  )
+  return !c.disabled && !c.muted && !p.locks[c.lane] && c.clock?.from !== 0 && !!soundSource(p, c)?.hasSound
 }
 export function peakClips(p: Project, selection: string[]) {
   const ids = new Set(selection)

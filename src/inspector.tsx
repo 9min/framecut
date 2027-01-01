@@ -1,3 +1,4 @@
+import { soundSource } from './camera-mic.ts'
 import { blendLabels, blendModes, type BlendMode } from './blends.ts'
 import type { FlattenCamera } from './flatten-camera.ts'
 import { FlattenUI, ToneUI, VolumeUI, GradeUI, TransitionUI, SpeedUI } from './inspector-tools.tsx'
@@ -164,7 +165,8 @@ export function Inspector({
       </div>
     )
   }
-  const audioControls = (src?.hasSound || seq) && (
+  const mic = c.followAudio ? soundSource(p, c) : src
+  const audioControls = (mic?.hasSound || seq) && (
     <section>
       {header('오디오', AudioLines, {
         muted: false,
@@ -197,7 +199,7 @@ export function Inspector({
           {!seq &&
             c.clock?.from !== 0 &&
             !c.muted &&
-            (src?.info?.channels ?? 0) >= 2 &&
+            (mic?.info?.channels ?? 0) >= 2 &&
             (!c.audioChannels || c.audioChannels === 'stereo') && (
               <button
                 className="secondary wide split-channels"
@@ -407,7 +409,12 @@ export function Inspector({
           {!!c.rig && (
             <button className="camera-open" aria-label="멀티캠 오디오" onClick={microphones}>
               <AudioLines size={15} />
-              멀티캠 오디오<kbd>⇧ U</kbd>
+              {c.followAudio
+                ? '마이크 ' +
+                  (mic?.hasSound ? c.rig.findIndex((x) => x.id === mic.id) + 1 : '무음') +
+                  ' · 화면 전환'
+                : '멀티캠 오디오'}
+              <kbd>⇧ U</kbd>
             </button>
           )}
           {c.rig && <FlattenUI key={'flatten:' + c.id} p={p} item={c} apply={dispatch} />}

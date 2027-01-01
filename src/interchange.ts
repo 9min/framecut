@@ -1,3 +1,4 @@
+import { soundingClip } from './camera-mic.ts'
 import { childProject, type Sequence } from './sequences.ts'
 import {
   blank,
@@ -87,8 +88,9 @@ export function interchange(p: Project, format: Format) {
     function track(lane: Channel, audio: boolean) {
       const children: unknown[] = []
       let head = 0
-      for (const c of rows) {
+      for (let c of rows) {
         if (c.lane !== lane) continue
+        if (audio && c.followAudio) c = soundingClip(p, c)
         if (audio && (c.sequence || c.muted || !p.assets.find((a) => a.id === c.asset)?.hasSound)) continue
         if (c.start > head) children.push(item('Gap.1', '', 0, c.start - head))
         if (c.sequence) {

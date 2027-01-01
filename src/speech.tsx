@@ -1,3 +1,4 @@
+import { soundSource } from './camera-mic.ts'
 import { useRef, useState, useEffect } from 'react'
 import { Mic, Download } from 'lucide-react'
 import { edit, stop, tc, type Project, type Clip } from './model.ts'
@@ -19,7 +20,7 @@ export function Speech({ s, close, seek }: { s: Session; close: () => void; seek
   const { project: p } = s.state
   const target = captionTarget(p)
   const inputs = p.clips
-    .filter((c) => !c.disabled && c.clock?.from !== 0 && p.assets.some((a) => a.id === c.asset && a.hasSound))
+    .filter((c) => !c.disabled && c.clock?.from !== 0 && soundSource(p, c)?.hasSound)
     .sort((a, b) => a.start - b.start)
   const [id, choose] = useState(inputs.find((c) => c.id === s.state.selection)?.id || inputs[0]?.id || '')
   const worker = useRef<Worker | null>(null)
@@ -141,7 +142,7 @@ export function Speech({ s, close, seek }: { s: Session; close: () => void; seek
               >
                 {inputs.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.lane}　{tc(c.start)}　{p.assets.find((a) => a.id === c.asset)?.name}
+                    {c.lane}　{tc(c.start)}　{soundSource(p, c)?.name}
                   </option>
                 ))}
               </select>

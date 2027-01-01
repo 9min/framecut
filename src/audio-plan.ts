@@ -1,3 +1,4 @@
+import { projectMic } from './camera-mic.ts'
 import { stop, type Asset, type Clip, type Lane, type Project } from './model.ts'
 import type { SequenceLevel } from './sequence-levels.ts'
 import { childProject } from './sequences.ts'
@@ -30,7 +31,7 @@ export function audioPlan(p: Project, first: number, last: number) {
     const child = childProject(parent, seq)
     const base = shift + c.start - c.offset
     const level = c.fadeIn || c.fadeOut || c.volume ? { clip: c, base, parent: parentLevel } : parentLevel
-    for (const x of child.clips) {
+    for (let x of child.clips) {
       const start = Math.max(left, x.start + base),
         end = Math.min(right, stop(x) + base)
       if (
@@ -48,6 +49,7 @@ export function audioPlan(p: Project, first: number, last: number) {
         addChild(child, x, base, start, end, l * gl, r * gr, level)
         continue
       }
+      if (x.followAudio && x.visual) x = projectMic(x, assets.get(x.visual.id))
       const asset = assets.get(x.asset)
       if (!asset) continue
       const [ll, rr] = channelGains(child, x)
@@ -77,6 +79,7 @@ export function audioPlan(p: Project, first: number, last: number) {
         if (activeBus(p, clip)) addChild(p, clip, 0, clip.start, stop(clip))
         return
       }
+      if (clip.followAudio && clip.visual) clip = projectMic(clip, assets.get(clip.visual.id))
       const asset = assets.get(clip.asset)
       if (!asset) return
       let active = buses.get(clip.lane)

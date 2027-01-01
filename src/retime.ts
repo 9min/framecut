@@ -241,6 +241,8 @@ export function timing(p: Project, c: Clip, a: SpeedEdit | HoldEdit | DurationEd
       asset: c.visual?.id || c.asset,
       visual: undefined,
       rig: undefined,
+      followAudio: undefined,
+      audioChannels: undefined,
       start: a.frame,
       len: delta,
       offset: 0,

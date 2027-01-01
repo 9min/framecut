@@ -534,7 +534,11 @@ export function Multicam({
                   <span>{name(i)}</span>
                   <small>
                     <AudioLines size={14} />
-                    {asset(0)?.hasSound ? '기준 소리 유지' : '기준 영상 무음'}
+                    {first.followAudio
+                      ? '여기선 1번 청취 · 적용 후 화면에 따라 전환'
+                      : asset(0)?.hasSound
+                        ? '기준 소리 유지'
+                        : '기준 영상 무음'}
                   </small>
                 </>
               ) : (

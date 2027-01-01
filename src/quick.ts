@@ -1,3 +1,4 @@
+import { soundSource } from './camera-mic.ts'
 import { crossfadeCurves } from './crossfade.ts'
 import { fadeShapes, fadeNames } from './fades.ts'
 import { blendModes, blendLabels } from './blends.ts'
@@ -24,8 +25,7 @@ export async function silences(
   signal: AbortSignal,
   progress?: (n: number) => void,
 ) {
-  if (!p.assets.some((a) => a.id === c.asset && a.hasSound))
-    throw Error('소리가 있는 원본 클립을 선택하세요.')
+  if (!soundSource(p, c)?.hasSound) throw Error('소리가 있는 원본 클립을 선택하세요.')
   if (p.locks[c.lane]) throw Error('선택한 트랙이 잠겨 있습니다.')
   if (
     !Number.isFinite(minimum) ||
@@ -285,6 +285,11 @@ export function parseCommands(
         b = a + end - first.start - 1
       angles[i] = calibrate(angles[i], a, b, +timing[2], Number(timing[3] ?? timing[2]))
       op = { type: 'multicam', id: selected.id, angles, cuts }
+    } else if (
+      /^(?:멀티캠\s*)?(?:카메라\s*따라\s*(?:소리|오디오)\s*전환|기준\s*(?:소리|오디오)\s*유지)$/.test(s)
+    ) {
+      if (!selected?.rig) throw Error('멀티캠 컷을 선택하세요.')
+      op = { type: 'followCameraAudio', id: selected.id, on: s.includes('전환') }
     } else if (flatten) {
       if (!selected?.rig) throw Error('멀티캠 컷을 선택하세요.')
       op = { type: 'flattenCamera', id: selected.id, scope: flatten[1]?.endsWith('컷') ? 'shot' : 'run' }
@@ -629,7 +634,7 @@ export function parseCommands(
           불투명도: 'opacity',
         } as Record<string, string>
       )[property[2]]
-      if (key === 'gain' && !c.sequence && !q.assets.find((x) => x.id === c.asset)?.hasSound)
+      if (key === 'gain' && !c.sequence && !soundSource(q, c)?.hasSound)
         throw Error('소리가 있는 클립을 선택하세요.')
       if (key !== 'gain' && isAudioTrack(c.lane)) throw Error('영상 클립을 선택하세요.')
       op =

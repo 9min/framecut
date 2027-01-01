@@ -1,3 +1,4 @@
+import { soundingClip } from './camera-mic.ts'
 import type { Project, Clip, Range } from './model.ts'
 import type { Analysis } from './commands.ts'
 import { layout, textRows, type Channel, type TextLane, type Lane } from './tracks.ts'
@@ -15,7 +16,7 @@ export function controlClips(p: Project, target: Clip, lane: Channel) {
       !c.muted &&
       !c.disabled &&
       c.clock?.from !== 0 &&
-      sound.has(c.asset) &&
+      sound.has(c.followAudio ? soundingClip(p, c).asset : c.asset) &&
       c.start < target.start + target.len &&
       target.start < c.start + c.len,
   )
