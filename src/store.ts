@@ -10,6 +10,7 @@ const db = openDB('framecut-studio', 1, {
     d.createObjectStore('files')
   },
 })
+export const studioDatabase = () => db
 type Snapshot = { project: Project; head: number; selection: string; picked?: string[]; revision: number }
 export const initial = (): Snapshot => {
   const p = demo(peaks)

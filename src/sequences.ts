@@ -267,15 +267,21 @@ export function sequenceEdit(p: Project, a: SequenceEdit): Project {
   }
   return { ...q, sequences: [...items, seq], clips: [...rest, instance(seq, first, lane)] }
 }
-export function mediaIds(p: Project, clips = p.clips) {
+export function mediaIds(
+  p: Project,
+  clips = p.clips,
+  registry?: { sequences: Set<string>; cameras: Set<string> },
+) {
   const ids = new Set<string>(),
     seen = new Set<string>()
   function add(list: Clip[]) {
     for (const c of list) {
       if (c.asset) ids.add(c.asset)
       if (c.visual) ids.add(c.visual.id)
+      if (registry && c.rig) for (const angle of c.rig) registry.cameras.add(angle.id)
       if (c.sequence && !seen.has(c.sequence)) {
         seen.add(c.sequence)
+        registry?.sequences.add(c.sequence)
         const seq = p.sequences?.find((s) => s.id === c.sequence)
         if (seq) add(seq.clips)
       }

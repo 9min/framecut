@@ -8,6 +8,66 @@ dialog:has(.queue-panel) > section {
   display: flex;
   flex-direction: column;
 }
+.queue-alert {
+  color: #ffc485;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.queue-recover {
+  background: #1b2526;
+  border: 1px solid #335452;
+  border-radius: 9px;
+  padding: 12px;
+  overflow: auto;
+  max-height: min(34dvh, 300px);
+  min-height: 108px;
+}
+.queue-recover > div,
+.queue-recover li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.queue-recover b {
+  color: var(--mint);
+  margin-right: auto;
+  font-size: 13px;
+}
+.queue-recover button {
+  white-space: nowrap;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+.queue-recover button:not(.secondary) {
+  color: #b5c8c7;
+}
+.queue-recover button:enabled:hover {
+  color: #fff;
+}
+.queue-recover p {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #bdcccb;
+  margin: 6px 0 10px;
+}
+.queue-recover ol {
+  padding: 0;
+  list-style: none;
+  margin: 0;
+}
+.queue-recover li {
+  border-top: 1px solid #ffffff12;
+  padding-top: 10px;
+}
+.queue-recover li + li {
+  margin-top: 9px;
+}
+.queue-recover .queue-file {
+  margin-right: auto;
+}
+.queue-recover + .queue-empty {
+  display: none;
+}
 .queue-priority {
   display: flex;
   align-items: center;

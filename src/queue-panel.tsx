@@ -1,4 +1,5 @@
-import { useState, useSyncExternalStore } from 'react'
+import { journal } from './queue-recovery.ts'
+import { useState, useEffect, useSyncExternalStore } from 'react'
 import {
   ListVideo,
   ChevronUp,
@@ -21,6 +22,81 @@ import './queue-panel.css'
 const status = { waiting: '대기', rendering: '출력 중', ready: '완료', failed: '실패', canceled: '취소됨' }
 const bytes = (size: number) =>
   size >= 1e6 ? (size / 1e6).toFixed(1) + ' MB' : Math.ceil(size / 1000) + ' KB'
+function Recovery() {
+  const { items, busy, error, warning } = useSyncExternalStore(journal.subscribe, journal.get)
+  const [removing, setRemoving] = useState<string>()
+  useEffect(() => {
+    void journal.refresh()
+  }, [])
+  return (
+    <>
+      {warning && (
+        <span role="alert" className="queue-alert">
+          {warning}
+        </span>
+      )}
+      {error && (
+        <span role="alert" className="queue-alert">
+          {error}
+        </span>
+      )}
+      {items.length > 0 && (
+        <section className="queue-recover">
+          <div>
+            <b>이전 탭의 작업 · {items.length}개</b>
+            <button type="button" onClick={() => void journal.refresh()} disabled={!!busy}>
+              목록 갱신
+            </button>
+          </div>
+          <p>추가했을 때의 편집본을 대기 상태로 복구합니다. 대기열을 재개하면 처음부터 다시 출력합니다.</p>
+          <ol>
+            {items.map((item) => (
+              <li key={item.key}>
+                <div className="queue-file">
+                  <strong title={item.info.name}>{item.info.name}</strong>
+                  <small>{item.info.summary}</small>
+                  <small>
+                    {new Date(item.time).toLocaleString('ko-KR')} · 버전 {item.info.revision}
+                  </small>
+                </div>
+                {removing === item.key ? (
+                  <>
+                    <button className="secondary" onClick={() => setRemoving(undefined)}>
+                      유지
+                    </button>
+                    <button
+                      className="secondary"
+                      disabled={!!busy}
+                      onClick={() => {
+                        setRemoving(undefined)
+                        void journal.take(item, true)
+                      }}
+                    >
+                      복구 정보 삭제
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button className="secondary" disabled={!!busy} onClick={() => void journal.take(item)}>
+                      {busy === item.key ? '확인 중…' : '작업 복구'}
+                    </button>
+                    <button
+                      disabled={!!busy}
+                      aria-label={item.info.name + ' 복구 목록에서 삭제'}
+                      onClick={() => setRemoving(item.key)}
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  </>
+                )}
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+    </>
+  )
+}
 export function QueuePanel({
   add,
   review,
@@ -33,6 +109,7 @@ export function QueuePanel({
   close: () => void
 }) {
   const { jobs, paused } = useSyncExternalStore(renders.subscribe, renders.get)
+  const { saving, warning, items } = useSyncExternalStore(journal.subscribe, journal.get)
   const [prefer, setPrefer] = useState(renders.prioritizePlayback)
   const [deleting, setDeleting] = useState<number>()
   const active = jobs.find((j) => j.status === 'rendering')
@@ -52,7 +129,9 @@ export function QueuePanel({
                 : paused
                   ? '대기 정지'
                   : !jobs.length
-                    ? '작업 없음'
+                    ? items.length
+                      ? '복구 가능'
+                      : '작업 없음'
                     : jobs.some((j) => j.status === 'failed')
                       ? '오류 확인'
                       : '출력 종료'}
@@ -70,6 +149,7 @@ export function QueuePanel({
             작업 추가
           </button>
         </div>
+        <Recovery />
         {!jobs.length ? (
           <div className="queue-empty">
             <ListVideo size={30} />
@@ -211,7 +291,15 @@ export function QueuePanel({
           미리보기 우선 <small>재생 중에는 출력을 잠시 멈춥니다.</small>
         </label>
         <div className="queue-footer">
-          <span>이 탭을 닫거나 새로고침하면 대기열과 결과가 사라집니다.</span>
+          <span>
+            {saving
+              ? '복구 정보 저장 중…'
+              : warning
+                ? '탭을 닫기 전에 출력 파일을 저장하세요.'
+                : waiting.length || active || ready.length
+                  ? '복구 정보 저장됨 · 완성된 파일은 직접 저장하세요.'
+                  : '파일 대신 편집본과 출력 설정으로 복구합니다.'}
+          </span>
           <span title="완료 파일과 예약한 예상 용량의 합계">
             예상 {Math.ceil(reserved(jobs) / 1048576)} / 512 MiB · {jobs.length}/{maxJobs}
           </span>

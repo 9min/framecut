@@ -1,18 +1,21 @@
 import { useEffect, useSyncExternalStore } from 'react'
+import { journal } from './queue-recovery.ts'
 import { ListVideo } from 'lucide-react'
 import { renders, needsSaving } from './render-queue.ts'
 
 export function QueueButton({ open }: { open: () => void }) {
   const { jobs, paused } = useSyncExternalStore(renders.subscribe, renders.get)
+  useEffect(journal.start, [])
+  const { items, saving } = useSyncExternalStore(journal.subscribe, journal.get)
   const current = jobs.find((j) => j.status === 'rendering')
   const pending = jobs.filter((j) => j.status === 'waiting').length + Number(!!current)
   const ready = jobs.filter((j) => j.status === 'ready' && !j.downloaded).length
   const failed = jobs.some((j) => j.status === 'failed')
-  const protect = needsSaving(jobs)
+  const protect = saving || needsSaving(jobs)
   useEffect(() => {
     if (!protect) return
     const warn = (e: BeforeUnloadEvent) => {
-      if (!needsSaving(renders.get().jobs)) return
+      if (!needsSaving(renders.get().jobs) && !journal.get().saving) return
       e.preventDefault()
       e.returnValue = true
     }
@@ -28,6 +31,7 @@ export function QueueButton({ open }: { open: () => void }) {
         : '',
     paused ? '대기 정지' : '',
     ready ? '저장 가능 ' + ready + '개' : '',
+    items.length ? '이전 작업 복구 ' + items.length + '개' : '',
     failed ? '실패한 작업 있음' : '',
   ]
     .filter(Boolean)
@@ -35,9 +39,9 @@ export function QueueButton({ open }: { open: () => void }) {
   return (
     <button type="button" title={label} aria-label="렌더 대기열" className="icon queue-button" onClick={open}>
       <ListVideo size={18} />
-      {pending || ready || failed ? (
+      {pending || ready || failed || items.length ? (
         <span className={failed ? 'fail' : (paused || current?.previewHold) && pending ? 'halt' : ''}>
-          {failed ? '!' : pending || ready}
+          {failed ? '!' : pending || ready || items.length}
         </span>
       ) : null}
       {current && (

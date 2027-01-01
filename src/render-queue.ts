@@ -16,7 +16,7 @@ export type RenderInput = {
   editions?: Edition[]
 }
 
-type Info = {
+export type Info = {
   name: string
   mime: string
   summary: string
@@ -117,7 +117,10 @@ export class RenderQueue {
   private update(id: number, attrs: Partial<Job>) {
     this.publish(this.state.jobs.map((j) => (j.id === id ? { ...j, ...attrs } : j)))
   }
-  add(input: RenderInput, info: Info) {
+  request(id: number) {
+    return this.inputs.get(id)
+  }
+  add(input: RenderInput, info: Info, hold = false) {
     const { jobs } = this.state
     if (jobs.length >= maxJobs)
       throw Error('대기열에서 이전 작업을 지워 주세요. 최대 ' + maxJobs + '개까지 추가할 수 있습니다.')
@@ -130,7 +133,10 @@ export class RenderQueue {
     const id = ++this.sequence
     // RenderInput holds an immutable document and a private map of original Blobs.
     this.inputs.set(id, input)
-    this.publish([...jobs, { ...info, id, projectId: input.p.id, status: 'waiting', progress: 0 }])
+    this.publish(
+      [...jobs, { ...info, id, projectId: input.p.id, status: 'waiting', progress: 0 }],
+      hold || this.state.paused,
+    )
     this.next()
     return id
   }
