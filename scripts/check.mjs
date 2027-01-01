@@ -140,6 +140,7 @@ const jobs = group.length
       'studio',
       'screens',
       'startup',
+      'runtime-cache',
       'panels',
       'shortcuts',
       'inspector',

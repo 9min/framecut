@@ -21,6 +21,7 @@ const total = (key) => results.reduce((s, r) => s + r[key], 0)
 const pairs = proxy.before.samples.map((ms, i) => [ms, proxy.after.samples[i]])
 const max = Math.ceil(Math.max(...pairs.flat()) / 50) * 50
 const labels = {
+  'runtime-cache': '편집기 빌드 갱신 뒤 React와 스케줄러의 브라우저 캐시 재사용',
   tempo: 'BPM 배치, 탭 템포와 기존 마커 유지, 구간 선택과 취소',
   'montage-preview': '내장 음악과 6개 영상의 8컷 조립, 확정 전 재생·복원과 32초 MP4 대조',
   montage: '강세 마커에 순서대로 자동 배치하고 MP4 전체 프레임과 WAV를 대조',

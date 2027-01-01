@@ -127,6 +127,10 @@ import './styles.css'
 const root = createRoot(document.getElementById('root')!)
 const engine = new Player()
 function start(session: Session) {
+  // Start the shared module request while React builds the first timeline.
+  // The actual decoder still reports loading failures when opening the asset.
+  if (session.state.project.clips.some((c) => !c.disabled && (c.asset || c.sequence)))
+    void import('./codecs.ts').catch(() => {})
   engine.bank.files = session.files
   root.render(<App s={session} />)
 }
