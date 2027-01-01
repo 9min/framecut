@@ -1,3 +1,4 @@
+import { maskRegion, maskSource, maskReplacement, type MaskTask, type TrackingResult } from './mask-path.ts'
 import { recordingPair } from './recording.ts'
 import { cameraFrame } from './camera-time.ts'
 import { fitCamera, syncRegions, type CameraAlignment } from './sync-drift.ts'
@@ -18,6 +19,7 @@ import type { Op, Analysis } from './commands.ts'
 export function analysisRequest(text: string): Exclude<Analysis, { type: 'audioSync' }> | undefined {
   if (text.trim().includes('\n')) return
   const line = text.trim()
+  if (/^(?:조정 레이어 )?마스크 ?추적$/.test(line)) return { type: 'trackMask' }
   const drift = line.match(
     /^(?:(?:멀티캠|카메라)\s*)?([2-4])번\s*(?:카메라\s*)?(?:두\s*지점\s*자동\s*싱크|싱크\s*변화\s*분석|드리프트\s*보정)$/,
   )
@@ -56,7 +58,13 @@ export function analysisRequest(text: string): Exclude<Analysis, { type: 'audioS
     return { type: 'silence', minimum: min ? +min[1] : 0.7, padding: pad ? +pad[1] : 0.1 }
   }
 }
-type AnalysisResult = { ops: Op[]; peaks?: PeakResult[]; duck?: DuckResult; alignment?: CameraAlignment }
+type AnalysisResult = {
+  ops: Op[]
+  tracking?: TrackingResult
+  peaks?: PeakResult[]
+  duck?: DuckResult
+  alignment?: CameraAlignment
+}
 export function alignSources(
   p: Project,
   files: Sources,
@@ -139,6 +147,24 @@ export function analyze(
     if (!c || c.disabled || p.locks[c.lane]) throw Error('잠기지 않은 트랙에서 사용할 클립을 선택하세요.')
     return { ...c, exit: undefined }
   })
+  if (request.type === 'trackMask') {
+    const target = clips[0]
+    const source = maskSource(p, target)
+    if (maskReplacement(target) && !request.replace)
+      throw Error('기존 모션이 있습니다. 마스크 추적 창에서 교체할지 확인하세요.')
+    const ids = mediaIds(source)
+    const src = Object.fromEntries(Object.entries(files).filter(([key]) => ids.has(key)))
+    const anchor = request.frame ?? target.start
+    const region = request.region ?? maskRegion(target, anchor)
+    const shape = request.shape ?? target.grade?.matte ?? 'none'
+    return runAnalysis<AnalysisResult>(
+      source,
+      src,
+      { type: 'trackMask', target, region, anchor, shape, replace: request.replace },
+      signal,
+      progress,
+    )
+  }
   if (request.type === 'audioSync') {
     const { audioId, fit, muteCamera, link, frame } = request
     const pair = recordingPair(
@@ -287,7 +313,8 @@ function runAnalysis<T>(
   project: Project,
   src: Sources,
   request:
-    | Exclude<Analysis, { type: 'cameraSync' | 'audioSync' }>
+    | MaskTask
+    | Exclude<Analysis, { type: 'cameraSync' | 'audioSync' | 'trackMask' }>
     | SyncRequest
     | { type: 'loudness'; range: Range }
     | { type: 'output'; file: Blob; frames: number },

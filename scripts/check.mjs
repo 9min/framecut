@@ -68,6 +68,7 @@ const jobs = group.length
       'color-engine',
       'grade',
       'mosaic',
+      'track-mask',
       'adjustment',
       'sequence',
       'sequence-volume',

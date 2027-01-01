@@ -1,3 +1,5 @@
+import { fitAspect } from './model.ts'
+import type { MaskTask } from './mask-path.ts'
 import { estimate, type SyncRequest } from './sync-audio.ts'
 import { duckEnvelope } from './duck.ts'
 import { isAudio } from './tracks.ts'
@@ -107,7 +109,8 @@ self.onmessage = async ({
     project: Project
     files: Sources
     request:
-      | Exclude<Analysis, { type: 'cameraSync' | 'audioSync' }>
+      | MaskTask
+      | Exclude<Analysis, { type: 'cameraSync' | 'audioSync' | 'trackMask' }>
       | SyncRequest
       | { type: 'loudness'; range: Range }
       | { type: 'output'; file: Blob; frames: number }
@@ -117,6 +120,41 @@ self.onmessage = async ({
   bank.files = data.files
   const { project, request } = data
   try {
+    if (request.type === 'trackMask') {
+      const { trackRegion } = await import('./track-region.ts')
+      const [w, h] = fitAspect(project.ratio, 270)
+      const canvas = new OffscreenCanvas(w, h)
+      const ctx = canvas.getContext('2d', { willReadFrequently: true, alpha: false })!
+      async function* read(a: number, b: number) {
+        for await (const frame of frames(project, bank, a, b)) {
+          try {
+            frame.draw(ctx)
+          } finally {
+            frame.close()
+          }
+          const rgba = ctx.getImageData(0, 0, w, h).data
+          const y = new Uint8Array(w * h)
+          for (let i = 0, j = 0; i < y.length; i++, j += 4)
+            y[i] = (77 * rgba[j] + 150 * rgba[j + 1] + 29 * rgba[j + 2]) >> 8
+          yield y
+        }
+      }
+      const { target, region, anchor, shape, replace } = request
+      self.postMessage(
+        await trackRegion(
+          target,
+          region,
+          shape,
+          anchor,
+          w,
+          h,
+          read,
+          (progress) => self.postMessage({ progress }),
+          replace,
+        ),
+      )
+      return
+    }
     if (request.type === 'waveSync') {
       const result = await estimate(project, bank, request, (progress) => self.postMessage({ progress }))
       self.postMessage(result)

@@ -22,6 +22,7 @@ import { exitEdit, normalizeExits, validateExit, type Exit, type TransitionEdit 
 import { checkClock, timing, type SpeedEdit, type HoldEdit, type Clock } from './retime.ts'
 import { batch, type BatchEdit } from './selection.ts'
 import { checkFade, setFade, type FadeEdit } from './fades.ts'
+import { applyPath, type MaskPath } from './mask-path.ts'
 import { axes, keyEdit, checkMotion, type MotionEdit, type Point } from './motion.ts'
 import { FPS, id, SR, SPF } from './primitives.ts'
 export { FPS, id, SR, SPF }
@@ -257,6 +258,7 @@ export const actions = {
   keyframe: '키프레임 설정',
   removeKey: '키프레임 삭제',
   resetMotion: '모션 초기화',
+  maskPath: '마스크 경로',
   add: '클립 추가',
   import: '미디어 가져오기',
   change: '속성 편집',
@@ -313,6 +315,7 @@ export type Action =
   | VolumeEdit
   | FadeEdit
   | MotionEdit
+  | MaskPath
   | { type: 'take'; id: string; asset: string; a: number; b: number; offset: number }
   | { type: 'add'; clip: Clip }
   | { type: 'import'; assets: Asset[]; clips: Clip[] }
@@ -581,6 +584,11 @@ export function edit(p: Project, a: Action): Project {
         '음향이 있는 클립을 선택하세요.',
       )
       update(c, setFade(c, a))
+      break
+    }
+    case 'maskPath': {
+      const c = find(a.id)
+      update(c, applyPath(c, a))
       break
     }
     case 'keyframe':

@@ -17,6 +17,7 @@ import { MotionUI } from './motion-ui.tsx'
 import { axes, pose, type MotionEdit } from './motion.ts'
 import { useState } from 'react'
 import {
+  Scan,
   PanelsTopLeft,
   Layers,
   UnfoldHorizontal,
@@ -44,6 +45,7 @@ type Props = {
   inside: () => void
   independent: () => void
   expand: () => void
+  trackMask: () => void
   multicam: () => void
   normalize: () => void
   duck: () => void
@@ -75,6 +77,7 @@ export function Inspector({
   independent,
   expand,
   multicam,
+  trackMask,
   normalize,
   duck,
   copy,
@@ -328,6 +331,10 @@ export function Inspector({
           {c.adjustment && (
             <section className="layer-control">
               <small>아래 영상 트랙에만 적용 · 자막 제외</small>
+              <button className="secondary wide" onClick={trackMask}>
+                <Scan size={16} />
+                마스크 추적
+              </button>
               <div>
                 {Object.values(recipes).map(({ label, brightness, contrast, saturation }) => (
                   <button

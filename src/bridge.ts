@@ -102,7 +102,7 @@ export function connect(code: string, options: Options) {
               : []
           return { reading, suggestion, operations }
         }
-        const { ops, peaks, duck, alignment } = await analyze(
+        const { ops, peaks, duck, alignment, tracking } = await analyze(
           s.state.project,
           args.clipId,
           s.files,
@@ -118,7 +118,15 @@ export function connect(code: string, options: Options) {
         if (proposals.size >= 8) proposals.clear()
         proposals.set(preview.previewId, { ...preview, revision: args.revision })
         const { project: doc, ...info } = preview
-        return { ...info, operations, peak, alignment, duckRegions: duck?.ranges, frames: duration(doc) }
+        return {
+          ...info,
+          operations,
+          peak,
+          alignment,
+          tracking,
+          duckRegions: duck?.ranges,
+          frames: duration(doc),
+        }
       } finally {
         clearTimeout(timer)
         analysis = undefined

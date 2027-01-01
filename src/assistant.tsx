@@ -217,11 +217,29 @@ export function Assistant({
         if (!item || s.picked.length > 1) throw Error('분석할 클립 한 개를 선택하세요.')
         const {
           ops: cuts,
+          tracking,
           duck,
           alignment,
         } = await detect(p, item.id, s.files, request, controller.signal, setProgress)
         if (revision !== s.state.revision) throw Error('프로젝트가 바뀌었습니다. 다시 분석하세요.')
         const { plan } = await import('./commands.ts')
+        if (request.type === 'trackMask' && tracking) {
+          setProposal({
+            ...plan(p, cuts),
+            revision,
+            message:
+              '마스크 추적 · ' +
+              tracking.checked +
+              '프레임 · ' +
+              tracking.keys +
+              '개 위치 · ' +
+              tc(tracking.weakest) +
+              '에서 일치도 최저 ' +
+              Math.round(tracking.score * 100) +
+              '%',
+          })
+          return
+        }
         if (request.type === 'cameraSync') {
           if (!alignment) throw Error('싱크 차이를 확인하지 못했습니다.')
           setProposal({
@@ -251,6 +269,7 @@ export function Assistant({
           })
           return
         }
+        if (request.type === 'trackMask') throw Error('마스크 경로를 찾을 수 없습니다.')
         const result = plan(p, [...cuts].reverse())
         setChecked(cuts.map(() => true))
         setProposal({

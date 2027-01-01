@@ -14,6 +14,7 @@ import {
   Speech,
   Versions,
   Multicam,
+  MaskTracker,
   RecordingDialog,
   DeliveryReview,
   FrameNotes,
@@ -971,6 +972,7 @@ function App({ s }: { s: Session }) {
         setSnap(control.on)
         break
       case 'open_panel':
+        if (control.name === 'mask' && !item?.adjustment) throw Error('조정 레이어를 먼저 선택하세요.')
         open(control.name)
         return { awaitingSelection: true }
       case 'find_source': {
@@ -1531,6 +1533,7 @@ function App({ s }: { s: Session }) {
               expand={() => open('expandSequence')}
               inside={() => item && act({ type: 'openSequence', id: item.id })}
               multicam={multicam}
+              trackMask={() => open('mask')}
               duck={() => open('duck')}
               normalize={() => open('normalize')}
               copy={() => copySelected(false)}
@@ -1629,6 +1632,19 @@ function App({ s }: { s: Session }) {
               setRange({})
               setModal('')
             }
+          }}
+        />
+      )}
+      {modal === 'mask' && item?.adjustment && (
+        <MaskTracker
+          key={revision}
+          p={project}
+          layer={item}
+          head={head}
+          files={s.files}
+          close={() => setModal('')}
+          apply={(op, f) => {
+            if (act(op, op.id, f)) setModal('')
           }}
         />
       )}

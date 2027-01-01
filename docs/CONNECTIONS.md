@@ -144,6 +144,23 @@ claude mcp add --transport stdio framecut -- "$(command -v node)" "$PWD/scripts/
 | `expandSequence` | `id`에 펼칠 배치의 클립 ID를 지정합니다. 빠른 명령은 `시퀀스 펼치기` 또는 `중첩 풀기`입니다. 적용 후 `editor_context`에서 새 클립 ID를 확인하세요. 원래 시퀀스와 더 안쪽의 시퀀스는 유지됩니다. |
 | `placeSequence` | `sequence`에 재사용할 시퀀스 ID, `lane`에 빈 구간이 있는 영상 트랙, `frame`에 시작 프레임을 넣습니다. |
 
+### 조정 레이어 마스크 추적
+
+`마스크 추적 열기` 또는 `editor_transport`의 `{"type":"open_panel","name":"mask"}`로 기준 화면과 영역을 고릅니다. 이미 영역을 잘라 둔 조정 레이어에는 빠른 명령 `마스크 추적`으로 첫 프레임부터 분석을 요청할 수 있습니다.
+
+`editor_analyze`에 현재 `projectId`, `revision`, 조정 레이어의 `clipId`와 아래 `analysis` 값을 전달하세요. `frame`은 시퀀스 절대 프레임입니다. `x`, `y`는 화면 왼쪽 위를 기준으로 재는 영역의 **중심**입니다. 네 좌표의 단위는 %입니다.
+
+```json
+{
+  "type": "trackMask",
+  "frame": 60,
+  "region": { "x": 46.88, "y": 50, "width": 13.5, "height": 21.5 },
+  "shape": "ellipse"
+}
+```
+
+결과의 `tracking`에는 기준 프레임, 검사한 프레임 수, 키 수, 최저 상관도와 해당 프레임이 있습니다. `operations`의 `maskPath`는 중심 좌표를 담은 `points`로 위치 키를 만듭니다. `shape`는 `ellipse`, `round`, `none`(각진 사각형) 중 하나입니다. 필요하면 `pixelSize`를 추가한 뒤 `edit_preview`를 다시 요청하세요. 기존 키프레임·회전·크기를 교체하려면 `replace: true`가 필요합니다. 사용자가 확인한 뒤 `edit_apply`를 승인합니다.
+
 ### 렌더 대기열
 
 빠른 명령으로 `렌더 대기열 열기`를 입력하거나 `editor_transport`의 `control`에 `{"type":"open_panel","name":"queue"}`를 지정하세요. `prepare_export`로 설정을 채운 뒤 사용자가 직접 **대기열에 추가** 또는 **저장**을 누릅니다. 출력할 원본이나 결과 파일을 MCP로 보내지 않습니다.
