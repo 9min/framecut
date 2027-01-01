@@ -3,7 +3,7 @@ import { repeatedFrames, repeatedSound } from './repeat.ts'
 import { audioPlan } from './audio-plan.ts'
 import { frames, mix, type Bank, type Frame } from './media.ts'
 
-type Packet = { samples: Float32Array; timestamp: number; cycle?: number }
+import { trimPreroll, type Packet } from './primed-audio.ts'
 export type Meter = (l: number, r: number, reset?: boolean) => void
 type ScheduleStats = { underruns: number }
 
@@ -102,6 +102,14 @@ export class PlayQueue {
       this.sound = repeat ? repeatedSound(project, bank, from, repeat) : mix(project, bank, from, end, plan)
     this.bus = ac.createGain()
     this.bus.connect(ac.destination)
+  }
+  moveAudioBoundary(frame: number) {
+    if (this.closed || this.video || this.scheduling || this.scheduled !== -Infinity) return false
+    if (!this.sound) return true
+    const suffix = this.primed && trimPreroll(this.primed, frame)
+    if (!suffix) return false
+    this.primed = suffix
+    return true
   }
   async prepare(count = 5) {
     const [, audio] = await Promise.all([this.video?.fill(count), this.sound?.next()])

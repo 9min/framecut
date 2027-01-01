@@ -52,6 +52,7 @@ export class Monitor {
     cycles: 0,
     handoffs: 0,
     audioHandoffs: 0,
+    movedAudio: 0,
     switchMs: [] as number[],
     canceled: 0,
     retries: 0,
@@ -204,6 +205,7 @@ export class Monitor {
       underruns: 0,
       handoffs: 0,
       audioHandoffs: 0,
+      movedAudio: 0,
       canceled: 0,
       retries: 0,
       switchMs: [] as number[],
@@ -271,9 +273,10 @@ export class Monitor {
       // Round the lead time up to a whole frame on the original audio clock.
       const nextFrame = (lead: number) =>
         Math.max(active.from, Math.ceil((ac.currentTime - epoch + lead) * FPS))
-      const replace = (job: Revision, lead = 0.033) => {
+      const replace = (job: Revision, retryLead?: number) => {
         const { project, end: limit, requested, span } = job
         const soundOnly = !loop && !span && limit === active.end && samePictures(active.project, project)
+        let lead = retryLead ?? (soundOnly ? 0.022 : 0.033)
         let boundary = nextFrame(lead)
         if (
           !soundOnly &&
@@ -292,7 +295,7 @@ export class Monitor {
           lead = 0.085
           boundary = nextFrame(lead)
         }
-        const next = handoff(boundary, epoch, loop, span)
+        let next = handoff(boundary, epoch, loop, span)
         if (boundary >= active.end || next.from >= limit) {
           // A change too near the end to pre-roll cannot play the old tail.
           this.halt()
@@ -307,6 +310,15 @@ export class Monitor {
           .then(() => {
             if (!live() || preparing !== candidate) return
             preparing = undefined
+            // A slow read can miss the first clock boundary. Reuse its valid
+            // suffix and schedule the fade at the next safe audio frame.
+            if (soundOnly && next.at - ac.currentTime < 0.014) {
+              const later = nextFrame(0.022)
+              if (later < limit && candidate.moveAudioBoundary(later)) {
+                next = handoff(later, epoch)
+                stats.movedAudio++
+              }
+            }
             const { at } = next
             if (at - ac.currentTime < 0.014) {
               candidate.close()
