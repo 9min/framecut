@@ -174,6 +174,14 @@ try {
     true,
   )
   assert.equal((await invoke('editor_context')).revision, revision)
+  const tempo = { ...montage, tempo: { bpm: 120, beats: 4, mark: true }, range: { a: 0, b: 180 } }
+  const beatGrid = await invoke('edit_preview', { ...scope, operations: [tempo] })
+  assert.deepEqual(beatGrid.result.markers, [0, 60, 120])
+  assert.deepEqual(
+    beatGrid.result.clips.filter((c) => c.lane === 'V2').map((c) => c.start),
+    [0, 60, 120],
+  )
+  await invoke('edit_preview', { ...scope, operations: [{ ...tempo, tempo: { bpm: 0, beats: 4 } }] }, true)
   const ambiguous = await invoke(
     'editor_analyze',
     { ...scope, clipId: ctx.clips[0].id, analysis: { type: 'cameraSync', camera: 2 } },

@@ -357,3 +357,69 @@ dialog:has(.montage-review) {
     padding-inline: 10px;
   }
 }
+
+.montage-mode,
+.montage-tempo > div,
+.montage-tempo label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.montage-mode .method {
+  width: 214px;
+  margin: 0 4px 0 0;
+}
+.montage-mode small,
+.montage-tempo small {
+  font-size: 11px;
+  color: #b4bac3;
+}
+.montage-tempo {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid #374345;
+  border-radius: 8px;
+  background: #171d20;
+}
+.montage-tempo > div {
+  gap: 10px 16px;
+}
+.montage-tempo input[type='number'],
+.montage-tempo select {
+  width: 74px;
+  padding: 5px;
+  border: 1px solid #40464a;
+  border-radius: 5px;
+  background: #262b31;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: #fafafa;
+}
+.montage-tempo input[type='checkbox'] {
+  margin: 0;
+  accent-color: var(--mint);
+}
+.montage-tempo .secondary {
+  height: 30px;
+  font-size: 12px;
+  border-color: #4d7970;
+  color: var(--mint);
+}
+@media (max-width: 720px) {
+  .montage-mode .method {
+    width: 100%;
+    margin: 0;
+  }
+  .montage-tempo {
+    padding: 10px;
+  }
+  .montage-tempo > div {
+    gap: 8px 14px;
+  }
+  .montage-tempo label {
+    font-size: 11px;
+    gap: 6px;
+  }
+}

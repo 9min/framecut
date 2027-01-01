@@ -1,6 +1,7 @@
 import { clip, duration, edit, stop, tc, type Project, type Range, type Asset } from './model.ts'
 import { isVideo, layout, type Lane } from './tracks.ts'
 import { assetIndex } from './frame-index.ts'
+import { tempoPoints, type Tempo } from './tempo.ts'
 import { fitSource } from './fit-source.ts'
 
 export type Shot = { asset: string; span?: Range }
@@ -9,6 +10,7 @@ export type Montage = {
   lane: Lane
   sources: Shot[]
   range?: Range
+  tempo?: Tempo
   method?: 'trim' | 'speed'
   repeat?: boolean
   sound?: boolean
@@ -23,9 +25,10 @@ function within(span: Range, end: number) {
     span.b <= end
   )
 }
-export function montagePoints(p: Project, range?: Range) {
+export function montagePoints(p: Project, range?: Range, tempo?: Tempo) {
   const total = duration(p)
   if (range && !within(range, total)) throw Error('시퀀스 안에 IN과 OUT을 지정하세요.')
+  if (tempo) return tempoPoints(range ?? { a: 0, b: total }, tempo)
   const points = new Set(
     p.markers.filter(
       (f) => Number.isSafeInteger(f) && f >= 0 && f <= total && (!range || (f > range.a && f < range.b)),
@@ -43,7 +46,7 @@ export function montage(p: Project, op: Montage) {
     throw Error('잠겨 있지 않고 켜진 영상 트랙을 선택하세요.')
   if (!sources.length || sources.length > 200) throw Error('영상과 사진을 1~200개 선택하세요.')
   if (method !== 'trim' && method !== 'speed') throw Error('클립 길이를 맞추는 방법을 확인하세요.')
-  const points = montagePoints(p, range)
+  const points = montagePoints(p, range, op.tempo)
   const slots = points.length - 1
   if (slots < 1) throw Error('마커를 두 개 이상 찍거나 IN과 OUT을 지정하세요.')
   if (sources.length > slots)
@@ -83,7 +86,11 @@ export function montage(p: Project, op: Montage) {
   })
   const add = !layout(p).order.includes(lane)
   const ready = add ? edit(p, { type: 'track', lane, action: 'add' }) : p
-  const project = edit(ready, { type: 'import', assets: [], clips })
+  const tempo = op.tempo
+  const marked = tempo?.mark
+    ? { ...ready, markers: [...new Set([...p.markers, ...clips.map((c) => c.start)])].sort((a, b) => a - b) }
+    : ready
+  const project = edit(marked, { type: 'import', assets: [], clips })
   const change =
     lane +
     (add ? ' 새 트랙' : '') +
@@ -95,6 +102,9 @@ export function montage(p: Project, op: Montage) {
     count +
     '컷 · ' +
     (method === 'speed' ? '구간에 맞춰 배속' : '원본 IN부터 자르기') +
+    (tempo
+      ? ' · ' + tempo.bpm + ' BPM · ' + tempo.beats + '박마다' + (tempo.mark ? ' · 마커 추가' : '')
+      : '') +
     (sound ? ' · 원본 소리 포함' : ' · 원본 소리 끔') +
     '\n' +
     ordered

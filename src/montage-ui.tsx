@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { ChevronUp, ChevronDown, Film, Plus, Search, Trash2 } from 'lucide-react'
+import { beatSteps, tapTempo, type Tempo } from './tempo.ts'
 import { MontagePreview } from './montage-preview.tsx'
 import type { Bank } from './media.ts'
 import { montage, montagePoints, shotFor } from './montage.ts'
@@ -23,13 +24,39 @@ export function MontagePanel({ p, range, marks, bank, close, apply }: Props) {
   const existing = tracks.order.filter(isVideo)
   const extra = nextLane(p, 'video')
   const lanes = extra ? [extra, ...existing] : existing
-  const [scope, setScope] = useState(range ? 'range' : p.markers.length >= 2 ? 'marks' : 'all')
+  const [tempoMode, timing] = useState(false)
+  const [markerScope, selectMarks] = useState(range ? 'range' : p.markers.length >= 2 ? 'marks' : 'all')
+  const [tempoScope, selectTempo] = useState(range ? 'range' : 'all')
+  const [scope, setScope] = tempoMode
+    ? ([tempoScope, selectTempo] as const)
+    : ([markerScope, selectMarks] as const)
   const total = duration(p)
   const span = useMemo(
     () => (scope === 'range' ? range : scope === 'all' ? { a: 0, b: total } : undefined),
     [scope, range, total],
   )
-  const points = useMemo(() => montagePoints(p, span && total ? span : undefined), [p, span, total])
+  const [bpmText, rate] = useState('120')
+  const [beats, divide] = useState<Tempo['beats']>(4)
+  const [mark, keep] = useState(false)
+  const [mergeTail, merge] = useState(true)
+  const [{ taps, bpm: estimate }, listen] = useState<{ taps: number[]; bpm?: number }>({ taps: [] })
+  const tempo = useMemo(
+    () => (tempoMode ? { bpm: Number(bpmText), beats, mark, mergeTail } : undefined),
+    [tempoMode, bpmText, beats, mark, mergeTail],
+  )
+  const boundaries = useMemo(() => {
+    try {
+      return { points: montagePoints(p, span && total ? span : undefined, tempo) }
+    } catch (err) {
+      return { points: [], error: (err as Error).message }
+    }
+  }, [p, span, total, tempo])
+  const { points } = boundaries
+  function tap() {
+    const next = tapTempo(taps, performance.now())
+    listen(next)
+    if (next.bpm) rate(String(next.bpm))
+  }
   const slots = Math.max(0, points.length - 1)
   const [lane, choose] = useState<Lane>(
     () =>
@@ -61,16 +88,26 @@ export function MontagePanel({ p, range, marks, bank, close, apply }: Props) {
     [list, useMarks, marks],
   )
   const trial = useMemo(() => {
+    if (boundaries.error) return { error: boundaries.error }
     if (!slots) return { error: '타임라인에 마커를 두 개 이상 찍거나 IN과 OUT을 지정하세요.' }
     if (!shots.length) return {}
     try {
       return {
-        result: montage(p, { type: 'montage', sources: shots, lane, range: span, method, repeat, sound }),
+        result: montage(p, {
+          type: 'montage',
+          sources: shots,
+          lane,
+          range: span,
+          method,
+          repeat,
+          sound,
+          tempo,
+        }),
       }
     } catch (err) {
       return { error: (err as Error).message }
     }
-  }, [p, shots, lane, span, method, repeat, sound, slots])
+  }, [p, shots, lane, span, method, repeat, sound, slots, tempo, boundaries])
   const { result, error } = trial
   const batch = 24
   const pageCount = Math.ceil(source.length / batch)
@@ -98,6 +135,88 @@ export function MontagePanel({ p, range, marks, bank, close, apply }: Props) {
   return (
     <Modal title="마커에 자동 배치" close={close}>
       <div className="montage">
+        <div className="montage-mode">
+          <div className="method">
+            <button
+              aria-pressed={!tempoMode}
+              className={!tempoMode ? 'current' : ''}
+              onClick={() => timing(false)}
+            >
+              마커 간격
+            </button>
+            <button
+              aria-pressed={tempoMode}
+              className={tempoMode ? 'current' : ''}
+              onClick={() => timing(true)}
+            >
+              BPM 간격
+            </button>
+          </div>
+          {tempoMode ? (
+            <small>범위 시작을 첫 박으로 사용합니다. 기존 마커는 유지됩니다.</small>
+          ) : (
+            <small>마커를 경계로 지정한 구간에 배치합니다.</small>
+          )}
+        </div>
+        {tempoMode && (
+          <div className="montage-tempo">
+            <div>
+              <label>
+                템포
+                <input
+                  aria-label="배치 BPM"
+                  type="number"
+                  min="30"
+                  max="300"
+                  step="0.1"
+                  value={bpmText}
+                  onChange={(e) => {
+                    listen({ taps: [] })
+                    rate(e.target.value)
+                  }}
+                />
+                BPM
+              </label>
+              <button className="secondary" onClick={tap}>
+                탭 템포
+              </button>
+              <label>
+                컷마다
+                <select
+                  aria-label="컷당 박 수"
+                  value={beats}
+                  onChange={(e) => divide(+e.target.value as Tempo['beats'])}
+                >
+                  {beatSteps.map((n) => (
+                    <option key={n} value={n}>
+                      {n}박
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <small aria-live="polite">
+                {!taps.length
+                  ? '음악에 맞춰 세 번 이상 누르세요.'
+                  : taps.length < 3
+                    ? 3 - taps.length + '번 더 누르세요.'
+                    : '최근 ' +
+                      taps.length +
+                      '회 · ' +
+                      (estimate !== undefined ? estimate + ' BPM' : '입력 속도를 확인하세요.')}
+              </small>
+            </div>
+            <div>
+              <label>
+                <input type="checkbox" checked={mark} onChange={(e) => keep(e.target.checked)} />컷 시작점에
+                마커 추가
+              </label>
+              <label>
+                <input type="checkbox" checked={mergeTail} onChange={(e) => merge(e.target.checked)} />
+                끝에 절반 미만이 남으면 앞 컷에 합치기
+              </label>
+            </div>
+          </div>
+        )}
         <div className="montage-settings">
           <label>
             대상 트랙
@@ -125,7 +244,9 @@ export function MontagePanel({ p, range, marks, bank, close, apply }: Props) {
           <label>
             배치 범위
             <select aria-label="마커 배치 범위" value={scope} onChange={(e) => setScope(e.target.value)}>
-              <option value="marks">첫 마커부터 마지막까지</option>
+              <option value="marks" disabled={tempoMode}>
+                첫 마커부터 마지막까지
+              </option>
               <option value="range" disabled={!range}>
                 IN부터 OUT까지
               </option>
