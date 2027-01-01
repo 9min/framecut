@@ -3,7 +3,8 @@ import { FPS } from './primitives.ts'
 import { scaleVolume } from './volume.ts'
 import { isAudio as isAudioTrack, isVideo } from './tracks.ts'
 import { pose, type Point } from './motion.ts'
-import type { Clip, Project, Range } from './model.ts'
+import type { Fade } from './fades.ts'
+import type { Clip, Project } from './model.ts'
 
 // The virtual clock stays anchored to the original edit when a clip is split or trimmed.
 export type Clock = {
@@ -161,11 +162,11 @@ export function retimed(c: Clip, a: SpeedEdit): Clip {
   if (clock && (a.preservePitch ?? c.clock?.preservePitch)) clock.preservePitch = true
   const offset = regular ? lo : 0
   const shift = (pos: number) => offset + Math.round(((pos - c.offset) * len) / c.len)
-  function fade(f?: Range) {
+  function fade(f?: Fade) {
     if (!f) return
-    const a = Math.max(0, shift(f.a)),
+    const a = shift(f.a),
       b = shift(f.b)
-    return b > a ? { a, b } : undefined
+    return b > a ? { ...f, a, b } : undefined
   }
   let motion: Point[] | undefined
   if (c.motion?.length) {

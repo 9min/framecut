@@ -741,6 +741,30 @@ fieldset[disabled] {
   gap: 12px;
   font-size: 12px;
 }
+.fade-property.property {
+  gap: 7px;
+}
+.fade-curve {
+  display: flex;
+  align-items: center;
+  background: var(--field);
+  border-radius: 5px;
+  padding-left: 7px;
+  gap: 2px;
+  color: var(--mint);
+}
+.fade-curve:has(select:disabled) {
+  opacity: 0.48;
+}
+.fade-curve select {
+  background: var(--field);
+  color: #e4e8eb;
+  font-size: 11px;
+  border: 0;
+  border-radius: 5px;
+  height: 27px;
+  padding: 0 3px;
+}
 .property > span {
   width: 50px;
   flex-shrink: 0;

@@ -9,7 +9,7 @@ import type { GradeEdit } from './grade.ts'
 import type { TitleEdit } from './titles.ts'
 import type { TransitionEdit } from './transitions.ts'
 import type { SpeedEdit, HoldEdit } from './retime.ts'
-import { visibleFade, type FadeEdit } from './fades.ts'
+import { visibleFade, fadeNames, fadeShapes, shapeLevel, type FadeEdit, type FadeShape } from './fades.ts'
 import { recipes } from './adjustment.ts'
 import { MotionUI } from './motion-ui.tsx'
 import { axes, pose, type MotionEdit } from './motion.ts'
@@ -225,17 +225,49 @@ export function Inspector({
           {c.clock?.from !== 0 && <VolumeUI key={c.id} c={c} head={head} seek={seek} dispatch={dispatch} />}
           {(['in', 'out'] as const).map((side) => {
             const name = side === 'in' ? '페이드 인' : '페이드 아웃'
+            const frames = visibleFade(c, side)
+            const curve = (side === 'in' ? c.fadeIn : c.fadeOut)?.curve ?? 'linear'
             return (
-              <div key={side} className="property">
+              <div key={side} className="property fade-property">
                 <span>{name}</span>
                 <NumberBox
                   label={name + ' 초'}
                   min={0}
                   max={c.len / FPS}
                   unit="초"
-                  value={+(visibleFade(c, side) / FPS).toFixed(3)}
+                  value={+(frames / FPS).toFixed(3)}
                   change={(n) => dispatch({ type: 'fade', id: c.id, side, frames: Math.round(n * FPS) })}
                 />
+                <label
+                  className="fade-curve"
+                  title={frames ? name + ' · ' + fadeNames[curve] : '먼저 페이드 길이를 정하세요'}
+                >
+                  <svg width="18" height="14" viewBox="0 0 18 14" aria-hidden="true">
+                    <polyline
+                      points={Array.from({ length: 17 }, (_, i) =>
+                        [i + 1, 13 - 12 * shapeLevel((side === 'in' ? i : 16 - i) / 16, curve)].join(','),
+                      ).join(' ')}
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.6"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                  <select
+                    aria-label={name + ' 곡선'}
+                    disabled={!frames}
+                    value={curve}
+                    onChange={(e) =>
+                      dispatch({ type: 'fade', id: c.id, side, frames, curve: e.target.value as FadeShape })
+                    }
+                  >
+                    {fadeShapes.map((k) => (
+                      <option key={k} value={k}>
+                        {fadeNames[k]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
               </div>
             )
           })}

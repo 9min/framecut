@@ -152,7 +152,7 @@ node scripts/verify_release.mjs local
 | 출력 MP4·WAV 재분석, FFmpeg 대조, 오디오 트랙 없는 영상과 직접 쓰기 | `RUN=delivery npm run test:browser -- postflight` |
 | 2배속과 음높이 보정, 통합 음량과 트루 피크 | `RUN=mix npm run test:browser -- pitch loudness` |
 | 8트랙·4,096클립 게인과 처리 대상 검색 | `RUN=plan npm run test:browser -- audio-plan` |
-| 게인, 페이드, 정규화, 덕킹과 내장 음향 분리 | `RUN=sound npm run test:browser -- detach normalize volume duck mixer fades` |
+| 게인, 페이드, 정규화, 덕킹과 내장 음향 분리 | `RUN=sound npm run test:browser -- detach normalize volume duck mixer fades fade-shapes` |
 | 23.976·60fps와 가변 간격 영상, 음원·이전 예제의 원본 정보, MCP | `RUN=info npm run test:browser -- media-info probe mcp` |
 | 30·60fps 프록시 생성·복원·삭제, 450장 FFmpeg 대조와 디코더 해상도 확인 | `RUN=proxies npm run test:browser -- proxy-rate proxy-batch proxy-warm proxy` |
 | 60fps 원본 화면 번호, 30fps 전환, 한 프레임 중첩 구간 반복과 실시간 전환 | `RUN=sixty npm run test:browser -- preview-rate health mcp` |

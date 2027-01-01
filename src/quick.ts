@@ -1,3 +1,4 @@
+import { fadeShapes, fadeNames } from './fades.ts'
 import { blendModes, blendLabels } from './blends.ts'
 import { calibrate } from './camera-time.ts'
 import { pictureId } from './source-color.ts'
@@ -89,7 +90,7 @@ export function parseCommands(
     )
     const replyAction = s.match(/^(\d+)\s*번\s*메모\s*답글\s+(.+)$/)
     const noteAction = s.match(/^(\d+)\s*번\s*메모\s*(해결|다시\s*열기|삭제|수정\s+(.+))$/)
-    const fade = s.match(/^페이드\s*(인|아웃)\s*([\d.]+)\s*초$/)
+    const fade = s.match(/^페이드\s*(인|아웃)\s*([\d.]+)\s*초(?:\s*(일정\s*파워|S자|선형|제곱))?$/i)
     const motion = s.match(
       /^([\d.]+)\s*초(?:에|에서)?\s*(?:키프레임\s*)?(크기|회전|불투명도)\s*([+-]?[\d.]+)\s*(?:%|°|도)?$/,
     )
@@ -552,7 +553,16 @@ export function parseCommands(
       }
     } else if (fade) {
       if (!selected) throw Error('음향이 있는 클립을 선택하세요.')
-      op = { type: 'fade', id: selected.id, side: fade[1] === '인' ? 'in' : 'out', frames: frame(fade[2]) }
+      const curve = fadeShapes.find(
+        (key) => fadeNames[key].replace(' ', '') === fade[3]?.replace(/\s/g, '').toUpperCase(),
+      )
+      op = {
+        type: 'fade',
+        id: selected.id,
+        side: fade[1] === '인' ? 'in' : 'out',
+        frames: frame(fade[2]),
+        ...(curve ? { curve } : {}),
+      }
     } else if (motion) {
       if (!selected) throw Error('키프레임을 추가할 클립을 선택하세요.')
       const key = motion[2] === '크기' ? 'scale' : motion[2] === '회전' ? 'angle' : 'opacity'

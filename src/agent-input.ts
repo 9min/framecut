@@ -1,3 +1,4 @@
+import { fadeShapes } from './fades.ts'
 import { blendModes } from './blends.ts'
 import { z } from 'zod'
 import { noteKinds, noteLimit, noteCount, repliesPerNote } from './notes.ts'
@@ -160,8 +161,8 @@ export const agentInput = z.strictObject({
         highlights: scalar.optional(),
         shadows: scalar.optional(),
         contrast: scalar,
-        fadeIn: z.object({ a: scalar, b: scalar }).optional(),
-        fadeOut: z.object({ a: scalar, b: scalar }).optional(),
+        fadeIn: z.object({ a: scalar, b: scalar, curve: z.enum(fadeShapes).optional() }).optional(),
+        fadeOut: z.object({ a: scalar, b: scalar, curve: z.enum(fadeShapes).optional() }).optional(),
         motion: z
           .array(
             z.object({

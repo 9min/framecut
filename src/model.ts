@@ -36,7 +36,7 @@ import { exitEdit, normalizeExits, validateExit, type Exit, type TransitionEdit 
 import { replaceSource, type ReplaceSource } from './replace-source.ts'
 import { checkClock, timing, type DurationEdit, type SpeedEdit, type HoldEdit, type Clock } from './retime.ts'
 import { batch, type BatchEdit } from './selection.ts'
-import { checkFade, setFade, type FadeEdit } from './fades.ts'
+import { checkFade, setFade, type Fade, type FadeEdit } from './fades.ts'
 import { applyPath, type MaskPath } from './mask-path.ts'
 import { axes, keyEdit, checkMotion, type MotionEdit, type Point } from './motion.ts'
 import { FPS, id, SR, SPF } from './primitives.ts'
@@ -89,8 +89,8 @@ export type Clip = Tone & {
   color?: 'mint' | 'blue' | 'pink' | 'orange' | 'purple'
   motion?: Point[]
   volume?: VolumePoint[]
-  fadeIn?: Range
-  fadeOut?: Range
+  fadeIn?: Fade
+  fadeOut?: Fade
   asset: string
   visual?: Angle
   rig?: Angle[]

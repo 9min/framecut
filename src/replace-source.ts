@@ -1,6 +1,7 @@
 import { speedPartner } from './audio-edits.ts'
 import { isAudio, isVideo } from './tracks.ts'
-import type { Clip, Project, Range } from './model.ts'
+import type { Fade } from './fades.ts'
+import type { Clip, Project } from './model.ts'
 import { originalFrame } from './match.ts'
 import { sourceTime, type Clock } from './retime.ts'
 
@@ -41,7 +42,7 @@ function move(c: Clip, asset: string, frames: number, delta: number, still: bool
     }
   } else if (!still) offset += delta
   const shift = offset - c.offset
-  const fade = (r?: Range) => (r ? { a: r.a + shift, b: r.b + shift } : undefined)
+  const fade = (r?: Fade) => (r ? { ...r, a: r.a + shift, b: r.b + shift } : undefined)
   // Keep the control points outside a cut: the curve entering the first visible
   // frame and the fade level at that frame depend on their original phase.
   if (!shift) return { ...c, asset, clock, offset }

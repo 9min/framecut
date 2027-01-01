@@ -107,7 +107,20 @@ export function transfer(p: Project, a: PasteAttributes) {
           for (const side of ['in', 'out'] as const) {
             const len = visibleFade(source, side)
             const frames = len ? Math.max(1, Math.round((len * c.len) / source.len)) : 0
-            Object.assign(next, setFade(c, { type: 'fade', id: c.id, side, frames }))
+            Object.assign(
+              next,
+              setFade(
+                c,
+                {
+                  type: 'fade',
+                  id: c.id,
+                  side,
+                  frames,
+                  curve: (side === 'in' ? source.fadeIn : source.fadeOut)?.curve ?? 'linear',
+                },
+                true,
+              ),
+            )
           }
           break
       }

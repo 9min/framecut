@@ -186,7 +186,7 @@ claude mcp add --transport stdio framecut -- "$(command -v node)" "$PWD/scripts/
 
 | 작업 | 편집 인자 |
 | --- | --- |
-| `fade`, `volume` | 중첩 배치의 클립 `id`로 해당 배치에만 적용할 수 있습니다. `fade`에는 `side`와 `frames`를, `volume`에는 상위 시퀀스의 절대 `frame`과 변화량 `db`를 담은 `points` 배열을 넣습니다. 빠른 명령은 `페이드 인 1초`와 `2초에 음량 키 -6dB`입니다. |
+| `fade`, `volume` | 중첩 배치의 클립 `id`로 해당 배치에만 적용할 수 있습니다. `fade`는 `side`, `frames`와 선택 항목 `curve`를 받습니다. `curve`는 `linear`, `power`, `smooth`, `quadratic` 중 하나이며 생략하면 이전 곡선을 유지합니다. `frames`가 0이면 해당 방향의 페이드를 끕니다. `volume`에는 상위 시퀀스의 절대 `frame`과 변화량 `db`를 담은 `points` 배열을 넣습니다. 빠른 명령은 `페이드 인 1초`와 `2초에 음량 키 -6dB`입니다. |
 | `flattenCamera` | `{"type":"flattenCamera","id":"멀티캠 컷 ID","scope":"run"}`으로 같은 설정의 연속 구간을 선택한 카메라의 원본으로 바꿉니다. 기본값은 `run`이며 `shot`은 한 컷만 바꿉니다. 기준 음향의 이동 트랙과 보정된 카메라 수를 미리봅니다. 되돌리기는 `history_undo`를 사용합니다. |
 | `cameraAudio` | 적용된 멀티캠의 한 컷을 지정해 `{"type":"cameraAudio","id":"클립 ID","cameras":[1,2],"listen":2}`를 제안합니다. 1번과 2번의 음원을 별도 A 트랙 두 개로 가져와 2번만 켜고 이 구간의 영상 내장 소리를 끕니다. `listen`을 생략하거나 0으로 두면 기존 소리를 유지하고 새 클립을 모두 음소거합니다. `editor_transport`의 `open_panel`에서 `name`을 `cameraAudio`로 지정해 직접 고를 수도 있습니다. |
 | `cameraRoll` | 이미 적용한 멀티캠 클립의 `id`, 해당 구간의 `frame`, 부호가 있는 이동량 `delta`를 넣습니다. 예를 들어 90번 프레임이 속한 컷의 시작을 세 프레임 앞당기려면 `{"type":"cameraRoll","id":"클립 ID","frame":90,"delta":-3}`을 제안합니다. 빠른 명령은 `3초에 멀티캠 전환점 -3프레임`입니다. |

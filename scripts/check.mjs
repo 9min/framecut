@@ -139,6 +139,7 @@ const jobs = group.length
       'motion',
       'range',
       'fades',
+      'fade-shapes',
       'stills',
       'showcase',
       'tour',

@@ -907,11 +907,20 @@ try {
   const grouped = await invoke('editor_context')
   const entry = grouped.clips.find((x) => x.sequence && x.text === '현장음')
   assert.ok(entry)
+  await invoke(
+    'edit_preview',
+    {
+      projectId,
+      revision: grouped.revision,
+      operations: [{ type: 'fade', id: entry.id, side: 'in', frames: 9, curve: 'unsupported' }],
+    },
+    true,
+  )
   const envelope = await invoke('edit_preview', {
     projectId,
     revision: grouped.revision,
     operations: [
-      { type: 'fade', id: entry.id, side: 'in', frames: 9 },
+      { type: 'fade', id: entry.id, side: 'in', frames: 9, curve: 'power' },
       { type: 'volume', id: entry.id, points: [{ frame: entry.start + 1, db: -4.5 }] },
     ],
   })
@@ -924,7 +933,7 @@ try {
   const audible = await invoke('editor_context')
   const withLevels = audible.clips.find((x) => x.id === entry.id)
   assert.deepEqual(withLevels.volume, [{ frame: 1, db: -4.5 }])
-  assert.deepEqual(withLevels.fadeIn, { a: 0, b: 9 })
+  assert.deepEqual(withLevels.fadeIn, { a: 0, b: 9, curve: 'power' })
   assert.equal(audible.frames, updated.frames)
   const unpack = await invoke('edit_preview', {
     projectId,
@@ -944,7 +953,7 @@ try {
   assert.ok(expanded.sequences.some((s) => s.id === entry.sequence))
   const restored = expanded.clips.find((x) => x.lane === music.lane && x.start === music.start)
   assert.equal(restored.asset, music.asset)
-  assert.deepEqual(restored.fadeIn, { a: music.offset, b: music.offset + 9 })
+  assert.deepEqual(restored.fadeIn, { a: music.offset, b: music.offset + 9, curve: 'power' })
   assert.ok(restored.volume.every((k) => k.db === -4.5))
   const note = await invoke('edit_preview', {
     projectId,

@@ -1,5 +1,6 @@
 import { hasTone } from './tone.ts'
-import { duration, stop, tc, type Clip, type Project, type Range } from './model.ts'
+import { duration, stop, tc, type Clip, type Project } from './model.ts'
+import type { Fade } from './fades.ts'
 import { clones } from './selection.ts'
 import { isAudio, isText, layout, rows, changeTracks, type Lane } from './tracks.ts'
 import { activeBus, channelGains } from './mixer.ts'
@@ -7,8 +8,8 @@ import { maxKeys, volumeDb } from './volume.ts'
 import { childProject } from './sequences.ts'
 
 function transferFade(
-  outer: Range | undefined,
-  inner: Range | undefined,
+  outer: Fade | undefined,
+  inner: Fade | undefined,
   parentOffset: number,
   len: number,
   offset: number,
@@ -18,7 +19,7 @@ function transferFade(
   const shift = offset - parentOffset
   if (inner || outer.a + shift < 0)
     throw Error('겹치는 페이드 또는 잘린 페이드가 있습니다. 배치의 페이드를 조정하세요.')
-  return { a: outer.a + shift, b: outer.b + shift }
+  return { ...outer, a: outer.a + shift, b: outer.b + shift }
 }
 
 // The timeline master is already in the parent gains. Compare both channels
