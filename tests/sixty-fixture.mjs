@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
-export function sixtySource(tag, hd = false) {
+export function sixtySource(tag, hd = false, tenSecondsFrom) {
   const folder = '.loop/evidence/' + (process.env.RUN || 'local')
   mkdirSync(folder, { recursive: true })
   const file = folder + '/' + tag + '-sixty-source.mp4'
@@ -8,12 +8,13 @@ export function sixtySource(tag, hd = false) {
     '-v',
     'error',
     '-y',
+    ...(tenSecondsFrom ? ['-stream_loop', '1'] : []),
     '-i',
-    '.loop/media/A.mp4',
+    '.loop/media/' + (tenSecondsFrom || 'A') + '.mp4',
     '-vf',
     (hd ? '' : 'scale=960:540:flags=neighbor,') + 'settb=1/60000,setpts=N*1000,fps=60',
     '-t',
-    '5',
+    tenSecondsFrom ? '10' : '5',
     '-r',
     '60',
     '-c:v',

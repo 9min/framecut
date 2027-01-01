@@ -5,13 +5,16 @@ import { cpus, totalmem, release } from 'node:os'
 import assert from 'node:assert/strict'
 const trial = process.argv.includes('--single-trial')
 const packaged = process.argv.includes('--preview')
+const sixty = process.argv.includes('--sixty')
+if (sixty && !packaged) throw Error('60fps 측정은 정적 빌드에서 실행하세요.')
+const rate = sixty ? 60 : 30
 const whole = packaged || process.argv.includes('--full')
 const run = process.env.RUN || '002'
 const folder = '.loop/evidence/' + run
 mkdirSync(folder, { recursive: true })
 const { createServer, preview } = await import('vite')
 const driver = packaged ? await import('./preview-fixture.mjs') : null
-const fixture = await driver?.sequenceBackup()
+const fixture = await driver?.sequenceBackup(rate)
 const server = packaged
   ? await preview({ preview: { host: '127.0.0.1', port: 5194, strictPort: true } })
   : await createServer({
@@ -33,7 +36,7 @@ const server = packaged
 if (!packaged) await server.listen()
 const b = await chromium.launch({ channel: 'chrome', headless: true })
 const stats = {
-  type: whole ? '2×1080p30 · 60s' : 'travel demo · 7s',
+  type: whole ? '2×1080p' + rate + ' · 60s' : 'travel demo · 7s',
   cpu: cpus()[0].model,
   ram: totalmem(),
   platform: release(),
@@ -71,6 +74,15 @@ try {
     await page.evaluate(() => document.fonts.ready)
     await page.keyboard.press('Home')
     await page.waitForFunction(() => document.querySelector('canvas').dataset.frame === '0')
+    if (sixty) {
+      await page.keyboard.press('Shift+p')
+      await page.getByRole('button', { name: '재생 상태', exact: true }).click()
+      assert.equal(
+        await page.getByRole('button', { name: '미리보기 60fps', exact: true }).getAttribute('aria-pressed'),
+        'true',
+      )
+      await page.getByRole('button', { name: '재생 상태 닫기', exact: true }).click()
+    }
     const frames = whole ? 1800 : 900,
       sampleCount = whole ? 50 : 14
     const measure = await measureSeek(page, frames, sampleCount)
@@ -83,7 +95,7 @@ try {
       await page.getByRole('button', { name: '일시 정지', exact: true }).click()
     }
     const values = packaged
-      ? await driver.readPlayback(page, folder + '/preview-' + (n + 1) + '.png')
+      ? await driver.readPlayback(page, folder + (sixty ? '/sixty-' : '/preview-') + (n + 1) + '.png', rate)
       : await page.evaluate(() => ({
           stats: window.__fcStats(),
           hardware: navigator.hardwareConcurrency,
@@ -115,7 +127,20 @@ try {
     assert.ok(drawn > 100)
     stats.results.push(entry)
     writeFileSync(
-      folder + '/' + (trial ? 'trial' : packaged ? 'preview' : whole ? 'full' : 'smoke') + '.json',
+      folder +
+        '/' +
+        (sixty
+          ? trial
+            ? 'sixty-trial'
+            : 'sixty'
+          : trial
+            ? 'trial'
+            : packaged
+              ? 'preview'
+              : whole
+                ? 'full'
+                : 'smoke') +
+        '.json',
       JSON.stringify(stats, null, 2),
     )
     await page.close()
@@ -123,14 +148,23 @@ try {
   if (whole) {
     const checks = stats.results.map((r) => ({
       trial: r.n,
-      frames: r.drawn + r.missed === 1800,
+      frames: r.drawn + r.missed === 60 * rate,
       submitted: r.missRate <= 0.005,
       noStall: r.maxGap < 100,
       audio: r.underruns === 0,
       seek: r.seek.n === 50 && r.seek.p95 <= 120,
     }))
     writeFileSync(
-      folder + (trial ? '/trial-checks.json' : packaged ? '/preview-checks.json' : '/checks.json'),
+      folder +
+        (sixty
+          ? trial
+            ? '/sixty-trial-checks.json'
+            : '/sixty-checks.json'
+          : trial
+            ? '/trial-checks.json'
+            : packaged
+              ? '/preview-checks.json'
+              : '/checks.json'),
       JSON.stringify(checks, null, 2),
     )
     for (const { trial, ...tests } of checks)
