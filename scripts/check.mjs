@@ -141,6 +141,7 @@ const jobs = group.length
       'range',
       'fades',
       'fade-shapes',
+      'fade-handles',
       'crossfade',
       'stills',
       'showcase',

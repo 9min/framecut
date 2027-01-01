@@ -1,7 +1,7 @@
 import { timelineIndex, assetIndex } from './frame-index.ts'
 import { noteIndex, noteLabels } from './notes.ts'
 import type { Sequence } from './sequences.ts'
-import { fadeLevel } from './fades.ts'
+import { fadeLevel, shapeLevel, setFade, fadeNames } from './fades.ts'
 import { markerGroups, markerIndex } from './markers.ts'
 import { snapOffset } from './snap.ts'
 import { members } from './selection.ts'
@@ -11,7 +11,16 @@ import { transitionNames } from './transitions.ts'
 import { pictureTime, rateLabel } from './retime.ts'
 import { Wave, useWaveforms } from './waveform.tsx'
 import type { Sources } from './media.ts'
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
+import {
+  Fragment,
+  memo,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent,
+} from 'react'
 import {
   FoldHorizontal,
   ArrowLeftToLine,
@@ -305,6 +314,111 @@ const SequenceOverview = memo(function SequenceOverview({ seq, c }: { seq: Seque
     </svg>
   )
 })
+// Include silent handles exposed by extending a previously trimmed clip.
+function fadeReach(c: Clip, side: 'in' | 'out') {
+  const f = side === 'in' ? c.fadeIn : c.fadeOut
+  return f ? clamp(side === 'in' ? f.b - c.offset : c.offset + c.len - f.a, 0, c.len) : 0
+}
+function FadeBand({ c, side }: { c: Clip; side: 'in' | 'out' }) {
+  const f = side === 'in' ? c.fadeIn : c.fadeOut
+  const length = fadeReach(c, side)
+  if (!f || !length) return null
+  const start = c.offset + (side === 'in' ? 0 : c.len - length)
+  const points = Array.from({ length: 33 }, (_, i) => {
+    const frame = start + (length * i) / 32
+    const t = (side === 'in' ? frame - f.a : f.b - frame) / (f.b - f.a)
+    return (i * 100) / 32 + ',' + (98 - 96 * shapeLevel(t, f.curve)).toFixed(2)
+  }).join(' ')
+  return (
+    <svg
+      className={'fade-band ' + side}
+      style={{ width: (length * 100) / c.len + '%' }}
+      viewBox="0 0 100 100"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      <polygon fill="#06182085" points={'0,0 ' + points + ' 100,0'} />
+      <polyline
+        vectorEffect="non-scaling-stroke"
+        strokeWidth="1.3"
+        stroke="#fff"
+        fill="none"
+        points={points}
+      />
+    </svg>
+  )
+}
+function FadeHandles({ c, scale, events }: { c: Clip; scale: number; events: React.RefObject<Handlers> }) {
+  const width = c.len * scale
+  const inset = 17
+  const x = (side: 'in' | 'out') => {
+    const distance = fadeReach(c, side) * scale
+    return clamp(side === 'in' ? distance : width - distance, inset, width - inset)
+  }
+  const close = Math.abs(x('in') - x('out')) < 22
+  return (['in', 'out'] as const).map((side) => {
+    const name = side === 'in' ? '페이드 인' : '페이드 아웃'
+    const value = fadeReach(c, side)
+    const label = name + ' · ' + value + '프레임'
+    const set = (n: number) => {
+      const frames = clamp(n, 0, c.len)
+      if (frames !== value) events.current.act({ type: 'fade', side, id: c.id, frames })
+    }
+    return (
+      <Fragment key={side}>
+        <FadeBand c={c} side={side} />
+        <span
+          role="slider"
+          tabIndex={0}
+          className={'fade-handle ' + side + (close ? ' near' : '')}
+          style={{ left: x(side) }}
+          title={label + ' · 끌어서 길이 조절 · 두 번 클릭해 해제'}
+          aria-label={'타임라인 ' + name}
+          aria-valuemin={0}
+          aria-valuemax={c.len}
+          aria-valuenow={value}
+          aria-valuetext={value + '프레임'}
+          onPointerDown={(e) => events.current.begin(e, c, 'fade-' + side)}
+          onDoubleClick={(e) => {
+            e.stopPropagation()
+            set(0)
+          }}
+          onKeyDown={(e) => {
+            if (e.ctrlKey || e.metaKey || e.altKey) return
+            const delta = e.shiftKey ? 10 : 1
+            const target: Record<string, number> = {
+              ArrowRight: value + delta,
+              ArrowUp: value + delta,
+              ArrowLeft: value - delta,
+              ArrowDown: value - delta,
+              Home: 0,
+              End: c.len,
+              Delete: 0,
+              Backspace: 0,
+            }
+            if (e.key === 'Escape') {
+              e.preventDefault()
+              e.stopPropagation()
+              events.current.clear()
+              e.currentTarget.parentElement?.focus({ preventScroll: true })
+              return
+            }
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault()
+              e.stopPropagation()
+              return
+            }
+            if (!Object.hasOwn(target, e.key)) return
+            e.preventDefault()
+            e.stopPropagation()
+            set(target[e.key])
+          }}
+        />
+      </Fragment>
+    )
+  })
+}
+
 // Selection changes should only rebuild the clips whose state actually changed.
 // These stable handlers read the latest zoom, snapping and playhead on each gesture.
 const DetailedClip = memo(function DetailedClip({
@@ -318,6 +432,7 @@ const DetailedClip = memo(function DetailedClip({
   low,
   high,
   isSelected,
+  allowFade,
   muted,
   moving,
   isGhost,
@@ -333,6 +448,7 @@ const DetailedClip = memo(function DetailedClip({
   low: number
   high: number
   isSelected: boolean
+  allowFade: boolean
   muted: boolean
   moving: boolean
   isGhost: boolean
@@ -394,6 +510,9 @@ const DetailedClip = memo(function DetailedClip({
         <div className="strip">{strip(a, c, width, low - c.start * scale, high - c.start * scale)}</div>
       )}
       {original && peaks && <Wave asset={original} c={c} width={width} peaks={peaks} />}
+      {allowFade && isSelected && width >= 64 && (original?.hasSound || seq) && c.clock?.from !== 0 && (
+        <FadeHandles c={c} scale={scale} events={events} />
+      )}
       {c.exit && (
         <i
           className="clip-transition"
@@ -437,6 +556,7 @@ type Drag = {
   snapshot: Project
   limited?: boolean
   shadow?: Clip
+  fade?: { side: 'in' | 'out'; frames: number; inset: number }
 }
 export function Timeline({
   message,
@@ -666,7 +786,12 @@ export function Timeline({
         return
       }
     }
+    const side = mode === 'fade-in' ? 'in' : mode === 'fade-out' ? 'out' : undefined
+    if (side) e.currentTarget.focus({ preventScroll: true })
+    const frames = side ? fadeReach(clip, side) : 0
+    const edge = (side === 'out' ? clip.len - frames : frames) * scale
     drag.current = {
+      fade: side ? { side, frames, inset: clamp(edge, 17, clip.len * scale - 17) - edge } : undefined,
       stretch: bounds,
       snapshot: p,
       clip,
@@ -695,6 +820,24 @@ export function Timeline({
         else d.targets.push(c.start, stop(c))
       }
       d.targets.sort((a, b) => a - b)
+    }
+    if (d.fade) {
+      const { side, frames, inset } = d.fade,
+        c = d.clip
+      const offset = (dx + inset) / scale,
+        edge = side === 'in' ? c.start + frames : stop(c) - frames
+      const match =
+        snap && !e.altKey ? snapOffset(d.targets, [edge], offset, current(), 8 / scale, points) : undefined
+      const reach = frames + (side === 'in' ? 1 : -1) * (match?.delta ?? Math.round(offset))
+      const value = clamp(reach, 0, c.len)
+      const line = reach === value ? match?.frame : undefined
+      if (latest.current && fadeReach(latest.current, side) === value && guide === line) return
+      const preview =
+        value === frames ? c : { ...c, ...setFade(c, { type: 'fade', side, id: c.id, frames: value }) }
+      setGuide(line)
+      latest.current = preview
+      setGhost(preview)
+      return
     }
     const c = d.clip,
       src = c.sequence ? p.sequences?.find((x) => x.id === c.sequence) : byAsset.get(c.asset)
@@ -762,6 +905,18 @@ export function Timeline({
       g = latest.current
     clear()
     if (!d) return
+    if (d.fade) {
+      if (d.dirty && g) {
+        if (d.snapshot !== p) {
+          message('프로젝트가 변경되어 페이드 조절을 취소했습니다.')
+          return
+        }
+        const side = d.fade.side,
+          frames = fadeReach(g, side)
+        if (frames !== d.fade.frames) act({ type: 'fade', side, frames, id: g.id })
+      }
+      return
+    }
     if (d.dirty && g && g.lane === d.clip.lane && g.start === d.clip.start && g.len === d.clip.len) return
     if (d.dirty && g && d.stretch) {
       if (d.snapshot !== p) {
@@ -824,6 +979,7 @@ export function Timeline({
   })
   const hasSelection = !!selected
   const active = drag.current
+  const fading = active?.fade?.side
   const resizing = active?.stretch
   const edgeX =
     ghost && resizing ? column + (resizing.edge === 'left' ? ghost.start : stop(ghost)) * scale - scrollX : 0
@@ -948,6 +1104,29 @@ export function Timeline({
           />
         </div>
       </div>
+      {fading && ghost && (
+        <div
+          className="stretch-status"
+          role="status"
+          style={{
+            left: clamp(
+              column +
+                (fading === 'in'
+                  ? ghost.start + fadeReach(ghost, fading)
+                  : stop(ghost) - fadeReach(ghost, fading)) *
+                  scale -
+                scrollX,
+              Math.min(viewport * 0.5, 140),
+              Math.max(viewport * 0.5, viewport - 140),
+            ),
+          }}
+        >
+          <strong>{fading === 'in' ? '페이드 인' : '페이드 아웃'}</strong>
+          <time>{tc(fadeReach(ghost, fading))}</time>
+          <span>{fadeReach(ghost, fading)}f</span>
+          <span>{fadeNames[(fading === 'in' ? ghost.fadeIn : ghost.fadeOut)?.curve ?? 'linear']}</span>
+        </div>
+      )}
       {resizing && ghost && (
         <div
           className={'stretch-status' + (active.limited ? ' limited' : '')}
@@ -1198,6 +1377,9 @@ export function Timeline({
                             low={low}
                             high={high}
                             isSelected={activeIds.has(c.id)}
+                            allowFade={
+                              !p.locks[lane] && !razor && !stretch && !forward && activeIds.size === 1
+                            }
                             muted={!!p.muted[lane]}
                             moving={!!moving}
                             isGhost={ghost?.id === c.id || active?.shadow?.id === actual.id}
