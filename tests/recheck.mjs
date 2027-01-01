@@ -17,6 +17,7 @@ import { compare } from '../scripts/compare.mjs'
 // runner and playback sequence. Neither the working tree nor HEAD changes.
 const task = process.argv[2]
 const measurements = {
+  'frame-index': ['first', 'p50', 'p95', 'total', 'checked'],
   large: ['loadMs', 'p95', 'clips', 'nodes'],
   gestures: ['sampleCount', 'p95'],
   'multicam-dense': [
@@ -110,6 +111,7 @@ try {
       'proxy.mjs',
       'output-load.mjs',
       'proxy-warm.mjs',
+      'frame-index.mjs',
       'layers.mjs',
       'startup.mjs',
     ])

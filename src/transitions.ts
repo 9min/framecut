@@ -79,11 +79,11 @@ export type Seam = {
   lead: Clip
   tail: Clip
 }
-export function seams(p: Project, first: number, end: number) {
+export function seams(p: Project, first: number, end: number, clips = p.clips) {
   const byClip = new Map<Clip, { before?: Seam; after?: Seam }>()
-  if (!p.clips.some((c) => c.exit)) return byClip
-  const byId = new Map(p.clips.map((c) => [c.id, c]))
-  for (const left of p.clips) {
+  if (!clips.some((c) => c.exit)) return byClip
+  const byId = new Map(clips.map((c) => [c.id, c]))
+  for (const left of clips) {
     const e = left.exit
     if (!e || left.disabled || p.muted[left.lane]) continue
     const right = byId.get(e.target),

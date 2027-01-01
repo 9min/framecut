@@ -1,3 +1,4 @@
+import { timelineIndex, assetIndex } from './frame-index.ts'
 import { noteIndex, noteLabels } from './notes.ts'
 import type { Sequence } from './sequences.ts'
 import { fadeLevel } from './fades.ts'
@@ -37,7 +38,6 @@ import {
 } from 'lucide-react'
 import {
   clamp,
-  duration,
   FPS,
   short,
   stop,
@@ -404,7 +404,7 @@ export function Timeline({
   const activeIds = useMemo(() => new Set(picked), [picked])
   const [forward, setForward] = useState(false)
   const waveforms = useWaveforms(p.assets, p.clips, files)
-  const byAsset = useMemo(() => new Map(p.assets.map((a) => [a.id, a])), [p.assets])
+  const byAsset = useMemo(() => assetIndex(p.assets), [p.assets])
   const scroll = useRef<HTMLDivElement>(null),
     [viewport, setViewport] = useState(900)
   const [razor, setRazor] = useState(false)
@@ -413,10 +413,10 @@ export function Timeline({
   const indicator = useRef<HTMLDivElement>(null)
   const drag = useRef<Drag | null>(null),
     latest = useRef<Clip | undefined>(undefined)
-  const trackLayout = layout(p),
+  const { byLane: sorted, length } = useMemo(() => timelineIndex(p.clips), [p.clips])
+  const trackLayout = layout(p, sorted.has('V2')),
     showing = rows(trackLayout)
-  const length = duration(p),
-    base = Math.max(length || 900, 60)
+  const base = Math.max(length || 900, 60)
   const column = viewport < 660 ? 80 : 130
   const [scrollX, setScrollX] = useState(0)
   const anchor = useRef<{ position: number; frame: number } | null>(null)
@@ -453,16 +453,6 @@ export function Timeline({
     }
     return pins
   }, [p.notes, low, high, scale, length])
-  const sorted = useMemo(() => {
-    const groups = new Map<Lane, Clip[]>()
-    for (const c of p.clips) {
-      const track = groups.get(c.lane)
-      if (track) track.push(c)
-      else groups.set(c.lane, [c])
-    }
-    for (const row of groups.values()) row.sort((a, b) => a.start - b.start)
-    return groups
-  }, [p.clips])
   const visible = (lane: Lane) => {
     const all = sorted.get(lane) || []
     let l = 0,

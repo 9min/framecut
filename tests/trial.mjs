@@ -9,6 +9,7 @@ if (
     'live-cuts',
     'many-captions',
     'proxy',
+    'frame-index',
     'layers',
     'output-load',
     'proxy-warm',

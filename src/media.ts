@@ -1,3 +1,4 @@
+import { frameCandidates, timelineIndex, assetIndex, indexSize } from './frame-index.ts'
 import { isAudio, isVideo, layout, isText, textRows } from './tracks.ts'
 import { ColorPipeline, clipShape } from './color-pipeline.ts'
 import { titlePaint } from './titles.ts'
@@ -241,7 +242,12 @@ export async function* frames(
   type Child = { source: AsyncGenerator<Frame, void>; buffer?: OffscreenCanvas }
   const children = new Map<Clip, Child>()
   const readers = new Map<Clip, VS>()
-  const cuts = seams(p, first, end)
+  // Reuse the timeline rows on single-frame seeks. Continuous playback
+  // and export still walk a single sorted range from start to finish.
+  const index =
+    p.clips.length >= indexSize && end - first <= 1 && step === 1 ? timelineIndex(p.clips) : undefined
+  const input = index ? frameCandidates(index, first) : p.clips
+  const cuts = seams(p, first, end, input)
   let buffer: OffscreenCanvas | undefined
   type Layer = { clip: Clip; sample?: Drawable | null; nested?: { reader: Child; frame: Frame } }
   async function nested(c: Clip, i: number, l: Layer) {
@@ -346,14 +352,14 @@ export async function* frames(
       ctx.restore()
     }
   }
-  const video = p.clips
+  const video = input
     .filter((c) => !c.disabled && !isAudio(c.lane) && !p.muted[c.lane] && stop(c) > first && c.start < end)
     .sort((a, b) => a.start - b.start)
   let cursor = 0
-  const tracks = layout(p)
+  const tracks = layout(p, index?.byLane.has('V2'))
   const order = [...tracks.order.filter(isVideo).reverse(), ...textRows(tracks).slice().reverse()]
   const visible = new Map<string, Clip>()
-  const byId = new Map(p.assets.map((a) => [a.id, a]))
+  const byId = assetIndex(p.assets)
   async function sample(c: Clip, i: number, layer: Layer, handle = false): Promise<void> {
     const asset = byId.get(c.visual?.id || c.asset)!
     if (asset.kind === 'image') {

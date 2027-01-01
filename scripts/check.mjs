@@ -74,6 +74,7 @@ const jobs = group.length
       'lifecycle',
       ...(process.env.FRAMECUT_TEST_WHISPER === '1' ? ['voice'] : []),
       'large',
+      'frame-index',
       'live',
       'live-cuts',
       'live-edit',

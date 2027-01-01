@@ -45,10 +45,10 @@ export const isVideo = (lane: unknown): lane is (typeof videos)[number] =>
   videos.includes(lane as (typeof videos)[number])
 
 // Store stable channel IDs in display order. Clip references never change when a row moves.
-export function layout(p: Project): Layout {
+export function layout(p: Project, hasV2?: boolean): Layout {
   if (p.tracks) return p.tracks
   const overlay =
-    p.clips.some((c) => c.lane === 'V2') ||
+    (hasV2 ?? p.clips.some((c) => c.lane === 'V2')) ||
     p.locks.V2 !== undefined ||
     p.muted.V2 !== undefined ||
     p.mixer?.V2

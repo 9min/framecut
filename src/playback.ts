@@ -1,4 +1,5 @@
 import { type Project, type Range, FPS, duration, samePlayback, stop } from './model.ts'
+import { timelineIndex, indexSize } from './frame-index.ts'
 import { pacedFrame } from './paced-frame.ts'
 import { position, handoff } from './repeat.ts'
 import { PlayQueue, type Meter } from './play-queue.ts'
@@ -68,12 +69,13 @@ export class Monitor {
     this.halt()
     // A previously displayed frame number cannot attest to a new project's first frame.
     if (this.canvas) delete this.canvas.dataset.frame
-    if (!duration(p)) {
+    const total = p.clips.length >= indexSize ? timelineIndex(p.clips).length : duration(p)
+    if (!total) {
       const ctx = this.canvas?.getContext('2d')
       if (ctx) ctx.clearRect(0, 0, ctx.canvas!.width, ctx.canvas!.height)
       return
     }
-    this.pending = { p, f: Math.min(f, duration(p) - 1), seq: this.seq, at: performance.now() }
+    this.pending = { p, f: Math.min(f, total - 1), seq: this.seq, at: performance.now() }
     if (!this.seeking) void this.pull()
   }
   private async pull() {
