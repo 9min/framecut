@@ -4,7 +4,8 @@ import type { Sequence } from './sequences.ts'
 import { fadeLevel } from './fades.ts'
 import { snapOffset } from './snap.ts'
 import { members } from './selection.ts'
-import { Link2, Unlink2, ChevronsRight } from 'lucide-react'
+import { stretchAction, stretchBounds, stretchGhost, type Stretch } from './stretch-edge.ts'
+import { Gauge, Link2, Unlink2, ChevronsRight } from 'lucide-react'
 import { transitionNames } from './transitions.ts'
 import { pictureTime, rateLabel } from './retime.ts'
 import { Wave, useWaveforms } from './waveform.tsx'
@@ -51,6 +52,7 @@ import {
 import { layout, isVideo, isAudio, isText, rows, textRows } from './tracks.ts'
 import { Icon, fill } from './ui.tsx'
 type Props = {
+  message: (m: unknown) => void
   editRegion: () => void
   manage: () => void
   files: Sources
@@ -350,6 +352,7 @@ const DetailedClip = memo(function DetailedClip({
         <div
           key={side}
           className={'trim ' + side}
+          title="끌어서 다듬기 · ⌘ / Ctrl을 누른 채 끌면 배속 변경"
           onPointerDown={(e) => events.current.begin(e, actual, side)}
         />
       ))}
@@ -366,8 +369,13 @@ type Drag = {
   y: number
   groupIds: string[]
   dirty: boolean
+  stretch?: Stretch
+  snapshot: Project
+  limited?: boolean
+  shadow?: Clip
 }
 export function Timeline({
+  message,
   editRegion,
   manage,
   files,
@@ -408,6 +416,7 @@ export function Timeline({
   const scroll = useRef<HTMLDivElement>(null),
     [viewport, setViewport] = useState(900)
   const [razor, setRazor] = useState(false)
+  const [stretch, setStretch] = useState(false)
   const [ghost, setGhost] = useState<Clip>(),
     [guide, setGuide] = useState<number>()
   const indicator = useRef<HTMLDivElement>(null)
@@ -536,7 +545,8 @@ export function Timeline({
       setForward(false)
       return
     }
-    if (e.shiftKey || e.ctrlKey || e.metaKey) {
+    const resize = (mode === 'left' || mode === 'right') && !razor && (stretch || e.ctrlKey || e.metaKey)
+    if (!resize && (e.shiftKey || e.ctrlKey || e.metaKey)) {
       pick(activeIds.has(clip.id) ? picked.filter((k) => !groupIds.includes(k)) : [...groupIds, ...picked])
       return
     }
@@ -547,7 +557,18 @@ export function Timeline({
       return
     }
     if (p.locks[clip.lane]) return
+    let bounds: Stretch | undefined
+    if (resize) {
+      try {
+        bounds = stretchBounds(p, clip, mode === 'left' ? 'left' : 'right')
+      } catch (e) {
+        message(e)
+        return
+      }
+    }
     drag.current = {
+      stretch: bounds,
+      snapshot: p,
       clip,
       ids,
       min: clip.start,
@@ -593,7 +614,16 @@ export function Timeline({
       }
     }
     let g = { ...c }
-    if (d.mode === 'left') {
+    if (d.stretch) {
+      const wanted = c.len + (d.mode === 'left' ? -delta : delta)
+      const frames = clamp(wanted, d.stretch.min, d.stretch.max)
+      const limited = wanted !== frames
+      if (limited) align = undefined
+      if (latest.current?.len === frames && d.limited === limited && guide === align) return
+      d.limited = limited
+      g = stretchGhost(c, d.stretch, frames)
+      if (d.stretch.partner) d.shadow = stretchGhost(d.stretch.partner, d.stretch, frames)
+    } else if (d.mode === 'left') {
       const off = clamp(delta, -Math.min(c.start, src ? c.offset : c.start), c.len - 1)
       g.start += off
       g.offset = src ? c.offset + off : 0
@@ -631,7 +661,13 @@ export function Timeline({
     clear()
     if (!d) return
     if (d.dirty && g && g.lane === d.clip.lane && g.start === d.clip.start && g.len === d.clip.len) return
-    if (d.dirty && g && d.mode === 'move' && d.ids.size > 1) {
+    if (d.dirty && g && d.stretch) {
+      if (d.snapshot !== p) {
+        message('프로젝트가 변경되어 속도 조절을 취소했습니다.')
+        return
+      }
+      act(stretchAction(d.clip, d.stretch, g.len))
+    } else if (d.dirty && g && d.mode === 'move' && d.ids.size > 1) {
       if (g.start !== d.clip.start) act({ type: 'move', ids: [...d.ids], delta: g.start - d.clip.start })
     } else if (d.dirty && g)
       act({ type: 'change', id: g.id, patch: { start: g.start, len: g.len, offset: g.offset, lane: g.lane } })
@@ -650,39 +686,56 @@ export function Timeline({
       )
         return
       if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (e.code === 'KeyY' && !e.shiftKey) {
+          setStretch(true)
+          setForward(false)
+          setRazor(false)
+        }
         if (e.code === 'KeyA') {
+          setStretch(false)
           setForward(true)
           setRazor(false)
         }
         if (e.code === 'KeyC' && !e.shiftKey) {
+          setStretch(false)
           setRazor(true)
           setForward(false)
         }
       }
       if (e.key === 'Escape' || (e.code === 'KeyV' && !e.ctrlKey && !e.metaKey)) {
         setForward(false)
+        setStretch(false)
         clear()
         setRazor(false)
       }
     }
     window.addEventListener('keydown', listener)
-    return () => window.removeEventListener('keydown', listener)
+    window.addEventListener('blur', clear)
+    return () => {
+      window.removeEventListener('keydown', listener)
+      window.removeEventListener('blur', clear)
+    }
   }, [])
   const events = useRef<Handlers>({ begin, pointerMove, finish, clear, select, seek, act })
   useLayoutEffect(() => {
     events.current = { begin, pointerMove, finish, clear, select, seek, act }
   })
   const hasSelection = !!selected
+  const active = drag.current
+  const resizing = active?.stretch
+  const edgeX =
+    ghost && resizing ? column + (resizing.edge === 'left' ? ghost.start : stop(ghost)) * scale - scrollX : 0
   return (
     <section className="timeline panel" style={{ '--column': column + 'px' } as React.CSSProperties}>
       <div className="tools">
         <Icon
           icon={MousePointer2}
           label="선택 도구 (V)"
-          active={!razor && !forward}
+          active={!razor && !forward && !stretch}
           onClick={() => {
             setRazor(false)
             setForward(false)
+            setStretch(false)
           }}
         />
         <Icon icon={Scissors} label="분할 (S)" disabled={!length} onClick={() => split()} />
@@ -691,8 +744,19 @@ export function Timeline({
           label="칼날 도구"
           active={razor}
           onClick={() => {
+            setStretch(false)
             setRazor(!razor)
             setForward(false)
+          }}
+        />
+        <Icon
+          icon={Gauge}
+          label="속도 조절 도구 (Y) · 클립 끝 끌기"
+          active={stretch}
+          onClick={() => {
+            setStretch(!stretch)
+            setForward(false)
+            setRazor(false)
           }}
         />
         <Icon
@@ -700,6 +764,7 @@ export function Timeline({
           label="이후 클립 선택 (A · Shift로 한 트랙)"
           active={forward}
           onClick={() => {
+            setStretch(false)
             setForward(!forward)
             setRazor(false)
           }}
@@ -779,9 +844,33 @@ export function Timeline({
           />
         </div>
       </div>
+      {resizing && ghost && (
+        <div
+          className={'stretch-status' + (active.limited ? ' limited' : '')}
+          role="status"
+          style={{
+            left: clamp(edgeX, Math.min(viewport * 0.5, 140), Math.max(viewport * 0.5, viewport - 140)),
+          }}
+        >
+          <Gauge size={15} />
+          <strong>{ghost.clock ? rateLabel(ghost.clock) : '100%'}</strong>
+          <time>{tc(ghost.len)}</time>
+          <span>{ghost.len}f</span>
+          {resizing.partner && (
+            <span>
+              {ghost.lane}+{resizing.partner.lane}
+            </span>
+          )}
+          {active.limited ? (
+            <b>{resizing.max === ghost.len && ghost.len === resizing.room ? '공간 한도' : '속도 한도'}</b>
+          ) : active.clip.clock?.from !== active.clip.clock?.to ? (
+            <b>고정 속도</b>
+          ) : null}
+        </div>
+      )}
       <div className="timeline-scroll" ref={scroll} onScroll={(e) => setScrollX(e.currentTarget.scrollLeft)}>
         <div
-          className={'tracks ' + (razor ? 'razor' : '')}
+          className={'tracks ' + (razor ? 'razor' : stretch ? 'stretching' : '')}
           style={{
             width: full + column,
             minHeight: Math.max(
@@ -919,13 +1008,15 @@ export function Timeline({
                       const c =
                         ghost?.id === actual.id
                           ? ghost
-                          : moving && ghost && drag.current
-                            ? { ...actual, start: actual.start + ghost.start - drag.current.clip.start }
-                            : actual
+                          : active?.shadow?.id === actual.id
+                            ? active.shadow
+                            : moving && ghost && drag.current
+                              ? { ...actual, start: actual.start + ghost.start - drag.current.clip.start }
+                              : actual
                       if (actual.lane !== lane) return null
                       const a = byAsset.get(c.visual?.id || c.asset),
                         width = c.len * scale
-                      if (width < 28)
+                      if (width < 28 && !(ghost?.id === actual.id && actual.len * scale >= 28))
                         return (
                           <CompactClip
                             key={c.id}
@@ -956,7 +1047,7 @@ export function Timeline({
                           isSelected={activeIds.has(c.id)}
                           muted={!!p.muted[lane]}
                           moving={!!moving}
-                          isGhost={ghost?.id === c.id}
+                          isGhost={ghost?.id === c.id || active?.shadow?.id === actual.id}
                           events={events}
                         />
                       )

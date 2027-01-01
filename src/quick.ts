@@ -99,7 +99,9 @@ export function parseCommands(
     const speed = s.match(
       /^속도\s*(\d+(?:\.\d+)?)\s*%?(?:\s*(?:에서|→|~)\s*(\d+(?:\.\d+)?)\s*%?)?(?:\s*(역재생))?(?:\s*(?:음높이|음정)\s*(유지|해제))?$/,
     )
-    const lengthFit = s.match(/^길이\s*맞추기\s*(\d+(?:\.\d+)?)\s*(초|프레임)(?:\s*음높이\s*(유지|해제))?$/)
+    const lengthFit = s
+      .replace(/^(끝|시작)\s*고정\s*/, '')
+      .match(/^길이\s*맞추기\s*(\d+(?:\.\d+)?)\s*(초|프레임)(?:\s*음높이\s*(유지|해제))?$/)
     const hold = s.match(/^(?:정지\s*(?:화면|프레임)|프레임 고정)\s*([\d.]+)\s*초$/)
     const transition = s.match(
       /^(?:크로스\s*)?(디졸브|검정 딥|흰색 딥|와이프)(?:\s*([\d.]+)\s*(초|프레임))?$/,
@@ -368,6 +370,11 @@ export function parseCommands(
         type: 'fitDuration',
         id: selected.id,
         frames: lengthFit[2] === '초' ? frame(lengthFit[1]) : Number(lengthFit[1]),
+        ...(s.startsWith('끝')
+          ? { anchor: 'end' as const, ripple: false }
+          : s.startsWith('시작')
+            ? { anchor: 'start' as const, ripple: false }
+            : {}),
         preservePitch: lengthFit[3] ? lengthFit[3] === '유지' : undefined,
       }
     } else if (speed || hold || s === '역재생' || s === '정방향') {

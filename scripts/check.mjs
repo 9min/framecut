@@ -57,6 +57,7 @@ const jobs = group.length
       'retime',
       'fine-speed',
       'paired-rate',
+      'stretch-edge',
       'rate-export',
       'bitrate',
       'pitch',

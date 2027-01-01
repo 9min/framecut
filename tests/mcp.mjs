@@ -177,6 +177,21 @@ try {
     { ...scope, operations: [{ type: 'fitDuration', id: ctx.clips[0].id, frames: 197, linked: true }] },
     true,
   )
+  const fixedEnd = await invoke('edit_preview', {
+    ...scope,
+    operations: [{ type: 'fitDuration', id: ctx.clips[0].id, frames: 163, anchor: 'end' }],
+  })
+  assert.equal(fixedEnd.result.clips[0].start, 137)
+  assert.equal(fixedEnd.framesAfter, 600)
+  assert.match(fixedEnd.changes[0], /끝 고정/)
+  await invoke(
+    'edit_preview',
+    {
+      ...scope,
+      operations: [{ type: 'fitDuration', id: ctx.clips[0].id, frames: 163, anchor: 'end', ripple: true }],
+    },
+    true,
+  )
   const independent = await invoke('edit_preview', {
     ...scope,
     operations: [{ type: 'speed', id: ctx.clips[0].id, from: 150, linked: false }],

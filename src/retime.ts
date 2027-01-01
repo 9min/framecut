@@ -29,6 +29,7 @@ export type SpeedEdit = {
 }
 export type DurationEdit = {
   type: 'fitDuration'
+  anchor?: 'start' | 'end'
   id: string
   frames: number
   preservePitch?: boolean
@@ -171,6 +172,9 @@ export function retimed(c: Clip, a: SpeedEdit): Clip {
 }
 export function timing(p: Project, c: Clip, a: SpeedEdit | HoldEdit | DurationEdit) {
   const requested = a.type === 'fitDuration' ? a.frames : undefined
+  const endFixed = a.type === 'fitDuration' && a.anchor === 'end'
+  if (endFixed && a.type === 'fitDuration' && a.ripple)
+    throw Error('끝을 고정하면 다음 클립을 이동할 수 없습니다.')
   if (a.type === 'fitDuration') {
     a = {
       type: 'speed',
@@ -187,11 +191,16 @@ export function timing(p: Project, c: Clip, a: SpeedEdit | HoldEdit | DurationEd
   const after: Clip[] = []
   let delta = 0
   if (a.type === 'speed') {
-    const result = retimed(c, a)
+    let result = retimed(c, a)
+    if (endFixed) {
+      const start = stop - result.len
+      if (start < 0) throw Error('시작점 앞에 여유 공간이 부족합니다.')
+      result = { ...result, start }
+    }
     if (requested !== undefined && result.len !== requested)
       throw Error('지정한 프레임 수로 조정할 수 없습니다.')
     after.push(result)
-    if (a.ripple !== false) delta = result.len - c.len
+    if (!endFixed && a.ripple !== false) delta = result.len - c.len
   } else {
     const cut = a.frame - c.start
     if (isAudioTrack(c.lane) || kind !== 'video' || cut < 0 || cut >= c.len || !Number.isInteger(cut))

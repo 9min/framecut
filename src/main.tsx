@@ -1683,6 +1683,7 @@ function App({ s }: { s: Session }) {
       />
       <div className="timeline-zone" style={{ height: tlHeight }}>
         <Timeline
+          message={message}
           manage={() => open('tracks')}
           editRegion={() => zone()}
           files={s.files}
@@ -1885,6 +1886,8 @@ function App({ s }: { s: Session }) {
               '구간 들어내기 · 리플 미리보기': "I O 후 ; / '",
               '구간 시작 · 끝': 'I O',
               '앞 · 뒤 리플 트림': 'Q W',
+              '속도 조절 도구 · 클립 끝 끌기': 'Y',
+              '한 번만 배속 변경': '⌘ / Ctrl + 끝 끌기',
               '이후 선택 · 현재 트랙만': 'A / A 후 Shift+클릭',
               '소스 삽입 · 덮어쓰기': ', .',
               '크로스 디졸브': 'D',

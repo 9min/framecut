@@ -3,7 +3,8 @@ import { speedPartner } from './audio-edits.ts'
 import { useMemo, useState, useLayoutEffect } from 'react'
 import { Frame } from 'lucide-react'
 import { at, tc, type Project, type Clip } from './model.ts'
-import { speedForFrames, sourceTime, type SpeedEdit, type HoldEdit } from './retime.ts'
+import { durationBounds } from './stretch-edge.ts'
+import { speedForFrames, type SpeedEdit, type HoldEdit } from './retime.ts'
 import { NumberBox } from './ui.tsx'
 export function SpeedFields({
   p,
@@ -36,9 +37,7 @@ export function SpeedFields({
     setReverse(!!c.clock?.reverse)
     setPitch(!!c.clock?.preservePitch)
   }, [c.clock])
-  const width = Math.abs(sourceTime(c, c.offset + c.len) - sourceTime(c, c.offset))
-  const minLength = Math.max(1, Math.ceil(width / 4 - 1e-8)),
-    maxLength = Math.min(2592000, Math.floor(width * 4 + 1e-8))
+  const { width, minLength, maxLength } = durationBounds(c)
   const unchanged = c.clock?.from === from && c.clock.to === (ramp ? to : from) && c.clock.reverse === reverse
   const nextLength = unchanged ? c.len : Math.max(1, Math.round((width * 200) / (from + (ramp ? to : from))))
   return (
