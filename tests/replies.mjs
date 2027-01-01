@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { project } from './edit-kit.mjs'
+await project(
+  'replies',
+  async ({ page, click, key, jump, shot, folder }) => {
+    await jump(90)
+    await key('r')
+    const memo = page.getByLabel('검토 메모 내용', { exact: true })
+    const reply = page.getByLabel('메모 답글 내용', { exact: true })
+    const rows = page.locator('.note-answer')
+    await memo.fill('여기에서 컷을 전환해 주세요')
+    await click('메모 추가')
+    await click('1번 메모 답글 달기')
+    await reply.fill('전환점을 3프레임 옮겼습니다')
+    await click('메모 닫기')
+    await key('r')
+    assert.equal(await reply.inputValue(), '전환점을 3프레임 옮겼습니다')
+    await key('Control+Enter')
+    await rows.first().waitFor()
+    await click('1번 메모 답글 달기')
+    await reply.fill('확인용 버전은 "두 번째"입니다.')
+    await click('답글 추가')
+    await rows.nth(1).waitFor()
+    await click('1번 메모 1번 답글 수정')
+    await reply.fill('전환점을 4프레임 옮겼습니다')
+    await click('수정 저장')
+    await click('1번 메모 해결')
+    await page.locator('.saved[title="저장됨"]').waitFor()
+    await page.reload()
+    await page.waitForSelector('canvas[data-frame]')
+    await key('r')
+    await page.getByLabel('메모 검색').fill('4프레임')
+    assert.equal(await rows.count(), 2)
+    assert.ok((await rows.first().innerText()).includes('4프레임'))
+    await shot()
+    const download = page.waitForEvent('download')
+    await click('표시된 메모 CSV 저장')
+    const csv = folder + '/replies.csv'
+    await (await download).saveAs(csv)
+    const text = readFileSync(csv, 'utf8')
+    assert.ok(text.includes('1. 전환점을 4프레임') && text.includes('2. 확인용 버전은 ""두 번째""입니다.'))
+    await click('1번 메모 2번 답글 삭제')
+    assert.equal(await rows.count(), 1)
+    await click('실행 취소')
+    assert.equal(await rows.count(), 2)
+    await click('1번 메모 삭제')
+    await click('함께 삭제')
+    assert.equal(await rows.count(), 0)
+    await click('실행 취소')
+    assert.equal(await rows.count(), 2)
+    return { replies: 2, csv: true, restored: true, undo: true }
+  },
+  ['A'],
+)

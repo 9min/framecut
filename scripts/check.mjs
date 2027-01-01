@@ -75,6 +75,7 @@ const jobs = group.length
       'sequence-volume',
       'unpack',
       'notes',
+      'replies',
       'independent',
       'sequence-perf',
       'sequence-layers',

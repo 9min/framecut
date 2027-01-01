@@ -7,6 +7,7 @@ import {
   Circle,
   Download,
   MapPin,
+  MessageCirclePlus,
   Pencil,
   Plus,
   Search,
@@ -15,7 +16,15 @@ import {
 } from 'lucide-react'
 import { Icon } from './ui.tsx'
 import { tc, type Project } from './model.ts'
-import { noteKinds, noteLimit, noteLabels, type FrameNote, type NoteEdit, type NoteKind } from './notes.ts'
+import {
+  noteKinds,
+  noteLimit,
+  noteLabels,
+  type FrameNote,
+  type NoteReply,
+  type NoteEdit,
+  type NoteKind,
+} from './notes.ts'
 import { noteSheet } from './note-sheet.ts'
 import { download } from './archive.ts'
 import './notes.css'
@@ -24,7 +33,14 @@ const empty: FrameNote[] = []
 const pageSize = 24
 const statuses = ['전체', '미해결', '해결'] as const
 
-export type DraftNote = { scope: string; kind: NoteKind; at?: number; text: string; editing?: string }
+export type DraftNote = {
+  scope: string
+  kind: NoteKind
+  at?: number
+  text: string
+  editing?: string
+  reply?: string
+}
 export function FrameNotes({
   draft,
   scope,
@@ -52,13 +68,18 @@ export function FrameNotes({
   const [key, choose] = useState(request.id)
   const saved = draft.current?.scope === scope ? draft.current : undefined
   const [editing, edit] = useState<string | undefined>(saved?.editing)
+  const [reply, respond] = useState<string | undefined>(saved?.reply)
+  const [thread, expand] = useState<string | undefined>(
+    saved?.reply !== undefined ? saved.editing : undefined,
+  )
+  const [removing, confirm] = useState<string>()
   const [text, write] = useState(saved?.text ?? '')
   const [kind, pick] = useState<NoteKind>(saved?.kind ?? 'edit')
   const [anchor, pin] = useState<number | undefined>(saved?.at)
   const at = anchor ?? head
   useLayoutEffect(() => {
-    draft.current = text || editing ? { scope, kind, editing, text, at: anchor } : undefined
-  }, [scope, kind, editing, text, anchor, draft])
+    draft.current = text || editing ? { scope, kind, editing, text, reply, at: anchor } : undefined
+  }, [scope, kind, editing, text, reply, anchor, draft])
   const [status, filter] = useState<(typeof statuses)[number]>('전체')
   const [category, select] = useState<NoteKind | ''>('')
   const [query, search] = useState('')
@@ -75,7 +96,9 @@ export function FrameNotes({
         ({ n }) =>
           (status === '전체' || n.done === (status === '해결')) &&
           (!category || category === n.kind) &&
-          (!q || (tc(n.frame) + ' ' + n.text).toLowerCase().includes(q)),
+          (!q ||
+            (tc(n.frame) + ' ' + n.text).toLowerCase().includes(q) ||
+            n.replies?.some((r) => r.text.toLowerCase().includes(q))),
       )
   }, [notes, status, category, query])
   const position = visible.findIndex(({ n }) => n.id === key)
@@ -111,7 +134,23 @@ export function FrameNotes({
       position < 0 ? (dir > 0 ? 0 : visible.length - 1) : (position + dir + visible.length) % visible.length
     if (visible[next]) visit(visible[next].n)
   }
+  function startReply(n: FrameNote, r?: NoteReply) {
+    if (text.trim() || editing) {
+      field.current?.focus()
+      if (editing !== n.id || reply !== (r?.id ?? '')) error('작성 중인 내용을 먼저 저장하거나 취소하세요.')
+      return
+    }
+    visit(n)
+    expand(n.id)
+    respond(r?.id ?? '')
+    edit(n.id)
+    write(r?.text ?? '')
+    pick(n.kind)
+    error('')
+    field.current?.focus()
+  }
   function done() {
+    respond(undefined)
     edit(undefined)
     pin(undefined)
     write('')
@@ -123,9 +162,18 @@ export function FrameNotes({
       error('수정하던 메모가 없습니다. 취소 후 새로 작성하세요.')
       return
     }
-    const op: NoteEdit = editing
-      ? { type: 'editNote', id: editing, kind, text }
-      : { type: 'addNote', frame: at, kind, text }
+    if (reply && !target?.replies?.some((r) => r.id === reply)) {
+      error('수정하던 답글이 없습니다. 취소 후 새로 작성하세요.')
+      return
+    }
+    const op: NoteEdit =
+      reply !== undefined && editing
+        ? reply
+          ? { type: 'editReply', id: editing, replyId: reply, text }
+          : { type: 'replyNote', id: editing, text }
+        : editing
+          ? { type: 'editNote', id: editing, kind, text }
+          : { type: 'addNote', frame: at, kind, text }
     if (act(op)) {
       done()
       field.current?.blur()
@@ -168,24 +216,31 @@ export function FrameNotes({
         <div className="note-compose" data-kind={kind}>
           <div className="note-line">
             <i />
-            <select value={kind} aria-label="메모 분류" onChange={(e) => pick(e.target.value as NoteKind)}>
+            <select
+              value={kind}
+              disabled={reply !== undefined}
+              aria-label="메모 분류"
+              onChange={(e) => pick(e.target.value as NoteKind)}
+            >
               {noteKinds.map((k) => (
                 <option value={k} key={k}>
                   {noteLabels[k]}
                 </option>
               ))}
             </select>
-            <span className="right">{editing ? '수정 중' : ''}</span>
+            <span className="right">
+              {reply !== undefined ? (reply ? '답글 수정' : '답글 작성') : editing ? '수정 중' : ''}
+            </span>
             {!editing && at !== head && head < frames && (
               <Icon icon={MapPin} label="작성 시점을 재생 위치로 변경" size={14} onClick={() => pin(head)} />
             )}
             <time>{tc(target?.frame ?? at)}</time>
           </div>
           <textarea
-            aria-label="검토 메모 내용"
+            aria-label={reply !== undefined ? '메모 답글 내용' : '검토 메모 내용'}
             rows={2}
             maxLength={noteLimit}
-            placeholder="이 프레임에서 수정할 내용"
+            placeholder={reply !== undefined ? '답글을 남겨 주세요' : '이 프레임에서 수정할 내용'}
             value={text}
             onFocus={pause}
             onChange={(e) => {
@@ -219,7 +274,7 @@ export function FrameNotes({
               disabled={!text.trim() || (!editing && at >= frames)}
             >
               {editing ? <Check size={14} /> : <Plus size={14} />}
-              {editing ? '수정 저장' : '메모 추가'}
+              {reply === '' ? '답글 추가' : editing ? '수정 저장' : '메모 추가'}
             </button>
           </div>
           {issue && <p role="alert">{issue}</p>}
@@ -231,7 +286,7 @@ export function FrameNotes({
               <Search size={14} />
               <input
                 type="search"
-                placeholder="내용, 타임코드"
+                placeholder="내용, 답글, 타임코드"
                 aria-label="메모 검색"
                 value={query}
                 onChange={(e) => {
@@ -291,6 +346,10 @@ export function FrameNotes({
           {displayed.map(({ n, number }) => {
             const warning = n.frame >= frames ? '시퀀스 밖' : n.displaced ? '리플 편집점' : ''
             const label = number + '번 메모 '
+            const open =
+              thread === n.id ||
+              (!!query.trim() &&
+                !!n.replies?.some((r) => r.text.toLowerCase().includes(query.trim().toLowerCase())))
             return (
               <article key={n.id} data-kind={n.kind} data-done={n.done} aria-current={key === n.id}>
                 <div className="note-line">
@@ -313,9 +372,28 @@ export function FrameNotes({
                   <small className={warning ? 'displaced' : ''}>
                     {warning || (n.done ? '해결' : '미해결')}
                   </small>
+                  {!!n.replies?.length && (
+                    <button
+                      className="note-thread"
+                      aria-label={label + '답글 보기'}
+                      aria-expanded={open}
+                      onClick={() => {
+                        if (query) search('')
+                        expand(open ? undefined : n.id)
+                      }}
+                    >
+                      답글 {n.replies.length}
+                    </button>
+                  )}
+                  <Icon
+                    icon={MessageCirclePlus}
+                    className="right"
+                    label={label + '답글 달기'}
+                    size={15}
+                    onClick={() => startReply(n)}
+                  />
                   <Icon
                     icon={MapPin}
-                    className="right"
                     size={14}
                     label={label + '재생 위치로 옮기기'}
                     disabled={head >= frames || (!n.displaced && n.frame === head)}
@@ -326,11 +404,11 @@ export function FrameNotes({
                     size={14}
                     label={label + '수정'}
                     onClick={() => {
-                      if (editing === n.id) {
+                      if (editing === n.id && reply === undefined) {
                         field.current?.focus()
                         return
                       }
-                      if (text.trim()) {
+                      if (text.trim() || editing) {
                         error('작성 중인 메모를 먼저 저장하거나 비워 주세요.')
                         field.current?.focus()
                         return
@@ -348,10 +426,56 @@ export function FrameNotes({
                     size={14}
                     label={label + '삭제'}
                     onClick={() => {
+                      if (n.replies?.length) {
+                        confirm(n.id)
+                        return
+                      }
                       if (act({ type: 'removeNote', id: n.id }) && editing === n.id) done()
                     }}
                   />
                 </div>
+                {removing === n.id && (
+                  <div className="thread-delete">
+                    답글도 지울까요?
+                    <button className="secondary" onClick={() => confirm(undefined)}>
+                      취소
+                    </button>
+                    <button
+                      className="secondary warning"
+                      onClick={() => {
+                        if (act({ type: 'removeNote', id: n.id }) && editing === n.id) done()
+                        confirm(undefined)
+                      }}
+                    >
+                      함께 삭제
+                    </button>
+                  </div>
+                )}
+                {open &&
+                  n.replies?.map((r, i) => (
+                    <div className="note-answer" key={r.id}>
+                      <header>
+                        <span>답글 {i + 1}</span>
+                        <Icon
+                          className="right"
+                          icon={Pencil}
+                          size={13}
+                          label={label + (i + 1) + '번 답글 수정'}
+                          onClick={() => startReply(n, r)}
+                        />
+                        <Icon
+                          icon={Trash2}
+                          size={13}
+                          label={label + (i + 1) + '번 답글 삭제'}
+                          onClick={() => {
+                            if (act({ type: 'removeReply', id: n.id, replyId: r.id }) && reply === r.id)
+                              done()
+                          }}
+                        />
+                      </header>
+                      <p>{r.text}</p>
+                    </div>
+                  ))}
               </article>
             )
           })}

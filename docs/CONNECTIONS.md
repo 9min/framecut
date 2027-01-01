@@ -140,6 +140,7 @@ claude mcp add --transport stdio framecut -- "$(command -v node)" "$PWD/scripts/
 | `openSequence`, `closeSequence` | 열 때는 타임라인 배치의 `id`를 넣습니다. 닫을 때는 인자가 없습니다. `path`에서 현재 단계, `sequences`에서 재사용 가능한 소스 정보를 확인합니다. |
 | `independentSequence` | `id`에 선택한 중첩 클립 ID를 넣고 `name`으로 새 이름을 지정할 수 있습니다. 클립 ID와 배치, 원본 파일은 유지합니다. 사본 안의 시퀀스와 클립 ID는 새로 부여하므로 `editor_context`를 다시 읽으세요. |
 | `addNote` | `frame`과 `text`, 선택 사항인 `kind`로 검토 메모를 만듭니다. 분류는 편집 `edit`, 색상 `color`, 음향 `sound`, 자막 `caption`입니다. 빠른 명령은 `2초에 음향 메모 숨소리 줄이기`입니다. |
+| `replyNote`, `editReply`, `removeReply` | 메모의 `id`와 `text`로 답글을 남깁니다. 수정과 삭제는 `replyId`도 지정합니다. 삭제에는 `text`가 필요 없습니다. 빠른 명령은 `1번 메모 답글 컷을 4프레임 옮겼습니다`입니다. |
 | `editNote`, `removeNote` | `editor_context`에서 `{"includeNotes":true}`로 현재 시퀀스의 메모와 ID를 읽습니다. `editNote`에 `id`와 변경할 `text`, `kind`, `frame`, `done` 중 하나 이상을 넣습니다. 삭제할 때는 `removeNote`와 `id`를 사용하세요. 빠른 명령은 `1번 메모 수정 컷 앞당기기`, `1번 메모 해결`, `1번 메모 다시 열기`, `1번 메모 삭제`입니다. 번호는 필터를 적용하기 전의 시간순입니다. |
 | `expandSequence` | `id`에 펼칠 배치의 클립 ID를 지정합니다. 빠른 명령은 `시퀀스 펼치기` 또는 `중첩 풀기`입니다. 적용 후 `editor_context`에서 새 클립 ID를 확인하세요. 원래 시퀀스와 더 안쪽의 시퀀스는 유지됩니다. |
 | `placeSequence` | `sequence`에 재사용할 시퀀스 ID, `lane`에 빈 구간이 있는 영상 트랙, `frame`에 시작 프레임을 넣습니다. |
@@ -175,7 +176,7 @@ claude mcp add --transport stdio framecut -- "$(command -v node)" "$PWD/scripts/
 
 ### 검토 메모를 공유하는 범위
 
-기본 요청에는 메모 목록이 들어가지 않습니다. 편집기 안의 **AI 연결**에서 **검토 메모 포함**을 선택하고 **전송 정보 확인**으로 이번 요청의 내용을 검토하세요. 다음 요청은 다시 선택해야 합니다. 이전 답변에 의견이 인용되었다면 **이전 대화 포함**도 확인하세요. 연결한 MCP 클라이언트는 `editor_context`에 `includeNotes`를 지정해 직접 메모를 읽을 수 있습니다. 검토 의견을 공유해도 되는 클라이언트만 연결하세요.
+기본 요청에는 메모와 답글 목록이 들어가지 않습니다. 메모를 포함할 경우 그 아래의 모든 답글도 함께 보냅니다. 편집기 안의 **AI 연결**에서 **검토 메모 포함**을 선택하고 **전송 정보 확인**으로 이번 요청의 내용을 검토하세요. 다음 요청은 다시 선택해야 합니다. 이전 답변에 의견이 인용되었다면 **이전 대화 포함**도 확인하세요. 연결한 MCP 클라이언트는 `editor_context`에 `includeNotes`를 지정해 직접 메모를 읽을 수 있습니다. 검토 의견을 공유해도 되는 클라이언트만 연결하세요.
 
 ### 외부 MCP 도구를 편집기에 연결하기
 

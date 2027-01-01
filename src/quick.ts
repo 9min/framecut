@@ -84,6 +84,7 @@ export function parseCommands(
     const note = s.match(
       /^(?:(\d+(?:\.\d+)?)\s*초(?:에)?\s*)?(?:(편집|색상|음향|자막)\s*)?(?:검토\s*)?메모\s+(.+)$/,
     )
+    const replyAction = s.match(/^(\d+)\s*번\s*메모\s*답글\s+(.+)$/)
     const noteAction = s.match(/^(\d+)\s*번\s*메모\s*(해결|다시\s*열기|삭제|수정\s+(.+))$/)
     const fade = s.match(/^페이드\s*(인|아웃)\s*([\d.]+)\s*초$/)
     const motion = s.match(
@@ -131,7 +132,11 @@ export function parseCommands(
     )
     const independent = s.match(/^(?:시퀀스\s*)?독립\s*사본(?:\s+(.+))?$/)
     const nest = s.match(/^(?:시퀀스\s*)?중첩(?:\s+(.+))?$/)
-    if (noteAction) {
+    if (replyAction) {
+      const item = q.notes?.[Number(replyAction[1]) - 1]
+      if (!item) throw Error('해당 번호의 검토 메모가 없습니다.')
+      op = { type: 'replyNote', id: item.id, text: replyAction[2] }
+    } else if (noteAction) {
       const item = q.notes?.[Number(noteAction[1]) - 1]
       if (!item) throw Error('해당 번호의 검토 메모가 없습니다.')
       op =

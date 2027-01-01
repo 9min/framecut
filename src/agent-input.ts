@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { noteKinds, noteLimit, noteCount } from './notes.ts'
+import { noteKinds, noteLimit, noteCount, repliesPerNote } from './notes.ts'
 const scalar = z.number()
 const angle = z.object({
   id: z.string(),
@@ -142,6 +142,10 @@ export const agentInput = z.strictObject({
           text: z.string().max(noteLimit),
           done: z.boolean(),
           displaced: z.literal(true).optional(),
+          replies: z
+            .array(z.strictObject({ id: z.string().max(128), text: z.string().max(noteLimit) }))
+            .max(repliesPerNote)
+            .optional(),
         }),
       )
       .max(noteCount)

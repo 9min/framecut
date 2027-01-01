@@ -273,6 +273,9 @@ export const actions = {
   addNote: '검토 메모 추가',
   editNote: '검토 메모 수정',
   removeNote: '검토 메모 삭제',
+  replyNote: '검토 메모 답글 추가',
+  editReply: '답글 수정',
+  removeReply: '답글 삭제',
   ratio: '화면 비율',
   clear: '시퀀스 비우기',
   slip: '슬립',
@@ -478,7 +481,14 @@ function reusePlayback(p: Project, q: Project) {
   return q
 }
 export function edit(p: Project, a: Action): Project {
-  if (a.type === 'addNote' || a.type === 'editNote' || a.type === 'removeNote') {
+  if (
+    a.type === 'addNote' ||
+    a.type === 'editNote' ||
+    a.type === 'removeNote' ||
+    a.type === 'replyNote' ||
+    a.type === 'editReply' ||
+    a.type === 'removeReply'
+  ) {
     const notes = changeNotes(p.notes, a, duration(p))
     return reusePlayback(p, { ...p, notes })
   }

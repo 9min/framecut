@@ -31,8 +31,12 @@ const { srv, code } = await serve(
     if (input.prompt === '검토 완료')
       return {
         message: '해결합니다.',
-        operations: [{ type: 'editNote', id: input.project.notes[0].id, done: true }],
+        operations: [
+          { type: 'replyNote', id: input.project.notes[0].id, text: '전환을 세 프레임 조정했습니다.' },
+          { type: 'editNote', id: input.project.notes[0].id, done: true },
+        ],
       }
+    if (input.prompt === '답글 확인') return { message: '답글을 확인했습니다.', operations: [] }
     if (input.prompt === '다음 요청') return { message: '전송 범위를 확인했습니다.', operations: [] }
     if (input.prompt === 'bad')
       return { message: 'invalid', operations: [{ type: 'execute', command: 'invalid' }] }
@@ -181,6 +185,14 @@ try {
   assert.equal(ordinary.project.notes, undefined)
   assert.ok(!JSON.stringify(calls.at(-1).input).includes('테이크 전환부 재검토'))
   assert.equal(calls.length, 13)
+  assert.ok(!JSON.stringify(calls.at(-1).input).includes('전환을 세 프레임 조정했습니다.'))
+  await page.getByLabel('검토 메모 1개 포함 (답글 포함)').check()
+  const thread = await request('답글 확인')
+  await page.getByText('답글을 확인했습니다.', { exact: true }).waitFor()
+  assert.equal(thread.project.notes[0].replies[0].text, '전환을 세 프레임 조정했습니다.')
+  assert.deepEqual(calls.at(-1).input, thread)
+  assert.equal(await noteSwitch.isChecked(), false)
+  assert.equal(calls.length, 14)
   assert.deepEqual(errors, [])
   writeFileSync(
     folder + '/agent.json',
@@ -193,11 +205,12 @@ try {
         declinedControls: 1,
         approved: 4,
         optionalNotes: true,
+        optionalReplies: true,
         undo: 1,
         rawMediaSent: false,
         providerIsolation: true,
         optionalHistory: true,
-        answered: 2,
+        answered: 3,
         declined: 1,
         clearHistory: true,
       },

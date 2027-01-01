@@ -643,7 +643,10 @@ try {
   const resolve = await invoke('edit_preview', {
     projectId,
     revision: ordinary.revision,
-    operations: [{ type: 'editNote', id: withNotes.notes[0].id, done: true }],
+    operations: [
+      { type: 'replyNote', id: withNotes.notes[0].id, text: '확인했습니다.' },
+      { type: 'editNote', id: withNotes.notes[0].id, done: true },
+    ],
   })
   await confirm('edit_apply', {
     projectId,
@@ -651,7 +654,10 @@ try {
     previewId: resolve.previewId,
     requestId: 'test-resolve-note',
   })
-  assert.equal((await invoke('editor_context', { includeNotes: true })).notes[0].done, true)
+  const answered = (await invoke('editor_context', { includeNotes: true })).notes[0]
+  assert.equal(answered.done, true)
+  assert.equal(answered.replies[0].text, '확인했습니다.')
+  assert.equal((await invoke('editor_context')).notes, undefined)
   await btn('MCP 연결').click()
   await btn('연결 해제').click()
   await page.getByText('연결 해제됨').waitFor()

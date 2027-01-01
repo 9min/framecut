@@ -10,18 +10,24 @@ export const noteLabels: Record<NoteKind, string> = {
 }
 export const noteLimit = 500
 export const noteCount = 2000
+export type NoteReply = { id: string; text: string }
+export const repliesPerNote = 100
 export type FrameNote = {
   id: string
   frame: number
   text: string
   kind: NoteKind
   done: boolean
+  replies?: NoteReply[]
   displaced?: true
 }
 export type NoteEdit =
   | { type: 'addNote'; frame: number; text: string; kind?: NoteKind }
   | { type: 'editNote'; id: string; frame?: number; text?: string; kind?: NoteKind; done?: boolean }
   | { type: 'removeNote'; id: string }
+  | { type: 'replyNote'; id: string; text: string }
+  | { type: 'editReply'; id: string; replyId: string; text: string }
+  | { type: 'removeReply'; id: string; replyId: string }
 
 function checkNote(n: FrameNote) {
   if (
@@ -49,18 +55,41 @@ export function checkNotes(notes?: FrameNote[]) {
   if (!Array.isArray(notes) || notes.length > noteCount)
     throw Error('한 시퀀스에 검토 메모를 최대 ' + noteCount + '개까지 둘 수 있습니다.')
   const ids = new Set<string>()
+  let replies = 0
   let last = -1
   for (const n of notes) {
     checkNote(n)
     if (ids.has(n.id) || n.frame < last) throw Error('검토 메모의 순서와 ID를 확인하세요.')
     ids.add(n.id)
+    if (n.replies !== undefined) {
+      if (
+        !Array.isArray(n.replies) ||
+        n.replies.length > repliesPerNote ||
+        (replies += n.replies.length) > noteCount
+      )
+        throw Error('메모당 최대 100개, 시퀀스당 최대 2,000개의 답글을 남길 수 있습니다.')
+      for (const r of n.replies) {
+        if (
+          !r ||
+          typeof r.id !== 'string' ||
+          !r.id.trim() ||
+          r.id.length > 128 ||
+          ids.has(r.id) ||
+          typeof r.text !== 'string' ||
+          !r.text.trim() ||
+          r.text.length > noteLimit
+        )
+          throw Error('검토 메모의 답글과 ID를 확인하세요.')
+        ids.add(r.id)
+      }
+    }
     last = n.frame
   }
 }
 
 export function changeNotes(notes: FrameNote[] = [], op: NoteEdit, frames: number) {
   if (
-    op.type !== 'removeNote' &&
+    'frame' in op &&
     op.frame !== undefined &&
     (!Number.isInteger(op.frame) || op.frame < 0 || op.frame >= frames)
   )
@@ -75,6 +104,23 @@ export function changeNotes(notes: FrameNote[] = [], op: NoteEdit, frames: numbe
     const index = notes.findIndex((n) => n.id === op.id)
     if (index < 0) throw Error('수정할 검토 메모를 찾지 못했습니다.')
     if (op.type === 'removeNote') return notes.filter((n) => n.id !== op.id)
+    if (op.type !== 'editNote') {
+      const before = notes[index]
+      const replies = before.replies?.slice() ?? []
+      if (op.type === 'replyNote') replies.push({ id: id(), text: op.text.trim() })
+      else {
+        const at = replies.findIndex((r) => r.id === op.replyId)
+        if (at === -1) throw Error('이 메모에서 답글을 찾지 못했습니다.')
+        if (op.type === 'removeReply') replies.splice(at, 1)
+        else replies[at] = { ...replies[at], text: op.text.trim() }
+      }
+      const next = { ...before }
+      if (replies.length) next.replies = replies
+      else delete next.replies
+      result = notes.with(index, next)
+      checkNotes(result)
+      return result
+    }
     if (op.text === undefined && op.kind === undefined && op.frame === undefined && op.done === undefined)
       throw Error('메모의 변경 사항을 선택하세요.')
     const before = notes[index]

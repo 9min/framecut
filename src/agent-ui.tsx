@@ -281,7 +281,7 @@ export function AgentUI({
               </b>
               <p>
                 제목, 파일명, 컷과 자막, 재생 위치, 선택한 구간과 클립 정보
-                {request.includeNotes ? '와 검토 메모' : ''}, 지시
+                {request.includeNotes ? '와 검토 메모 및 답글' : ''}, 지시
                 {includeHistory && turns.length ? '와 이전 대화 ' + turns.length + '건' : ''}가 전송됩니다.
                 영상과 음원 원본은 전송되지 않습니다. API 요금이 발생할 수 있습니다.
               </p>
@@ -358,6 +358,7 @@ export function AgentUI({
                       onChange={(e) => setIncludeNotes(e.target.checked)}
                     />
                     검토 메모 {s.state.project.notes.length}개 포함
+                    {s.state.project.notes.some((n) => n.replies?.length) ? ' (답글 포함)' : ''}
                   </label>
                 </div>
               )}

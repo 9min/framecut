@@ -178,8 +178,52 @@
 .note-list article[data-done='true'] .note-copy {
   color: #9399a6;
 }
-.note-list article .note-line:last-child {
+.note-list article .note-line:not(:first-child) {
   padding-left: 24px;
+}
+.note-thread {
+  color: #b7c9e9;
+  padding: 2px 5px;
+  font-size: 11px;
+}
+.note-thread[aria-expanded='true'] {
+  color: var(--mint);
+  background: #233633;
+}
+.note-answer {
+  border-left: 2px solid #515960;
+  margin: 6px 0 6px 24px;
+  padding-left: 10px;
+}
+.note-answer header,
+.thread-delete {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  color: #acb6ca;
+}
+.note-answer header .icon {
+  height: 22px;
+  width: 22px;
+}
+.note-answer p {
+  white-space: pre-wrap;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #e4e8f0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.thread-delete {
+  justify-content: flex-end;
+  margin: 7px 0;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.thread-delete button {
+  height: 26px;
+  padding: 0 8px;
 }
 .no-notes {
   padding: 26px 8px;
