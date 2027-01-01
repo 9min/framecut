@@ -2999,6 +2999,20 @@ dialog:has(.mix-board) {
   line-height: 1.5;
   word-break: keep-all;
 }
+.camera-open {
+  display: flex;
+  gap: 8px;
+  color: #c1cbd3;
+  margin: 8px 0 0;
+  width: 100%;
+  padding: 8px 10px;
+  background: #25292e;
+  border-radius: 6px;
+}
+.camera-open kbd {
+  margin-left: auto;
+  color: var(--dim);
+}
 .grade-crop {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

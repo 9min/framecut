@@ -79,6 +79,7 @@ export const AttributeDialog = onDemand(() => import('./attributes-ui.tsx').then
 export const Exchange = onDemand(() => import('./exchange.tsx').then((m) => m.Exchange))
 export const Speech = onDemand(() => import('./speech.tsx').then((m) => m.Speech))
 export const Versions = onDemand(() => import('./versions.tsx').then((m) => m.Versions))
+export const CameraAudio = onDemand(() => import('./camera-audio-ui.tsx').then((m) => m.CameraAudio))
 export const MaskTracker = onDemand(() => import('./mask-tracker.tsx').then((m) => m.MaskTracker))
 export const Multicam = onDemand(() => import('./multicam-ui.tsx').then((m) => m.Multicam))
 export const RecordingDialog = onDemand(() => import('./recording-ui.tsx').then((m) => m.RecordingDialog))

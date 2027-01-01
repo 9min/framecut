@@ -1,4 +1,5 @@
 import {
+  CameraAudio,
   ProjectMenu,
   ExpandDialog,
   IndependentDialog,
@@ -412,6 +413,17 @@ function App({ s }: { s: Session }) {
       if (!keep) pause()
       setTemp(undefined)
       if ((keep && a.type === 'split') || a.type === 'detachAudio') sel = next.clips.at(-1)?.id
+      if (a.type === 'cameraAudio') {
+        const sounds = next.clips.slice(before.clips.length)
+        const first = sounds.find((x) => !x.muted) ?? sounds[0]
+        sel = first.id
+        message(sounds.map((x) => x.lane).join(' · ') + '에 카메라 소리를 가져왔습니다.')
+        requestAnimationFrame(() =>
+          document
+            .querySelector('[data-lane="' + first.lane + '"]')
+            ?.scrollIntoView({ block: 'nearest', inline: 'nearest' }),
+        )
+      }
       if (a.type === 'pairAudio') {
         sel = a.mode === 'move' ? a.audioId : a.id
         if (a.mode === 'merge') message('편집한 음량과 페이드를 영상에 합쳤습니다.')
@@ -977,6 +989,7 @@ function App({ s }: { s: Session }) {
         setSnap(control.on)
         break
       case 'open_panel':
+        if (control.name === 'cameraAudio' && !item?.rig) throw Error('멀티캠을 적용한 컷을 선택하세요.')
         if (control.name === 'mask' && !item?.adjustment) throw Error('조정 레이어를 먼저 선택하세요.')
         open(control.name)
         return { awaitingSelection: true }
@@ -1119,6 +1132,12 @@ function App({ s }: { s: Session }) {
         KeyF: e.shiftKey ? matchFrame : toggleDirect,
         KeyN: () => (e.shiftKey ? open('nest') : setSnap(!snap)),
         KeyM: e.shiftKey ? multicam : mark,
+        KeyU: () => {
+          if (e.shiftKey) {
+            if (item?.rig) open('cameraAudio')
+            else message('멀티캠을 적용한 컷을 선택하세요.')
+          }
+        },
         KeyE: () => {
           if (e.shiftKey) open('queue')
           else if (total) open('export')
@@ -1538,6 +1557,7 @@ function App({ s }: { s: Session }) {
               expand={() => open('expandSequence')}
               inside={() => item && act({ type: 'openSequence', id: item.id })}
               multicam={multicam}
+              microphones={() => open('cameraAudio')}
               trackMask={() => open('mask')}
               duck={() => open('duck')}
               normalize={() => open('normalize')}
@@ -1653,6 +1673,9 @@ function App({ s }: { s: Session }) {
           }}
         />
       )}
+      {modal === 'cameraAudio' && item?.rig && (
+        <CameraAudio key={revision} p={project} item={item} apply={act} close={() => setModal('')} />
+      )}
       {modal === 'multicam' && item && (
         <Multicam
           key={revision}
@@ -1731,6 +1754,7 @@ function App({ s }: { s: Session }) {
               '조정 레이어 추가': 'Shift + L',
               '시퀀스 중첩': 'Shift + N',
               '멀티캠 편집': 'Shift + M',
+              '멀티캠 오디오': 'Shift + U',
               '내보내기 / 렌더 대기열': 'E / Shift + E',
               '원본 프레임 찾기': 'Shift + F',
               '분할 · 모든 트랙 분할': 'S / Shift + S',

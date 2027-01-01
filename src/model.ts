@@ -11,6 +11,7 @@ import { expandSequence } from './expand-sequence.ts'
 import { alignRecording, type RecordingEdit } from './recording.ts'
 import { addAdjustment, checkLayer, type AdjustmentEdit } from './adjustment.ts'
 import { validAngle, validSpan, sameAngle } from './camera-time.ts'
+import { cameraAudio, type CameraAudioEdit } from './camera-audio.ts'
 import { checkAngles, cutCameras, type CameraEdit, type CameraRefine, type Angle } from './multicam.ts'
 import { checkVolume, volumeEdit, type VolumePoint, type VolumeEdit } from './volume.ts'
 import { audioTarget, joinAudio, type DetachEdit, type PairEdit } from './audio-edits.ts'
@@ -284,6 +285,7 @@ export const actions = {
   place: '삽입 또는 덮어쓰기',
   take: '영상 테이크 교체',
   multicam: '멀티캠 편집',
+  cameraAudio: '멀티캠 오디오 가져오기',
   cameraRoll: '멀티캠 전환점 이동',
   cameraReplace: '멀티캠 컷 교체',
   adjustment: '조정 레이어 추가',
@@ -302,6 +304,7 @@ export type Action =
   | AdjustmentEdit
   | CameraEdit
   | CameraRefine
+  | CameraAudioEdit
   | TrackEdit
   | CaptionTrackEdit
   | SyncEdit
@@ -692,6 +695,8 @@ export function edit(p: Project, a: Action): Project {
       return validate(sequenceEdit(p, a))
     case 'adjustment':
       return validate(addAdjustment(p, a))
+    case 'cameraAudio':
+      return validate(cameraAudio(p, a).project)
     case 'cameraRoll':
     case 'cameraReplace':
     case 'multicam':

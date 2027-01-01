@@ -118,6 +118,9 @@ export function parseCommands(
     const timing = s.match(
       /^(?:멀티캠|카메라)\s*([2-4])번\s*싱크\s*([+-]?\d+)\s*(?:프레임|f)?(?:\s*(?:에서|→|~)\s*([+-]?\d+)\s*(?:프레임|f)?)?$/,
     )
+    const mics = s.match(
+      /^멀티캠\s*(전체|[1-4](?:\s*[+·]\s*[1-4])*)\s*번?\s*(?:소리|오디오)\s*(가져오기|사용)$/,
+    )
     const rollCam = s.match(
       /^(?:([\d.]+)\s*초(?:에|에서)?\s*)?멀티캠\s*전환점\s*([+-]?\d+)\s*프레임(?:\s*이동)?$/,
     )
@@ -180,6 +183,16 @@ export function parseCommands(
         b = a + end - first.start - 1
       angles[i] = calibrate(angles[i], a, b, +timing[2], Number(timing[3] ?? timing[2]))
       op = { type: 'multicam', id: selected.id, angles, cuts }
+    } else if (mics) {
+      if (!selected?.rig) throw Error('멀티캠 컷을 선택하세요.')
+      const cameras =
+        mics[1] === '전체'
+          ? selected.rig.flatMap((angle, i) =>
+              q.assets.some((a) => a.id === angle.id && a.hasSound) ? [i + 1] : [],
+            )
+          : mics[1].split(/[+·]/).map(Number)
+      if (mics[2] === '사용' && cameras.length !== 1) throw Error('사용할 주 음원은 하나만 지정하세요.')
+      op = { type: 'cameraAudio', id: selected.id, cameras, listen: mics[2] === '사용' ? cameras[0] : 0 }
     } else if (rollCam || replaceCam) {
       if (!selected) throw Error('멀티캠 컷을 선택하세요.')
       const at = (rollCam || replaceCam)![1]

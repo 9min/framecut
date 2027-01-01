@@ -26,6 +26,7 @@ export type SpeedEdit = {
 }
 export type HoldEdit = { type: 'hold'; id: string; frame: number; frames: number }
 export function rateLabel(r: Clock) {
+  if (r.from === r.to && !Number.isInteger(r.from)) return +r.from.toFixed(4) + '%'
   return r.from === 0 ? '정지' : (r.reverse ? '◀ ' : '') + r.from + (r.from === r.to ? '' : '→' + r.to) + '%'
 }
 export function sourceTime(c: Clip, position: number) {
@@ -50,6 +51,19 @@ export function pictureTime(c: Clip, position: number, step = 1) {
   return Math.max(c.clock.lo, before)
 }
 const valid = (n: number) => Number.isInteger(n) && n >= 25 && n <= 400
+// A synchronized microphone may need a correction smaller than one percent.
+// Permit fractions only when a uniform audio clock exactly matches its source interval.
+function calibrated(c: Clip, r: Clock) {
+  return (
+    isAudioTrack(c.lane) &&
+    Number.isFinite(r.from) &&
+    !r.reverse &&
+    r.from === r.to &&
+    r.from >= 25 &&
+    r.from <= 400 &&
+    Math.abs(((r.hi - r.lo) * 100) / r.duration - r.from) < 1e-6
+  )
+}
 export function checkClock(c: Clip, frames: number) {
   const r = c.clock
   if (!r) return
@@ -67,8 +81,7 @@ export function checkClock(c: Clip, frames: number) {
     (r.preservePitch !== undefined && (r.from === 0 || typeof r.preservePitch !== 'boolean')) ||
     (r.from === 0
       ? r.to !== 0 || r.hi !== r.lo || r.reverse || isAudioTrack(c.lane)
-      : !valid(r.from) ||
-        !valid(r.to) ||
+      : ((!valid(r.from) || !valid(r.to)) && !calibrated(c, r)) ||
         r.hi <= r.lo ||
         Math.max(1, Math.round(((r.hi - r.lo) * 200) / (r.from + r.to))) !== r.duration)
   )
@@ -79,7 +92,6 @@ export function retimed(c: Clip, a: SpeedEdit): Clip {
   if (c.visual) throw Error('A/B 테이크 교체 전 원본에서 속도를 설정하세요.')
   if (c.clock?.from === 0) throw Error('정지 프레임에는 속도를 지정할 수 없습니다.')
   const { from, to = from, reverse = false } = a
-  if (!valid(from) || !valid(to)) throw Error('재생 속도를 25~400%로 지정하세요.')
   // A pitch-only edit on a trimmed ramp must keep the original clock and phase.
   if (c.clock && c.clock.from === from && c.clock.to === to && c.clock.reverse === reverse) {
     if (a.preservePitch === undefined) return c
@@ -88,6 +100,7 @@ export function retimed(c: Clip, a: SpeedEdit): Clip {
     else delete clock.preservePitch
     return { ...c, clock }
   }
+  if (!valid(from) || !valid(to)) throw Error('재생 속도를 25~400%로 지정하세요.')
   const left = sourceTime(c, c.offset),
     right = sourceTime(c, c.offset + c.len)
   const lo = Math.min(left, right),

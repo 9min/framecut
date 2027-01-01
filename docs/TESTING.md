@@ -92,6 +92,7 @@ node scripts/verify_release.mjs local
 | 중첩 시퀀스의 페이드·음량 키, 공유 배치와 분할 후 WAV·AAC 대비 | `RUN=nested npm run test:browser -- sequence-volume sequence independent` |
 | 앞·중간·뒤 음향 비교로 +3→+13프레임 추정, 취소·저장·채팅·MCP | `RUN=drift npm run test:browser -- sync-drift camera-time sync-audio` |
 | 멀티캠 두 지점 보정, 컷 경계와 MP4 240장·기준 소리 비교 | `RUN=clocks npm run test:browser -- camera-time multicam-trim sync-audio` |
+| 멀티캠 음원 두 개, 싱크가 변하는 240프레임과 WAV·AAC 신호 시점 검증 | `RUN=mics npm run test:browser -- camera-audio camera-time mcp` |
 | 멀티캠 컷 드래그와 교체, 매 프레임 전환하는 240컷 | `RUN=cam npm run test:browser -- multicam-trim multicam-dense` |
 | 멀티캠 재생 중 두 번째 프록시 완료, UHD 두 트랙 편집 중 영상·음향 동기 | `RUN=multi npm run test:browser -- proxy-multicam live-uhd` |
 | 구간 반복, 실시간 트림과 실제 출력 직전 음향 | `RUN=continuous npm run test:browser -- loop live-edit` |

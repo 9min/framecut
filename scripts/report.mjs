@@ -21,6 +21,7 @@ const total = (key) => results.reduce((s, r) => s + r[key], 0)
 const pairs = proxy.before.samples.map((ms, i) => [ms, proxy.after.samples[i]])
 const max = Math.ceil(Math.max(...pairs.flat()) / 50) * 50
 const labels = {
+  'camera-audio': '카메라별 독립 음향 · 주 음원과 두 지점 보정 및 WAV·AAC 시점 검증',
   'soft-mask': '페더와 반전 · 영상과 조정 레이어 경계 및 60프레임 대조',
   replies: '검토 메모 답글 작성·검색·복원과 공유 범위',
   'nested-otio': 'OTIO 중첩 스택과 공유 배치의 원본·음향 비교',

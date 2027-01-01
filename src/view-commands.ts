@@ -14,6 +14,7 @@ const panels = {
   proxy: '프록시 관리',
   queue: '렌더 대기열',
   mask: '마스크 추적',
+  cameraAudio: '멀티캠 오디오',
 }
 
 export function viewRequest(text: string): Transport | undefined {

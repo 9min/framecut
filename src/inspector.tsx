@@ -47,6 +47,7 @@ type Props = {
   expand: () => void
   trackMask: () => void
   multicam: () => void
+  microphones: () => void
   normalize: () => void
   duck: () => void
   copy: () => void
@@ -77,6 +78,7 @@ export function Inspector({
   independent,
   expand,
   multicam,
+  microphones,
   trackMask,
   normalize,
   duck,
@@ -326,6 +328,12 @@ export function Inspector({
             <button className="camera-open" aria-label="멀티캠 편집" onClick={multicam}>
               <PanelsTopLeft size={15} />
               멀티캠 편집<kbd>⇧ M</kbd>
+            </button>
+          )}
+          {!!c.rig && (
+            <button className="camera-open" aria-label="멀티캠 오디오" onClick={microphones}>
+              <AudioLines size={15} />
+              멀티캠 오디오<kbd>⇧ U</kbd>
             </button>
           )}
           {c.adjustment && (
