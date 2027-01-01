@@ -282,6 +282,29 @@ const faderColumns = [
   ['underruns', '오디오 부족', '회'],
 ]
 const measurements = {
+  'dense-selection': {
+    title: '9,000컷에서 이전 클립 선택 범위 바꾸기',
+    description:
+      '1시간짜리 5개 트랙에서 6,280~6,410개 클립을 번갈아 선택했습니다. 준비 동작은 제외하고 30회 입력부터 다음 화면 콜백까지 측정했습니다. 한 트랙만 지정했을 때 연결된 음향이 함께 선택되는지도 확인했습니다.',
+    columns: [
+      ['p50', '선택 중앙값'],
+      ['p95', '선택 p95'],
+      ['worst', '최대 지연'],
+      ['linked', '연결 포함', '개'],
+    ],
+  },
+  'inspect-cache': {
+    title: '출력 전 여섯 프레임을 오가며 비교하기',
+    description:
+      '출력할 화면 여섯 장을 한 번 확인한 뒤 앞뒤로 30회 이동했습니다. 버튼 입력부터 다시 그릴 때까지와 그다음 화면 콜백까지의 지연을 측정했습니다. 작업 중 각 프레임의 번호를 확인했습니다.',
+    columns: [
+      ['visits', '이동', '회'],
+      ['reads', '새 합성', '회'],
+      ['p50', '그리기 중앙값'],
+      ['p95', '그리기 p95'],
+      ['display95', '화면 콜백 p95'],
+    ],
+  },
   'audio-wait': {
     title: '오디오 전환 준비 시간 줄이기',
     description:
@@ -417,6 +440,8 @@ const productionSection =
   navigationTable('live-mix') +
   navigationTable('mic-pacing') +
   navigationTable('audio-wait') +
+  navigationTable('inspect-cache') +
+  navigationTable('dense-selection') +
   navigationTable('dense-markers') +
   navigationTable('startup') +
   navigationTable('stepping') +

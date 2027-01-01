@@ -77,6 +77,10 @@ BASE_REF=37f8c19 RUN=dev-memory npm run bench:recheck -- retained
 
 정지 화면과 프레임 이동 외에 `startup-paired.json`과 `dense-markers-paired.json`이 같은 결과 폴더에 있으면 첫 화면을 그리는 시간과 마커가 밀집된 타임라인의 확대 지연 표도 포함합니다. 표의 커밋과 실제 수치를 해당 비교 파일과 대조하세요. 각 표는 해당 커밋 쌍에서 따로 측정한 결과입니다.
 
+#### 대량 선택과 출력 화면 확인 비교하기
+
+`dense-selection-paired.json`과 `inspect-cache-paired.json`을 같은 보고서 폴더에 넣으면 대량 선택 30회와 출력 프레임 이동 30회의 결과가 각각 표시됩니다. 전자는 adbaf7d와 10d1947, 후자는 470b61d와 9e47326에서 같은 시험을 반복한 자료입니다. 검수 스크립트는 각 표의 커밋 번호와 측정값, 원자료가 일치하는지 확인합니다.
+
 #### 소리 전환 측정 비교하기
 
 `BASE_REF=52a3d1a RUN=mix npm run bench:recheck -- live-mix`로 해당 커밋과 현재 HEAD를 세 번씩 번갈아 측정합니다. 각 실행에서 음소거를 여섯 번 전환합니다. 앞서 기록한 두 커밋을 정확히 재현하려면 해당 비교의 두 번째 커밋에서 실행합니다. 다른 Chrome 검사를 동시에 돌리지 마세요.
