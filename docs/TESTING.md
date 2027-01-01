@@ -100,7 +100,7 @@ BASE_REF=09442a1 RUN=paired npm run bench:recheck -- layers
 BASE_REF=09442a1 RUN=paired npm run bench:recheck -- startup
 ```
 
-`live`는 1080p 영상 두 개와 음향, 자막을 재생하면서 클립을 100번 선택합니다. 각 버전을 세 번씩 측정하여 입력부터 DOM 선택 반영까지와 다음 애니메이션 프레임에서 선택을 확인할 때까지의 p95, 재생 프레임 간격과 누락, 음향 버퍼 부족을 `live-paired.json`에 기록합니다.
+`live`는 1080p 영상 두 개와 음향, 자막을 재생하면서 클립을 100번 선택합니다. 각 버전을 세 번씩 측정하여 입력부터 DOM 선택 반영까지와 다음 애니메이션 프레임에서 선택을 확인할 때까지의 p95, 재생 프레임 간격의 p95·p99·최대와 50ms 초과 횟수, 누락, 음향 버퍼 부족을 `live-paired.json`에 기록합니다.
 
 이전 결과 폴더 `before`에 보관한 `Framecut-web.zip`과 현재 `dist`의 같은 50개 위치를 비교하려면 `BASE_RUN=before RUN=paired node tests/retention.mjs --seeks`를 실행합니다. 1080p 영상 두 개가 포함된 60초 백업을 두 정적 편집기에서 복원해 각각 3회 탐색합니다. 각 회차의 p99는 표본이 50개여서 최댓값에 해당합니다. 메모리 정리는 이 검사와 분리했습니다.
 
