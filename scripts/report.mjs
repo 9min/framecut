@@ -237,9 +237,11 @@ function denseTable() {
   <div class="table-wrap"><table><thead><tr><th>동작</th><th>표본</th><th>중앙값</th><th>p95</th><th>최대</th></tr></thead><tbody>${rows}</tbody></table></div>
   <a href="dense-timeline.json">타임라인 입력 원자료</a></section>`
 }
-function pausedTable() {
-  const data = optional('paused-paired')
+function navigationTable(task) {
+  const data = optional(task + '-paired')
   if (!data) return ''
+  const step = task === 'stepping'
+  const title = step ? '컷 경계를 한 프레임씩 왕복하기' : '정지 화면에서 연달아 색온도 바꾸기'
   const rows = data.sha
     .map((sha, i) => {
       const get = (key) => {
@@ -262,12 +264,26 @@ function pausedTable() {
     })
     .join('')
   return (
-    '<section id="paused-result"><h2>정지 화면에서 연달아 색온도 바꾸기</h2>' +
-    '<p>같은 위치의 1080p 두 트랙에서 색온도를 33회 바꿨습니다. 첫 회를 제외한 32회에서 편집기의 미리보기 요청부터 그리기까지 측정했습니다. 입력 응답은 입력 이벤트부터 그린 뒤 처음 실행한 화면 갱신 콜백까지입니다. 개발 서버에서 버전별 세 차례의 중앙값을 비교합니다. 다른 위치 탐색과 실제 모니터 표시 지연은 포함하지 않습니다.</p>' +
-    '<div class="table-wrap"><table><thead><tr><th>커밋</th><th>원본 요청 33회 합계</th><th>그리기 중앙값</th><th>그리기 p95</th><th>입력 응답 p95</th></tr></thead><tbody>' +
+    '<section id="' +
+    task +
+    '-result"><h2>' +
+    title +
+    '</h2>' +
+    '<p>' +
+    (step
+      ? '1080p 두 트랙에서 컷 경계를 넘어 오른쪽 48회, 왼쪽 48회 이동했습니다. 각 입력 뒤 그린 화면을 확인하고 다음 프레임으로 이동했습니다.'
+      : '같은 위치의 1080p 두 트랙에서 색온도를 33회 바꿨습니다. 첫 회를 제외한 32회로 시간을 계산했습니다.') +
+    ' 미리보기 요청부터 그리기까지 측정했습니다. 입력 응답은 입력 이벤트부터 그린 뒤 처음 실행한 화면 갱신 콜백까지입니다. 개발 서버에서 버전별 세 차례의 중앙값을 비교합니다. 임의 위치 탐색과 실제 모니터 표시 지연은 포함하지 않습니다.</p>' +
+    '<div class="table-wrap"><table><thead><tr><th>커밋</th><th>원본 요청 ' +
+    (step ? '96' : '33') +
+    '회 합계</th><th>그리기 중앙값</th><th>그리기 p95</th><th>입력 응답 p95</th></tr></thead><tbody>' +
     rows +
     '</tbody></table></div>' +
-    '<a href="paused-paired.json">정지 화면 비교 원자료</a></section>'
+    '<a href="' +
+    task +
+    '-paired.json">' +
+    (step ? '한 장씩 이동' : '정지 화면') +
+    ' 비교 원자료</a></section>'
   )
 }
 function retainedTable() {
@@ -314,7 +330,8 @@ const productionSection =
     '두 영상 위에 V3 조정 레이어를 올려 색온도와 색조, 노출, 명암을 조절하고 17³ LUT를 적용했습니다.',
   ) +
   denseTable() +
-  pausedTable() +
+  navigationTable('stepping') +
+  navigationTable('paused') +
   retainedTable()
 const baseline = process.env.BASE_RUN
 let comparison = ''
