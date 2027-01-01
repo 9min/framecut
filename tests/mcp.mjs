@@ -136,6 +136,22 @@ try {
   assert.ok(analysis.framesAfter < 600)
   assert.equal(analysis.operations[0].type, 'ripple')
   assert.equal((await invoke('editor_context')).frames, 600)
+  const beats = await invoke('editor_analyze', {
+    ...scope,
+    clipId: ctx.clips[0].id,
+    analysis: { type: 'beats', every: 2 },
+  })
+  assert.deepEqual(
+    beats.operations.map((op) => op.frame),
+    [255, 195, 135, 75, 15],
+  )
+  assert.ok(beats.operations.every((op) => op.type === 'marker'))
+  assert.equal((await invoke('editor_context')).revision, revision)
+  await invoke(
+    'editor_analyze',
+    { ...scope, clipId: ctx.clips[0].id, analysis: { type: 'beats', minimumFrames: 0 } },
+    true,
+  )
   const ambiguous = await invoke(
     'editor_analyze',
     { ...scope, clipId: ctx.clips[0].id, analysis: { type: 'cameraSync', camera: 2 } },

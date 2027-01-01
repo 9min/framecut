@@ -242,6 +242,27 @@ self.onmessage = async ({
       self.postMessage({ ops, duck })
       return
     }
+    if (request.type === 'beats') {
+      const { BeatFinder, beatMarkers } = await import('./beats.ts')
+      const c = project.clips[0]
+      if (!possible(project, c)) throw Error('소리가 켜진 영상이나 오디오 클립을 선택하세요.')
+      const detector = new BeatFinder()
+      const raw = { ...project, mixer: undefined }
+      let done = 0,
+        percent = 0
+      for await (const { samples } of mix(raw, bank, c.start, stop(c))) {
+        detector.push(samples)
+        done += samples.length
+        const next = Math.floor((done * 100) / (c.len * SPF * 2))
+        if (next > percent) {
+          self.postMessage({ progress: next / 100 })
+          percent = next
+        }
+      }
+      const ops = beatMarkers(detector.positions(c.start, c.len, request), project.markers)
+      self.postMessage({ ops })
+      return
+    }
     if (request.type === 'normalize') {
       const measured = []
       let processed = 0,

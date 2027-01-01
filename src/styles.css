@@ -807,7 +807,7 @@ input[type='range'] {
 input[type='range']::-webkit-slider-runnable-track {
   height: 3px;
   border-radius: 3px;
-  background: linear-gradient(to right, var(--bar) var(--fill), #3c3e45 var(--fill));
+  background: linear-gradient(to right, var(--bar) var(--fill, 0%), #3c3e45 var(--fill, 0%));
 }
 input[type='range']::-webkit-slider-thumb {
   appearance: none;
@@ -820,7 +820,7 @@ input[type='range']::-webkit-slider-thumb {
 }
 input[type='range']::-moz-range-track {
   height: 3px;
-  background: linear-gradient(to right, var(--bar) var(--fill), #404249 var(--fill));
+  background: linear-gradient(to right, var(--bar) var(--fill, 0%), #404249 var(--fill, 0%));
 }
 input[type='range']::-moz-range-thumb {
   width: 11px;
@@ -2593,11 +2593,25 @@ dialog:has(.source-view) {
 
 .scan-tabs {
   display: grid;
-  grid-template-columns: 1fr 1fr;
   gap: 3px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 .scan-tabs button {
+  grid-column: span 2;
   gap: 5px;
+  padding-inline: 2px;
+}
+.scan-tabs button[aria-pressed='true'],
+.scan-tabs button[aria-pressed='true']:not(:disabled):hover {
+  background: #233b38;
+  color: var(--mint);
+}
+.scan-tabs button:nth-child(-n + 2) {
+  grid-column: span 3;
+}
+.assistant-body > label select {
+  margin-left: auto;
+  max-width: 65%;
 }
 .scan-progress,
 .scan-progress button,

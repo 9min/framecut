@@ -30,6 +30,8 @@ export function analysisRequest(text: string): Exclude<Analysis, { type: 'audioS
       mode: match[2] === '노출' ? 'light' : match[2] === '색온도' ? 'color' : 'all',
       strength: match[3] ? +match[3] : 100,
     }
+  const beats = line.match(/^(?:음악\s*)?(?:박자|강세|비트)(?:\s*([1248])개마다)?\s*마커(?:\s*추가)?$/)
+  if (beats) return { type: 'beats', every: Number(beats[1] ?? 1) as 1 | 2 | 4 | 8 }
   const neutral = line.match(/^화이트\s*밸런스\s+([\d.]+)%?\s*[, ]\s*([\d.]+)%?(?:\s+([\d.]+)%?)?$/)
   if (neutral)
     return { type: 'whiteBalance', x: +neutral[1], y: +neutral[2], size: neutral[3] ? +neutral[3] : 3 }

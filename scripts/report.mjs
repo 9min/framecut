@@ -21,6 +21,7 @@ const total = (key) => results.reduce((s, r) => s + r[key], 0)
 const pairs = proxy.before.samples.map((ms, i) => [ms, proxy.after.samples[i]])
 const max = Math.ceil(Math.max(...pairs.flat()) / 50) * 50
 const labels = {
+  beats: '선택한 소리의 강세 위치, 마커 보존과 선택 적용, 실행 취소와 채팅',
   stepping: '방향키로 두 트랙의 컷을 왕복해 원본 번호, 연속 읽기 수와 정지 확인',
   shuttle: 'J·K·L 앞뒤 탐색, 컷 경계와 음소거, IN·OUT 반복 및 정지',
   'source-monitor-color': '소스 모니터에서 원본 색 보정 전후 비교, 구간 보존과 새 배치',

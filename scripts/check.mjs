@@ -71,6 +71,7 @@ const jobs = group.length
       'render-playback',
       'transition',
       'analysis',
+      'beats',
       'mixer',
       'overlay',
       'blends',

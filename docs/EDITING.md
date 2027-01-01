@@ -35,6 +35,16 @@
 
 [Premiere의 Mark Clip과 Mark Selection](https://helpx.adobe.com/premiere/desktop/get-started/keyboard-shortcuts/default-keyboard-shortcuts.html)과 [Kdenlive의 타임라인 마커 이동](https://docs.kdenlive.org/en/user_interface/shortcuts.html)을 참고했습니다.
 
+### 강세에 마커 추가하기
+
+1. 소리가 켜진 영상이나 음악 클립 하나를 선택합니다. **편집 명령 → 강세 찾기**를 엽니다.
+2. 약한 소리까지 찾으려면 민감도를 올리세요. 한 번의 타격이 여러 번 잡히면 **최소 간격**을 늘리세요. 빠른 컷을 만들고 싶다면 **모든 강세**로 두고, 느린 편집에는 첫 강세부터 2개, 4개 또는 8개마다 표시할 수 있습니다.
+3. **변경 미리보기**에서 **보기**를 눌러 각 위치로 이동합니다. 원하지 않는 후보의 선택을 풀고 **한 번에 적용**을 누릅니다. **Shift+↑**와 **Shift+↓**로 마커를 오가며 검토합니다. **명령 실행 취소**로 이번에 추가한 마커만 취소할 수 있습니다.
+
+이 기기에서 선택한 클립의 소리를 분석합니다. 트랙 믹서의 효과와 다른 트랙은 제외합니다. 강한 소리의 시작은 대사나 효과음에도 나타나며 일정한 음악 박자와 다를 수 있습니다. 이미 있는 마커는 그대로 두고 한 번에 최대 200개를 제안합니다. 더 많으면 간격을 늘리세요.
+
+[Audacity의 Beat Finder](https://manual.audacityteam.org/man/beat_finder.html)와 [Kdenlive의 타임라인 마커](https://docs.kdenlive.org/en/cutting_and_assembling/guides.html)를 참고했습니다.
+
 ## 단축키 검색
 
 **/** 또는 위쪽의 키보드 아이콘으로 단축키 창을 엽니다. 기능 이름, 키 조합, 영문 검색어를 입력하세요. 예를 들어 `배속`, `Shift+C`, `rate stretch`를 검색할 수 있습니다. 도구·이동·편집·화면·원본·멀티캠·파일로 범위를 좁힐 수 있습니다.

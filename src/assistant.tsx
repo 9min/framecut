@@ -9,7 +9,7 @@ import { analyze as detect, analysisRequest, measureMaster } from './analyze.ts'
 import { recordingPair } from './recording.ts'
 import { peakClips, summary as peakSummary } from './normalize.ts'
 import { AgentUI } from './agent-ui.tsx'
-import { Icon } from './ui.tsx'
+import { Icon, fill } from './ui.tsx'
 type Draft = {
   revision: number
   project: Project
@@ -50,7 +50,10 @@ export function Assistant({
     [sensitivity, setSensitivity] = useState(50),
     [markers, setMarkers] = useState(false),
     [progress, setProgress] = useState(0)
-  const [audio, setAudio] = useState(false),
+  const [beatSensitivity, setBeatSensitivity] = useState(50)
+  const [minimumFrames, setMinimumFrames] = useState(6)
+  const [every, setEvery] = useState<1 | 2 | 4 | 8>(1)
+  const [audio, setAudio] = useState<boolean | 'beats'>(false),
     [ai, setAi] = useState(false)
   const abort = useRef<AbortController | null>(null)
   useEffect(() => () => abort.current?.abort(), [])
@@ -173,15 +176,18 @@ export function Assistant({
         })
         return
       }
-      const request = audio
-        ? { type: 'silence' as const, minimum: threshold, padding }
-        : scene
-          ? {
-              type: 'scenes' as const,
-              sensitivity,
-              mode: markers ? ('markers' as const) : ('split' as const),
-            }
-          : analysisRequest(text)
+      const request =
+        audio === 'beats'
+          ? { type: 'beats' as const, minimumFrames, every, sensitivity: beatSensitivity }
+          : audio
+            ? { type: 'silence' as const, minimum: threshold, padding }
+            : scene
+              ? {
+                  type: 'scenes' as const,
+                  sensitivity,
+                  mode: markers ? ('markers' as const) : ('split' as const),
+                }
+              : analysisRequest(text)
       if (request) {
         if (request.type === 'normalize') {
           const targets = peakClips(p, s.picked)
@@ -304,9 +310,13 @@ export function Assistant({
           revision,
           detected: cuts,
           message:
-            request.type === 'silence'
-              ? cuts.length + '개 무음 구간 · 원본 트랙과 리플 동기화 트랙에서 삭제'
-              : cuts.length + '개 컷 · ' + (request.mode === 'markers' ? '마커 추가' : '선택한 클립만 분할'),
+            request.type === 'beats'
+              ? cuts.length + '개 강세 · 선택한 위치에 마커 추가'
+              : request.type === 'silence'
+                ? cuts.length + '개 무음 구간 · 원본 트랙과 리플 동기화 트랙에서 삭제'
+                : cuts.length +
+                  '개 컷 · ' +
+                  (request.mode === 'markers' ? '마커 추가' : '선택한 클립만 분할'),
         })
       } else {
         const { parseCommands } = await import('./quick.ts')
@@ -427,6 +437,7 @@ export function Assistant({
             <div className="method scan-tabs">
               <button
                 disabled={loading}
+                aria-pressed={!audio && !ai && !scene}
                 className={!audio && !ai && !scene ? 'current' : ''}
                 onClick={() => {
                   setScene(false)
@@ -439,7 +450,21 @@ export function Assistant({
               </button>
               <button
                 disabled={loading}
-                className={audio ? 'current' : ''}
+                aria-pressed={ai}
+                className={ai ? 'current' : ''}
+                onClick={() => {
+                  setAi(true)
+                  setScene(false)
+                  setAudio(false)
+                  setError('')
+                }}
+              >
+                AI 연결
+              </button>
+              <button
+                disabled={loading}
+                aria-pressed={audio === true}
+                className={audio === true ? 'current' : ''}
                 onClick={() => {
                   setScene(false)
                   setAudio(true)
@@ -452,6 +477,7 @@ export function Assistant({
               </button>
               <button
                 disabled={loading}
+                aria-pressed={scene}
                 className={scene ? 'current' : ''}
                 onClick={() => {
                   setScene(true)
@@ -464,15 +490,16 @@ export function Assistant({
               </button>
               <button
                 disabled={loading}
-                className={ai ? 'current' : ''}
+                aria-pressed={audio === 'beats'}
+                className={audio === 'beats' ? 'current' : ''}
                 onClick={() => {
-                  setAi(true)
+                  setAi(false)
                   setScene(false)
-                  setAudio(false)
+                  setAudio('beats')
                   setError('')
                 }}
               >
-                AI 연결
+                강세 찾기
               </button>
             </div>
             {ai ? null : scene ? (
@@ -488,6 +515,7 @@ export function Assistant({
                     min={0}
                     max={100}
                     value={sensitivity}
+                    style={fill(sensitivity)}
                     onChange={(e) => setSensitivity(+e.target.value)}
                   />
                   {sensitivity}
@@ -504,6 +532,60 @@ export function Assistant({
                   </select>
                 </label>
                 <small>이 기기에서 분석합니다. 디졸브나 빠른 카메라 움직임은 직접 확인하세요.</small>
+              </>
+            ) : audio === 'beats' ? (
+              <>
+                <p>
+                  선택한 클립에서 드럼이나 박수처럼 소리가 갑자기 커지는 지점을 찾습니다. 후보를 확인한 뒤
+                  마커를 추가하세요.
+                </p>
+                <label>
+                  민감도
+                  <input
+                    aria-label="강세 민감도"
+                    type="range"
+                    min="0"
+                    max="100"
+                    disabled={loading}
+                    value={beatSensitivity}
+                    style={fill(beatSensitivity)}
+                    onChange={(e) => setBeatSensitivity(+e.target.value)}
+                  />
+                  <span>{beatSensitivity}</span>
+                </label>
+                <label>
+                  최소 간격
+                  <select
+                    aria-label="강세 최소 간격"
+                    value={minimumFrames}
+                    disabled={loading}
+                    onChange={(e) => setMinimumFrames(+e.target.value)}
+                  >
+                    {[3, 6, 9, 12, 15, 30, 60].map((n) => (
+                      <option key={n} value={n}>
+                        {n}프레임 · {n / 30}초
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  마커 추가
+                  <select
+                    aria-label="강세 선택 간격"
+                    value={every}
+                    disabled={loading}
+                    onChange={(e) => setEvery(+e.target.value as 1 | 2 | 4 | 8)}
+                  >
+                    {[1, 2, 4, 8].map((n) => (
+                      <option key={n} value={n}>
+                        {n === 1 ? '모든 강세' : '첫 강세부터 ' + n + '개마다'}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <small>
+                  규칙적인 박자와 차이가 날 수 있습니다. 기존 마커는 유지하고 한 번에 200개까지 제안합니다.
+                </small>
               </>
             ) : audio ? (
               <>
@@ -544,6 +626,7 @@ export function Assistant({
                     '크기 115%',
                     '0초에 크기 100%\n3초에 크기 118%',
                     '2초에 마커',
+                    '음악 박자 4개마다 마커',
                     '9:16',
                     '속도 50%에서 150%',
                     '디졸브 18프레임',
