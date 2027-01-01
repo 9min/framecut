@@ -4,6 +4,10 @@ import { project } from './edit-kit.mjs'
 await project(
   'ingest',
   async ({ page, btn, click, key, jump, shot, folder, render }) => {
+    // Keep CDP interception active between picker calls. Re-enabling it on
+    // the same tick as a shortcut can miss Chrome's filechooser event.
+    let picks = 0
+    page.on('filechooser', () => picks++)
     await click('클립 A.mp4')
     await jump(93)
     await click('가져오기 옵션')
@@ -50,6 +54,7 @@ await project(
     await click('V1 잠금')
     await choose(() => key('Control+i'), png('조명.png'))
     await btn('조명.png 미리보기').waitFor()
+    assert.equal(picks, 2)
     assert.equal(await page.locator('.clip').count(), 1)
     await page.locator('.stage canvas[data-frame="93"]').waitFor()
     await click('V1 잠금')

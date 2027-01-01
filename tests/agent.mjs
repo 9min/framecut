@@ -37,6 +37,8 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
   page.setDefaultTimeout(7000)
   const errors = []
+  let picks = 0
+  page.on('filechooser', () => picks++)
   page.on('pageerror', (e) => errors.push(e.message))
   const btn = (name) => page.getByRole('button', { name, exact: true })
   await page.route('**/demo/15708456.mp4*', async (route) => {
@@ -142,10 +144,12 @@ try {
   await btn('파일 선택').waitFor()
   await page.screenshot({ path: folder + '/import-approval.png' })
   const count = await page.locator('.clip').count()
+  assert.equal(picks, 0)
   const next = page.waitForEvent('filechooser')
   await btn('파일 선택').click()
   await (await next).setFiles('.loop/media/B.mp4')
   await btn('B.mp4 미리보기').waitFor()
+  assert.equal(picks, 1)
   assert.equal(await page.locator('.clip').count(), count)
   assert.equal(calls.length, 10)
   assert.deepEqual(errors, [])

@@ -4,6 +4,8 @@ import { project } from './edit-kit.mjs'
 await project(
   'view-commands',
   async ({ page, click, btn, shot, folder }) => {
+    let picks = 0
+    page.on('filechooser', () => picks++)
     await click('편집 명령')
     const review = async (text) => {
       await page.getByLabel('편집 지시').fill(text)
@@ -54,10 +56,12 @@ await project(
     await page.locator('.assistant [role=alert]').filter({ hasText: '구간' }).waitFor()
     assert.equal(downloads, 1)
     await review('미디어에만 가져오기')
+    assert.equal(picks, 0)
     const choose = page.waitForEvent('filechooser')
     await click('파일 선택')
     await (await choose).setFiles('.loop/media/B.mp4')
     await btn('B.mp4 미리보기').waitFor()
+    assert.equal(picks, 1)
     assert.equal(await page.locator('.clip').count(), 1)
     await click('명령 실행 취소')
     await btn('B.mp4 미리보기').waitFor({ state: 'hidden' })

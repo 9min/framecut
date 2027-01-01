@@ -20,6 +20,8 @@ execFileSync('ffmpeg', [
 await project(
   'live-ingest',
   async ({ page, click, key, btn, shot, jump }) => {
+    let picks = 0
+    page.on('filechooser', () => picks++)
     await jump(0)
     await page.locator('.V1 canvas.wave').waitFor()
     await page.evaluate(async () => {
@@ -53,6 +55,7 @@ await project(
     const prompt = page.waitForEvent('filechooser')
     await key('Control+i')
     const picker = await prompt
+    assert.equal(picks, 1)
     const cdp = await page.context().newCDPSession(page)
     await cdp.send('Performance.enable')
     const busy = async () =>
