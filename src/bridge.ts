@@ -26,14 +26,21 @@ export function connect(code: string, options: Options) {
   let analysis: AbortController | undefined
   let accepted = false,
     approval: Approval | undefined
-  socket.onopen = () => socket.send(match[2])
+  let closed = false
+  socket.onopen = () => {
+    if (!closed && project === s.state.project.id && socket.readyState === WebSocket.OPEN)
+      socket.send(match[2])
+    else socket.close()
+  }
   socket.onclose = () => {
+    if (closed) return
+    closed = true
     analysis?.abort()
     approval?.accept(false)
     options.status(accepted ? '연결 해제됨' : '연결 실패 · 코드를 다시 발급하세요.')
   }
   const check = (projectId: string, revision: number) => {
-    if (s.state.project.id !== project || projectId !== project || s.state.revision !== revision)
+    if (closed || s.state.project.id !== project || projectId !== project || s.state.revision !== revision)
       throw Error('탭 또는 프로젝트 상태가 바뀌었습니다. editor_context를 다시 읽으세요.')
   }
   function consent(changes: string[], before: number, after: number) {
@@ -188,6 +195,7 @@ export function connect(code: string, options: Options) {
     return result
   }
   socket.onmessage = async (ev) => {
+    if (closed || s.state.project.id !== project) return
     const respond = (value: unknown) => {
       if (socket.readyState === 1) socket.send(JSON.stringify(value))
     }
@@ -208,6 +216,8 @@ export function connect(code: string, options: Options) {
     }
   }
   return () => {
+    if (closed) return
+    closed = true
     analysis?.abort()
     approval?.accept(false)
     socket.close()

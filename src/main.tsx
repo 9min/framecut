@@ -1341,6 +1341,7 @@ function App({ s }: { s: Session }) {
           <span>편집 명령</span>
         </button>
         <Pairing
+          key={project.id}
           s={s}
           controls={{
             run: runControl,

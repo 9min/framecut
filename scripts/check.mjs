@@ -16,6 +16,7 @@ const jobs = group.length
       'commands',
       'view-commands',
       'mcp',
+      'connection',
       'host',
       'agent',
       'agent-stream',
