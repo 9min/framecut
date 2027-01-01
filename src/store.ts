@@ -3,6 +3,7 @@ import { selected } from './selection.ts'
 import { openDB } from 'idb'
 import { type Project, blank, validate, demo, duration, edit, type Action } from './model.ts'
 import type { Sources } from './media.ts'
+import { sequenceView } from './sequences.ts'
 import peaks from './peaks.json'
 const db = openDB('framecut-studio', 1, {
   upgrade(d) {
@@ -226,13 +227,19 @@ export class Session {
   }
   commit(
     project: Project,
-    selection = this.state.selection,
-    head = this.state.head,
+    selection?: string,
+    head?: number,
     files: Sources = {},
     remember = true,
     pick?: string[],
   ) {
     const prev = this.state
+    const moved =
+      remember && selection === undefined && head === undefined && !pick
+        ? sequenceView(prev.project, project, prev.head)
+        : undefined
+    selection ??= moved?.selection ?? prev.selection
+    head ??= moved?.head ?? prev.head
     if (remember) {
       this.past.push(prev)
       this.future = []

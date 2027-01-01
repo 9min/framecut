@@ -24,6 +24,7 @@ const total = (key) => results.reduce((s, r) => s + r[key], 0)
 const pairs = proxy.before.samples.map((ms, i) => [ms, proxy.after.samples[i]])
 const max = Math.ceil(Math.max(...pairs.flat()) / 50) * 50
 const labels = {
+  'sequence-nav': '중첩 경로와 메인 이동, 트림 보정, 채팅과 MCP의 선택·프레임 복원',
   'pin-camera': '멀티캠 보조 마이크 고정, MP4 240장과 음향 8구간, 일반 컷 변환 후 WAV 비교',
   'inspect-cache': '최근 여섯 프레임 반복 확인, 새 합성 요청 수와 비트맵 해제 검사',
   'inspect-output': '8가지 출력 속도의 화면 번호와 MP4 대조, 다국어 자막 선택',

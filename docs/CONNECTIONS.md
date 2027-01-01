@@ -207,7 +207,7 @@ claude mcp add --transport stdio framecut -- "$(command -v node)" "$PWD/scripts/
 | `grade`로 모자이크 | `patch`에 `{"pixelSize":36}`을 넣고 적용합니다. 4~216 사이 정수, 해제는 `null`입니다. 빠른 명령은 `모자이크 72`, `모자이크 끄기`입니다. |
 | `adjustment` | `a`부터 `b` 직전까지 적용합니다. `preset`은 `neutral`, `mono`, `soft`, `vivid` 중 하나입니다. `opacity`는 0~100, `lane`을 생략하면 위쪽 영상 트랙에 배치합니다. |
 | `nest` | `ids`와 선택 사항인 `name`으로 시퀀스를 만듭니다. |
-| `openSequence`, `closeSequence` | 열 때는 타임라인 배치의 `id`를 넣습니다. 닫을 때는 인자가 없습니다. `path`에서 현재 단계, `sequences`에서 재사용 가능한 소스 정보를 확인합니다. |
+| `openSequence`, `closeSequence` | 열 때는 타임라인 배치의 `id`를 넣습니다. 닫을 때는 기본 한 단계씩 이동합니다. `{"type":"closeSequence","depth":0}`은 메인으로 돌아갑니다. `depth`는 메인을 0으로 하는 절대 단계이고 현재보다 작은 정수만 받습니다. 돌아갈 때 실제로 열었던 클립을 선택하고 각 배치에서 잘라낸 시간만큼 재생 위치를 보정합니다. `path`에서 현재 단계, `sequences`에서 재사용 가능한 소스 정보를 확인합니다. |
 | `independentSequence` | `id`에 선택한 중첩 클립 ID를 넣고 `name`으로 새 이름을 지정할 수 있습니다. 클립 ID와 배치, 원본 파일은 유지합니다. 사본 안의 시퀀스와 클립 ID는 새로 부여하므로 `editor_context`를 다시 읽으세요. |
 | `addNote` | `frame`과 `text`, 선택 사항인 `kind`로 검토 메모를 만듭니다. 분류는 편집 `edit`, 색상 `color`, 음향 `sound`, 자막 `caption`입니다. 빠른 명령은 `2초에 음향 메모 숨소리 줄이기`입니다. |
 | `replyNote`, `editReply`, `removeReply` | 메모의 `id`와 `text`로 답글을 남깁니다. 수정과 삭제는 `replyId`도 지정합니다. 삭제에는 `text`가 필요 없습니다. 빠른 명령은 `1번 메모 답글 컷을 4프레임 옮겼습니다`입니다. |

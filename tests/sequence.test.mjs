@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { blank, clip, edit, validate, duration } from '../src/model.ts'
-import { definitions, mediaIds, rootProject } from '../src/sequences.ts'
+import { definitions, mediaIds, rootProject, parentPositions, sequenceView } from '../src/sequences.ts'
 import { plan, summarize } from '../src/commands.ts'
 import { parseCommands } from '../src/quick.ts'
 import { audioPlan } from '../src/audio-plan.ts'
@@ -126,4 +126,41 @@ test('independent placement duplicates each descendant once and remaps groups an
   const z = edit(edit(x, op), op)
   assert.equal(z.sequences.length, 6)
   assert.equal(new Set(z.sequences.map((s) => s.name)).size, 6)
+})
+
+test('jump through two trimmed placements, preserving current edits and selecting the actual instance', () => {
+  const both = edit(q, { type: 'placeSequence', sequence: seq, lane: 'V1', frame: 200 })
+  const second = both.clips[1].id
+  const cropped = edit(both, { type: 'change', id: second, patch: { offset: 15, len: 85 } })
+  const parent = edit(cropped, { type: 'openSequence', id: second })
+  assert.deepEqual(sequenceView(cropped, parent, 227), { selection: '', head: 42 })
+  const deep = edit(parent, { ...nest, name: 'Take' })
+  const via = deep.clips[0].id
+  const trim = edit(deep, { type: 'change', id: via, patch: { start: 17, offset: 9, len: 71 } })
+  const child = edit(trim, { type: 'openSequence', id: via })
+  assert.deepEqual(sequenceView(trim, child, 42), { selection: '', head: 34 })
+  const changed = edit(child, { type: 'change', id: b.id, patch: { gain: -5 } })
+  const main = edit(changed, { type: 'closeSequence', depth: 0 })
+  assert.equal(main.focus, undefined)
+  assert.equal(main.sequences.find((x) => x.name === 'Take').clips.find((x) => x.id === b.id).gain, -5)
+  assert.deepEqual(sequenceView(changed, main, 34), { selection: second, head: 227 })
+  assert.deepEqual(sequenceView(main, changed, 227), { selection: '', head: 34 })
+  assert.deepEqual(
+    parentPositions(changed, 0).map((x) => x.head),
+    [202, 17],
+  )
+  assert.deepEqual(
+    parentPositions(changed, 103).map((x) => x.head),
+    [272, 87],
+  )
+  assert.equal(parentPositions(changed, 0)[1].edge, 'start')
+  assert.equal(parentPositions(changed, 103)[1].edge, 'end')
+  assert.deepEqual(
+    edit(changed, { type: 'closeSequence' }),
+    edit(changed, { type: 'closeSequence', depth: 1 }),
+  )
+  assert.deepEqual(parseCommands(changed, '', 34, '메인 시퀀스로').project, main)
+  assert.equal(parseCommands(changed, '', 34, '1단계 시퀀스로').project.focus.path.length, 1)
+  assert.equal(sequenceView(main, main, 30), undefined)
+  for (const depth of [-1, 1.5, 2, 8]) assert.throws(() => edit(changed, { type: 'closeSequence', depth }))
 })

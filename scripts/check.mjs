@@ -114,6 +114,7 @@ const jobs = group.length
       'polygon',
       'adjustment',
       'sequence',
+      'sequence-nav',
       'nested-transition',
       'sequence-volume',
       'unpack',

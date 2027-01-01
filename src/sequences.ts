@@ -10,7 +10,7 @@ export type SequenceEdit =
   | { type: 'nest'; ids: string[]; name?: string }
   | { type: 'independentSequence'; id: string; name?: string }
   | { type: 'openSequence'; id: string }
-  | { type: 'closeSequence' }
+  | { type: 'closeSequence'; depth?: number }
   | { type: 'placeSequence'; sequence: string; frame: number; lane: (typeof videos)[number] }
 
 function timeline({ clips, tracks, mixer, locks, muted, markers, notes }: Timeline): Timeline {
@@ -170,6 +170,53 @@ function independent(p: Project, a: Extract<SequenceEdit, { type: 'independentSe
     clips: p.clips.map((c) => (c === entry ? { ...entry, sequence: result.id, text: result.name } : c)),
   }
 }
+// Each level stores the placement we entered through. A shared sequence can
+// occur many times in its parent with different offsets and trims.
+function placement(p: Project, level: number) {
+  const focus = p.focus!
+  const step = focus.path[level]
+  const sequence = level ? p.sequences?.find((s) => s.id === focus.path[level - 1].seq) : undefined
+  const clips = (sequence ?? focus.root).clips
+  const via = clips.find((c) => c.id === step.via && c.sequence === step.seq)
+  if (!via) throw Error('중첩 시퀀스의 배치를 찾을 수 없습니다.')
+  return { via, name: sequence?.name ?? p.title }
+}
+
+export function parentPositions(p: Project, head: number) {
+  const rows = []
+  for (let depth = (p.focus?.path.length ?? 0) - 1; depth >= 0; depth--) {
+    const { via, name } = placement(p, depth)
+    const relative = head - via.offset
+    const edge = relative < 0 ? 'start' : relative >= via.len ? 'end' : undefined
+    head = via.start + Math.max(0, Math.min(via.len - 1, relative))
+    rows.unshift({ depth, name, head, selection: via.id, edge })
+  }
+  return rows
+}
+export function sequenceView(before: Project, after: Project, head: number) {
+  if (before.id !== after.id || before.focus === after.focus) return
+  const a = before.focus?.path ?? [],
+    b = after.focus?.path ?? []
+  let common = 0
+  while (
+    common < a.length &&
+    common < b.length &&
+    a[common].via === b[common].via &&
+    a[common].seq === b[common].seq
+  )
+    common++
+  if (common === a.length && common === b.length) return
+  if (common < a.length) {
+    const parent = parentPositions(before, head)[common]
+    if (common === b.length) return { head: parent.head, selection: parent.selection }
+    head = parent.head
+  }
+  for (let depth = common; depth < b.length; depth++) {
+    const { via } = placement(after, depth)
+    head = via.offset + Math.max(0, Math.min(via.len - 1, head - via.start))
+  }
+  return { head, selection: '' }
+}
 export function sequenceEdit(p: Project, a: SequenceEdit): Project {
   if (a.type === 'independentSequence') return independent(p, a)
   const items = definitions(p)
@@ -188,7 +235,10 @@ export function sequenceEdit(p: Project, a: SequenceEdit): Project {
   }
   if (a.type === 'closeSequence') {
     if (!p.focus) throw Error('이미 메인 시퀀스입니다.')
-    const next = path.slice(0, -1)
+    const depth = a.depth ?? path.length - 1
+    if (!Number.isInteger(depth) || depth < 0 || depth >= path.length)
+      throw Error('현재보다 위에 있는 시퀀스를 선택하세요.')
+    const next = path.slice(0, depth)
     const parent = next.length ? items.find((s) => s.id === next.at(-1)!.seq)! : p.focus.root
     return {
       ...p,

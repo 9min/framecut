@@ -229,6 +229,8 @@ export function parseCommands(
     } else if (s === '시퀀스 열기' || s === '중첩 열기') op = { type: 'openSequence', id: selection }
     else if (/^(시퀀스|중첩)\s*(펼치기|풀기)$/.test(s)) op = { type: 'expandSequence', id: selection }
     else if (s === '상위 시퀀스로' || s === '시퀀스 닫기') op = { type: 'closeSequence' }
+    else if (/^(?:메인|최상위)\s*시퀀스로$/.test(s)) op = { type: 'closeSequence', depth: 0 }
+    else if (/^[0-7]단계\s*시퀀스로$/.test(s)) op = { type: 'closeSequence', depth: Number(s[0]) }
     else if (replaceMedia) {
       if (!selected) throw Error('교체할 컷을 선택하세요.')
       const matches = q.assets.filter((x) => x.name === replaceMedia[1])

@@ -456,15 +456,9 @@ function App({ s }: { s: Session }) {
       const next = edit(before, a)
       if (a.type === 'openSequence' || a.type === 'closeSequence') {
         pause()
-        const opening = a.type === 'openSequence'
-        const source = opening
-          ? before.clips.find((c) => c.id === a.id)!
-          : next.clips.find((c) => c.id === before.focus?.path.at(-1)?.via)!
-        const n = s.state.head
-        f = opening
-          ? source.offset + clamp(n - source.start, 0, source.len - 1)
-          : source.start + clamp(n - source.offset, 0, source.len - 1)
-        sel = opening ? '' : source.id
+        // Session maps the playhead and selection for both timeline and chat edits.
+        f = undefined
+        sel = undefined
         setAssist(false)
       }
       if (a.type === 'nest' || a.type === 'placeSequence') {
@@ -1413,7 +1407,12 @@ function App({ s }: { s: Session }) {
         <i />
         <Icon icon={Menu} label="프로젝트 메뉴" onClick={() => open('project')} />
         {project.focus ? (
-          <SequenceBack p={project} back={() => act({ type: 'closeSequence' })} />
+          <SequenceBack
+            p={project}
+            head={head}
+            pause={pause}
+            back={(depth) => act({ type: 'closeSequence', depth })}
+          />
         ) : title ? (
           <input
             className="project-name"
