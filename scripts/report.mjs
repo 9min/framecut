@@ -289,6 +289,18 @@ const faderColumns = [
   ['underruns', '오디오 부족', '회'],
 ]
 const measurements = {
+  'mask-rate': {
+    title: '페더와 고정 그라데이션을 겹쳐 그리기',
+    description:
+      '1920×1080에서 다각형과 반전 다각형에 각각 선형과 방사형을 겹쳤습니다. 준비 후 8장씩 24회 그려 표본을 읽었습니다. 디코딩과 모니터 표시 시간은 포함하지 않습니다. 회차 간 편차가 커서 개별 결과도 함께 확인하세요.',
+    columns: [
+      ['frames', '화면', '장'],
+      ['calls', '그라데이션 생성', '회'],
+      ['p50', '8장 중앙값'],
+      ['p95', '8장 p95'],
+      ['elapsed', '192장 합계'],
+    ],
+  },
   'dense-selection': {
     title: '9,000컷에서 이전 클립 선택 범위 바꾸기',
     description:
@@ -449,6 +461,7 @@ const productionSection =
   navigationTable('audio-wait') +
   navigationTable('inspect-cache') +
   navigationTable('dense-selection') +
+  navigationTable('mask-rate') +
   navigationTable('dense-markers') +
   navigationTable('startup') +
   navigationTable('stepping') +

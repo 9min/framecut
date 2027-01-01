@@ -79,6 +79,8 @@ BASE_REF=37f8c19 RUN=dev-memory npm run bench:recheck -- retained
 
 #### 대량 선택과 출력 화면 확인 비교하기
 
+`BASE_REF=b7a08dc RUN=mask npm run bench:recheck -- mask-rate`로 그라데이션 합성 192장을 비교합니다. 비교 대상은 272cb3b입니다. `mask-rate-paired.json`을 보고서 폴더에 넣으면 첫 묶음의 버전별 세 회 중앙값이 표시됩니다. [회차별 합계와 재측정](PERFORMANCE.md#페더와-고정-그라데이션-겹치기)도 함께 확인하세요.
+
 `dense-selection-paired.json`과 `inspect-cache-paired.json`을 같은 보고서 폴더에 넣으면 대량 선택 30회와 출력 프레임 이동 30회의 결과가 각각 표시됩니다. 전자는 adbaf7d와 10d1947, 후자는 470b61d와 9e47326에서 같은 시험을 반복한 자료입니다. 검수 스크립트는 각 표의 커밋 번호와 측정값, 원자료가 일치하는지 확인합니다.
 
 #### 소리 전환 측정 비교하기

@@ -131,6 +131,7 @@ try {
     'audio-wait',
     'inspect-cache',
     'dense-selection',
+    'mask-rate',
   ]) {
     const measurement = join(root, task + '-paired.json')
     const hasComparison = existsSync(measurement)
@@ -144,24 +145,26 @@ try {
       for (const [i, version] of ['baseline', 'current'].entries()) {
         const keys = ['live-mix', 'mic-pacing', 'audio-wait'].includes(task)
           ? ['opens', 'p50', 'p95', 'maxGap', 'missed', 'underruns']
-          : task === 'dense-selection'
-            ? ['p50', 'p95', 'worst', 'linked']
-            : task === 'inspect-cache'
-              ? ['visits', 'reads', 'p50', 'p95', 'display95']
-              : task === 'dense-markers'
-                ? ['groups', 'loadMs', 'p50', 'p95']
-                : task === 'startup'
-                  ? ['firstUI', 'firstFrame', 'js']
-                  : ['reads', 'p50', 'p95', 'input95']
+          : task === 'mask-rate'
+            ? ['frames', 'calls', 'p50', 'p95', 'elapsed']
+            : task === 'dense-selection'
+              ? ['p50', 'p95', 'worst', 'linked']
+              : task === 'inspect-cache'
+                ? ['visits', 'reads', 'p50', 'p95', 'display95']
+                : task === 'dense-markers'
+                  ? ['groups', 'loadMs', 'p50', 'p95']
+                  : task === 'startup'
+                    ? ['firstUI', 'firstFrame', 'js']
+                    : ['reads', 'p50', 'p95', 'input95']
         const values = keys.map((key) => {
           const value = medians.find((row) => row.key === key)[version]
           return ['linked', 'groups'].includes(key)
             ? value + '개'
             : key === 'js'
               ? value + 'B'
-              : key === 'missed'
+              : ['frames', 'missed'].includes(key)
                 ? value + '장'
-                : ['reads', 'visits', 'opens', 'underruns'].includes(key)
+                : ['reads', 'calls', 'visits', 'opens', 'underruns'].includes(key)
                   ? value + '회'
                   : value.toFixed(1) + 'ms'
         })

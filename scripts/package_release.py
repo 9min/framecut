@@ -43,6 +43,7 @@ if report.is_file():
         html = html.replace(other.group(0), 'href="full.json"')
     allowed = {'full.json', 'comparison.json', 'preview.json', 'grade-30.json', 'dense-timeline.json', 'retained-paired.json', 'paused-paired.json', 'stepping-paired.json', 'dense-markers-paired.json', 'startup-paired.json', 'live-mix-paired.json', 'mic-pacing-paired.json', 'audio-wait-paired.json',
                'inspect-cache-paired.json', 'dense-selection-paired.json',
+               'mask-rate-paired.json',
                'Altitude.mp4', 'Altitude.framecut', 'montage-preview.json', 'Dolomiti.mp4', 'Dolomiti.framecut',
                'showcase.mp4', 'portrait.mp4', 'm1.mp4', 'Studio.mp4', 'Studio.framecut'}
     linked = set(re.findall(r'href="([^"]+)"', html))
