@@ -62,6 +62,18 @@ await project('sequence', async ({ page, click, key, jump, input, btn, shot, ren
   await placed.first().click()
   await jump(129)
   await shot()
+  await key('Shift+f')
+  await page.getByLabel('원본 탐색').waitFor()
+  await page.waitForFunction(() => document.querySelector('[aria-label="원본 탐색"]').value === '9')
+  await key('Shift+r')
+  const hits = page.locator('.source-uses > button')
+  await hits.nth(1).waitFor()
+  assert.equal(await hits.count(), 2)
+  assert.match(await hits.nth(1).innerText(), /인터뷰/)
+  await shot('-uses')
+  await hits.nth(1).click()
+  await page.locator('.stage canvas[data-frame="369"]').waitFor()
+  assert.ok(await placed.nth(1).evaluate((x) => x.classList.contains('selected')))
   const { codes, output } = await render()
   assert.deepEqual(
     codes,

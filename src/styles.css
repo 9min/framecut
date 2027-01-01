@@ -3637,3 +3637,15 @@ dialog:has(.peak-panel) {
   opacity: 0.25;
   background: repeating-linear-gradient(125deg, transparent 0 7px, #ffffff56 8px 9px);
 }
+
+.source-path,
+.source-info .source-match {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.source-path {
+  color: #a3c3ef;
+  max-width: 46%;
+}

@@ -158,7 +158,11 @@ export function sequenceEdit(p: Project, a: SequenceEdit): Project {
   const tracks = layout(p)
   const used = new Set(selected.map((c) => c.lane))
   const chosen = tracks.order.filter(isVideo).filter((l) => used.has(l))
-  if (!chosen.length || a.ids.some((k) => !keys.has(k)))
+  if (
+    !chosen.length ||
+    !selected.some((c) => isVideo(c.lane) && !c.adjustment) ||
+    a.ids.some((k) => !keys.has(k))
+  )
     throw Error('영상 트랙의 클립을 하나 이상 선택하세요.')
   if (selected.some((c) => p.locks[c.lane])) throw Error('선택한 트랙의 잠금을 해제하세요.')
   if (p.clips.some((c) => c.exit && keys.has(c.id) !== keys.has(c.exit.target)))
@@ -183,7 +187,7 @@ export function sequenceEdit(p: Project, a: SequenceEdit): Project {
     throw Error('선택 범위 중간에 다른 영상이 있습니다. 같은 구간을 함께 선택하세요.')
   if (p.mixer && Object.values(p.mixer).some((x) => x.solo)) throw Error('솔로를 해제하고 중첩하세요.')
   if (p.sequences?.some((s) => s.name === name)) throw Error('다른 시퀀스 이름을 입력하세요.')
-  const mixer = p.mixer ? { ...p.mixer, master: undefined } : undefined
+  const mixer = p.mixer ? { ...p.mixer } : undefined
   if (mixer) delete mixer.master
   const seq: Sequence = {
     id: id(),

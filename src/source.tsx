@@ -208,7 +208,7 @@ export function AssetModal({
               onClick={() => seek(match.sourceFrame)}
             >
               <LocateFixed size={13} />
-              {match.lane} {tc(match.timelineFrame)} → 원본 {tc(match.sourceFrame)}
+              {match.lane} {tc(match.timelineFrame)} → {match.path?.join(' / ')} 원본 {tc(match.sourceFrame)}
             </button>
           )}
           <span>
@@ -225,13 +225,18 @@ export function AssetModal({
               </b>
               <button onClick={() => setResult(undefined)}>결과 닫기</button>
             </div>
-            {result.uses.slice(0, result.shown).map((use) => (
-              <button key={use.clipId} onClick={() => jumpTo(use)}>
+            {result.uses.slice(0, result.shown).map((use, i) => (
+              <button key={use.clipId + '-' + i} onClick={() => jumpTo(use)}>
                 <b>{use.lane}</b>
                 <span>
                   {tc(use.a)}
                   {use.b - use.a > 1 ? ' – ' + tc(use.b - 1) : ''}
                 </span>
+                {use.path && (
+                  <small className="source-path" title={use.path.join(' / ')}>
+                    {use.path.join(' / ')}
+                  </small>
+                )}
                 {use.disabled ? '사용 꺼짐' : ''}
                 <ChevronRight size={14} />
               </button>

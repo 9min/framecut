@@ -50,6 +50,7 @@ const jobs = group.length
       'adjustment',
       'sequence',
       'sequence-perf',
+      'sequence-layers',
       'lifecycle',
       ...(process.env.FRAMECUT_TEST_WHISPER === '1' ? ['voice'] : []),
       'large',

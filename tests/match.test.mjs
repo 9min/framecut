@@ -78,3 +78,27 @@ test('reused source returns every occurrence in timeline order', () => {
   assert.throws(() => sourceUses(q, a.id, 300))
   assert.throws(() => sourceUses(q, 'unknown', 0))
 })
+
+test('nested trims, a hold, multiple placements and empty tails stay in the parent clock', () => {
+  const hold = edit(p, { type: 'hold', id: v.id, frame: 55, frames: 30 })
+  const q = edit(hold, { type: 'nest', ids: hold.clips.map((x) => x.id), name: '속도' })
+  const inside = q.clips[0]
+  const r = edit(q, { type: 'change', id: inside.id, patch: { start: 101, len: 13, offset: 60 } })
+  const z = edit(r, { type: 'nest', ids: [inside.id], name: '개요' })
+  const both = edit(z, { type: 'placeSequence', sequence: z.clips[0].sequence, lane: 'V1', frame: 220 })
+  const hit = matchSource(both, 111)
+  assert.equal(hit.match.sourceFrame, 55)
+  assert.deepEqual(hit.match.path, ['개요', '속도'])
+  assert.equal(hit.match.clipId, both.clips[0].id)
+  assert.deepEqual(
+    sourceUses(both, a.id, 55).map((x) => [x.a, x.b]),
+    [
+      [101, 114],
+      [220, 233],
+    ],
+  )
+  const gap = edit(q, { type: 'openSequence', id: inside.id })
+  const shortened = edit(edit(gap, { type: 'clear' }), { type: 'closeSequence' })
+  assert.throws(() => matchSource(shortened, 0))
+  assert.deepEqual(sourceUses(shortened, a.id, 55), [])
+})

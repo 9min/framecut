@@ -55,6 +55,7 @@ const labels = {
   exchange: 'OTIO·EDL',
   'color-engine': 'WebGL2·CPU 합성',
   sequence: '중첩 시퀀스 복원과 공유 편집',
+  'sequence-layers': '중첩 내부 보정과 외부 영상 분리',
   'sequence-perf': '중첩 3단계 합성과 캔버스 수',
   adjustment: '조정 레이어와 누적 색상 보정',
   grade: '색상·키·마스크',
