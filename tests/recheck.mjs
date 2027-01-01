@@ -15,6 +15,9 @@ import { compare } from '../scripts/compare.mjs'
 
 // Compare committed application sources with identical dependencies, test
 // runner and playback sequence. Neither the working tree nor HEAD changes.
+const task = process.argv[2]
+if (task && !['live-cuts', 'many-captions'].includes(task))
+  throw Error('live-cuts 또는 many-captions를 지정하세요.')
 const base = process.env.BASE_REF
 const run = process.env.RUN
 if (!base || !/^[0-9a-f]{7,40}$/i.test(base) || !run || !/^[\w-]+$/.test(run))
@@ -52,7 +55,15 @@ try {
     ])
     execFileSync('tar', ['-xf', archive, '-C', dest])
     mkdirSync(join(dest, 'tests'))
-    for (const file of ['bench.mjs', 'bench-sequence.mjs', 'live.mjs', 'dual.mjs'])
+    for (const file of [
+      'bench.mjs',
+      'bench-sequence.mjs',
+      'live.mjs',
+      'dual.mjs',
+      'trial.mjs',
+      'live-cuts.mjs',
+      'many-captions.mjs',
+    ])
       copyFileSync(join('tests', file), join(dest, 'tests', file))
     symlinkSync(resolve('node_modules'), join(dest, 'node_modules'), 'dir')
     mkdirSync(join(dest, '.loop/media'), { recursive: true })
@@ -64,6 +75,17 @@ try {
     if (existsSync('.loop/PAUSE')) throw Error('재측정을 일시 정지했습니다.')
     const id = String(step + 1)
     console.log(new Date().toISOString(), id, ids[i], sha[i])
+    if (task) {
+      execFileSync(process.execPath, ['tests/trial.mjs', task], {
+        cwd: dirs[i],
+        stdio: 'inherit',
+        env: { ...process.env, RUN: id, FRAMECUT_RECHECK: '1' },
+      })
+      const sample = JSON.parse(readFileSync(join(dirs[i], '.loop/evidence', id, task + '.json'), 'utf8'))
+      record(run, task + '-' + id, { ...sample, commit: sha[i] })
+      groups[i].push(sample)
+      continue
+    }
     execFileSync(process.execPath, ['tests/bench.mjs', '--full', '--single-trial'], {
       cwd: dirs[i],
       stdio: 'inherit',
@@ -76,29 +98,42 @@ try {
     record(run, 'recheck-' + id, { ...sample, commit: sha[i] })
     groups[i].push(sample)
   }
-  const results = groups.map((trials, i) => {
-    const { results: _results, ...meta } = trials[0]
-    for (const { results, ...rest } of trials) {
-      if (results.length !== 1 || JSON.stringify(meta) !== JSON.stringify(rest))
-        throw Error('회차별 환경을 확인하세요.')
-    }
-    const batch = {
-      ...meta,
-      commit: sha[i],
-      results: trials.map((t, index) => ({ ...t.results[0], n: index + 1 })),
-    }
-    record(ids[i], 'full', batch)
-    return batch
-  })
-  const report = compare(...results)
-  const selection = results.map((group) => group.results.map((r) => r.selection.p95))
-  const medians = selection.map((a) => [...a].sort((x, y) => x - y)[1])
-  const change = 100 * (medians[1] / medians[0] - 1)
-  console.log('재생 중 클립 선택 p95', selection, medians, change.toFixed(2) + '%')
-  record(run, 'recheck', { ids, sha, order, selection, medians, change, ...report })
-  if (!report.comparable) throw Error('측정 환경이 다릅니다.')
-  console.table(report.rows)
-  console.log('BASE_RUN=' + ids[0] + ' BENCH_RUN=' + ids[1] + ' RUN=' + run + ' npm run report')
+  if (task) {
+    const keys =
+      task === 'live-cuts'
+        ? ['p95', 'maxGap', 'drawn', 'missed', 'underruns']
+        : ['open', 'p50', 'p95', 'narrow', 'reset', 'scroll', 'nodes']
+    const medians = keys.map((key) => {
+      const [baseline, current] = groups.map((g) => g.map((s) => s[key]).toSorted((a, b) => a - b)[1])
+      return { key, baseline, current, change: baseline === 0 ? null : 100 * (current / baseline - 1) }
+    })
+    console.table(medians)
+    record(run, task + '-paired', { ids, sha, order, medians, groups })
+  } else {
+    const results = groups.map((trials, i) => {
+      const { results: _results, ...meta } = trials[0]
+      for (const { results, ...rest } of trials) {
+        if (results.length !== 1 || JSON.stringify(meta) !== JSON.stringify(rest))
+          throw Error('회차별 환경을 확인하세요.')
+      }
+      const batch = {
+        ...meta,
+        commit: sha[i],
+        results: trials.map((t, index) => ({ ...t.results[0], n: index + 1 })),
+      }
+      record(ids[i], 'full', batch)
+      return batch
+    })
+    const report = compare(...results)
+    const selection = results.map((group) => group.results.map((r) => r.selection.p95))
+    const medians = selection.map((a) => [...a].sort((x, y) => x - y)[1])
+    const change = 100 * (medians[1] / medians[0] - 1)
+    console.log('재생 중 클립 선택 p95', selection, medians, change.toFixed(2) + '%')
+    record(run, 'recheck', { ids, sha, order, selection, medians, change, ...report })
+    if (!report.comparable) throw Error('측정 환경이 다릅니다.')
+    console.table(report.rows)
+    console.log('BASE_RUN=' + ids[0] + ' BENCH_RUN=' + ids[1] + ' RUN=' + run + ' npm run report')
+  }
 } finally {
   rmSync(scratch, { recursive: true, force: true })
 }

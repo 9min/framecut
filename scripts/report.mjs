@@ -35,6 +35,7 @@ const labels = {
   multicam: '멀티캠 전환과 싱크·원음 보존',
   captions: 'SRT · VTT',
   languages: '다국어 자막 · 표시와 파일 분리',
+  'many-captions': '5천 개 자막 검색·키보드 탐색',
   gestures: '타임라인 조작',
   group: '그룹 편집',
   tracks: '트랙 순서·영상 합성',

@@ -93,6 +93,7 @@ const CompactClip = memo(function CompactClip({
   muted,
   moving,
   base,
+  tiny,
   events,
 }: {
   c: Clip
@@ -101,6 +102,7 @@ const CompactClip = memo(function CompactClip({
   muted: boolean
   moving: boolean
   base: number
+  tiny: boolean
   events: React.RefObject<Handlers>
 }) {
   return (
@@ -123,6 +125,7 @@ const CompactClip = memo(function CompactClip({
       data-adjustment={c.adjustment}
       data-label={c.color}
       data-start={c.start}
+      data-tiny={tiny || undefined}
       className={
         'clip compact' + (picked ? ' selected' : '') + (muted ? ' muted' : '') + (moving ? ' dragging' : '')
       }
@@ -861,6 +864,7 @@ export function Timeline({
                             muted={!!(p.muted[lane] || c.disabled)}
                             moving={!!(moving || ghost?.id === c.id)}
                             base={base}
+                            tiny={width < 4}
                             events={events}
                           />
                         )

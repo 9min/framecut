@@ -141,6 +141,8 @@
 3. **편집·저장할 자막 트랙**은 자막 추가, 검색, 파일 가져오기, 음성 인식 결과 추가, SRT·VTT 저장의 대상입니다. 숨긴 트랙도 파일로 받을 수 있습니다. 여러 트랙을 쓰면 파일명에 T1이나 T2가 붙습니다.
 4. **T2 자막만 표시**를 누르면 미리보기와 영상 출력에 T2만 나옵니다. 두 언어를 함께 쓰려면 타임라인에서 T1의 눈 아이콘도 켜고 한쪽의 세로 위치를 옮기세요. 한 트랙 안에서는 문장끼리 겹칠 수 없습니다.
 
+자막 검색창에서 Enter를 누르면 첫 결과의 시작점으로 이동합니다. Esc는 검색어를 비웁니다. 자막 목록에서 ↑·↓로 한 문장, Page Up·Down으로 다섯 문장씩 옮기고 Home·End로 처음과 끝을 찾습니다. Enter로 문장을 엽니다. 목록에는 두 줄까지 보이고, 전체 문구는 속성에서 수정합니다.
+
 [Kdenlive의 자막 레이어 관리](https://docs.kdenlive.org/en/effects_and_filters/subtitles.html)와 [Premiere의 자막 트랙 내보내기](https://helpx.adobe.com/premiere/desktop/render-and-export/export-files/export-caption-tracks.html)를 참고했습니다. 번역문은 직접 입력하거나 파일로 불러옵니다.
 
 ## 5. 대사와 음악 균형 맞추기

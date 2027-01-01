@@ -495,7 +495,7 @@ dialog header {
   color: #a2a8b0;
   font-size: 12px;
 }
-.type-options button > * {
+.type-options > button > * {
   font-size: 20px;
   color: white;
 }
@@ -937,6 +937,10 @@ input[type='range']::-moz-range-thumb {
   display: flex;
   flex-direction: column;
   min-width: 0;
+}
+.compact[data-tiny] {
+  border-inline: 0;
+  border-radius: 0;
 }
 .clip:hover {
   filter: brightness(1.1);
@@ -1771,15 +1775,18 @@ dialog:has(.comparison) {
   background: #26282e;
 }
 .cues {
-  max-height: 160px;
   overflow: auto;
-  min-height: 35px;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  contain: layout paint;
 }
-.cues button,
-.cues button:not(:first-child) {
-  justify-content: flex-start;
-  flex-direction: row;
-  padding: 9px 7px;
+.cues button {
+  position: absolute;
+  left: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  padding: 5px 6px;
+  border-bottom: 1px solid #ffffff0a;
   text-align: left;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -1788,6 +1795,13 @@ dialog:has(.comparison) {
   background: none;
   line-height: 1.5;
   color: #d9dde3;
+}
+.cues span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
 }
 .cues time {
   font-variant-numeric: tabular-nums;

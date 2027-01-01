@@ -19,7 +19,7 @@ import {
   Upload,
   X,
 } from 'lucide-react'
-import { type Clip, type Asset, type Project, short, tc } from './model.ts'
+import { type Clip, type Asset, type Project, short } from './model.ts'
 import {
   captionTarget,
   textRows,
@@ -28,6 +28,7 @@ import {
   type CaptionTrackEdit,
   type TextLane,
 } from './tracks.ts'
+import { CueList } from './cue-list.tsx'
 import { SequenceBin } from './sequences-ui.tsx'
 import { Icon } from './ui.tsx'
 type LibraryProps = {
@@ -239,6 +240,14 @@ const Browser = memo(function Browser({
                 <input
                   aria-label="자막 검색"
                   placeholder="자막 검색"
+                  onKeyDown={(e) => {
+                    if (e.nativeEvent.isComposing) return
+                    if (e.key === 'Enter' && filtered.length) {
+                      e.preventDefault()
+                      jump(filtered[0])
+                    }
+                    if (e.key === 'Escape') setQuery('')
+                  }}
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                 />
@@ -246,15 +255,7 @@ const Browser = memo(function Browser({
                   {filtered.length} / {subtitles.length}
                 </small>
               </div>
-              <div className="cues">
-                {!filtered.length && <p>검색 결과가 없습니다.</p>}
-                {filtered.map((c) => (
-                  <button key={c.id} onClick={() => jump(c)}>
-                    <time>{tc(c.start)}</time>
-                    {c.text}
-                  </button>
-                ))}
-              </div>
+              <CueList items={filtered} key={target + ':' + search} jump={jump} />
             </>
           )}
           <button onClick={() => addText('나의 여행')}>
