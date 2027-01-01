@@ -66,7 +66,9 @@ export function Assistant({
     return JSON.stringify([
       s.picked,
       range,
-      control.type === 'match_frame' || (control.type === 'prepare_export' && control.format === 'png')
+      (control.type === 'track_select' && control.clipId === undefined && control.frame === undefined) ||
+      control.type === 'match_frame' ||
+      (control.type === 'prepare_export' && control.format === 'png')
         ? s.state.head
         : null,
     ])

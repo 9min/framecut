@@ -57,7 +57,7 @@ import { Meter } from './meter.tsx'
 import { studio } from './studio.ts'
 import peaks from './peaks.json'
 import { SlidersVertical, Scan, Grid3X3 } from 'lucide-react'
-import { clones, members } from './selection.ts'
+import { clones, members, trackSelection } from './selection.ts'
 
 import type { Transport } from './commands.ts'
 import { axes, pose } from './motion.ts'
@@ -1067,6 +1067,13 @@ function App({ s }: { s: Session }) {
         const span = markRange(project, s.state.head, control.source, s.picked)
         setRange(span)
         return { accepted: true, range: span }
+      }
+      case 'track_select': {
+        if (control.frame !== undefined && control.frame > total)
+          throw Error('시퀀스 안의 위치를 선택하세요.')
+        const { keys, frame } = trackSelection(project, control, s.state.head)
+        pick(keys)
+        return { frame, total: s.picked.length, selectedIds: s.picked.slice(0, 100) }
       }
       case 'seek':
         if (control.frame > total) throw Error('시퀀스 안의 위치를 선택하세요.')

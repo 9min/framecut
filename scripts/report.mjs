@@ -24,6 +24,7 @@ const total = (key) => results.reduce((s, r) => s + r[key], 0)
 const pairs = proxy.before.samples.map((ms, i) => [ms, proxy.after.samples[i]])
 const max = Math.ceil(Math.max(...pairs.flat()) / 50) * 50
 const labels = {
+  'track-select': '이전·이후 트랙 선택, 잠금과 선택 이동',
   'sequence-uses': '중첩 사용 위치와 내부 프레임 검색, 메인 배치로 이동·취소와 MCP',
   'path-preview': '중첩 시퀀스와 상위 화면의 색상·시간 대조, 경계 보정과 이동 취소',
   'sequence-nav': '중첩 경로와 메인 이동, 트림 보정, 채팅과 MCP의 선택·프레임 복원',

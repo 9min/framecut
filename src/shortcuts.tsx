@@ -11,6 +11,8 @@ const map: Record<string, Entry[]> = {
     ['끝을 끌어 배속 변경', 'Mod+끝 끌기', 'speed'],
     ['이후 클립 선택', 'A', 'track select'],
     ['이후 클립을 한 트랙에서 선택', 'A 후 Shift+클릭'],
+    ['이전 클립 선택', 'Shift+A', 'track select backward'],
+    ['이전 클립을 한 트랙에서 선택', 'Shift+A 후 Shift+클릭'],
     ['스냅 켜기 · 끄기', 'N', 'snap'],
     ['마커 추가', 'M', 'marker'],
     ['마커 목록', 'Alt+M', 'marker list 이동 간격 정리'],

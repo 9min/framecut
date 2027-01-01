@@ -58,6 +58,22 @@ try {
   assert.equal(ctx.assets[0].sourceTag, undefined)
   const { projectId, revision } = ctx
   const scope = { projectId, revision }
+  const previousCuts = await invoke('editor_transport', {
+    ...scope,
+    control: { type: 'track_select', direction: 'backward', lane: 'V1', frame: 300 },
+  })
+  assert.deepEqual(previousCuts.selectedIds, [ctx.clips[0].id])
+  const ahead = await invoke('editor_transport', {
+    ...scope,
+    control: { type: 'track_select', direction: 'forward', clipId: ctx.clips[1].id },
+  })
+  assert.deepEqual(ahead.selectedIds, [ctx.clips[1].id])
+  await invoke(
+    'editor_transport',
+    { ...scope, control: { type: 'track_select', direction: 'forward', clipId: ctx.clips[1].id, frame: 0 } },
+    true,
+  )
+  assert.equal((await invoke('editor_context')).head, ctx.head)
   const selection = await invoke('editor_select', { ...scope, ids: ctx.clips.map((x) => x.id) })
   assert.equal(selection.selectedIds.length, 2)
   const blend = { type: 'change', id: ctx.clips[0].id, patch: { blend: 'screen' } }

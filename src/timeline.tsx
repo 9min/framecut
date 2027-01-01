@@ -4,9 +4,9 @@ import type { Sequence } from './sequences.ts'
 import { fadeLevel, shapeLevel, setFade, fadeNames } from './fades.ts'
 import { markerGroups, markerIndex } from './markers.ts'
 import { snapOffset } from './snap.ts'
-import { members } from './selection.ts'
+import { members, trackSelection, type TrackSelection } from './selection.ts'
 import { stretchAction, stretchBounds, stretchGhost, type Stretch } from './stretch-edge.ts'
-import { Gauge, Link2, Unlink2, ChevronsRight } from 'lucide-react'
+import { Gauge, Link2, Unlink2, ChevronsLeft, ChevronsRight } from 'lucide-react'
 import { transitionNames } from './transitions.ts'
 import { pictureTime, rateLabel } from './retime.ts'
 import { micAngle, projectMic } from './camera-mic.ts'
@@ -633,7 +633,7 @@ export function Timeline({
     return () => cancelAnimationFrame(handle)
   }, [zoom, zoomControl])
   const activeIds = useMemo(() => new Set(picked), [picked])
-  const [forward, setForward] = useState(false)
+  const [trackDirection, setTrackDirection] = useState<TrackSelection['direction']>()
   const waveforms = useWaveforms(p.assets, p.clips, files)
   const byAsset = useMemo(() => assetIndex(p.assets), [p.assets])
   const micForWave = useMemo(() => {
@@ -786,16 +786,18 @@ export function Timeline({
   function begin(e: PointerEvent<HTMLElement>, clip: Clip, mode: string) {
     if (e.button !== 0) return
     e.stopPropagation()
-    const groupIds = members(p, [clip.id]).map((c) => c.id)
-    if (forward) {
+    if (trackDirection) {
       pick(
-        p.clips
-          .filter((c) => c.start >= clip.start && !p.locks[c.lane] && (!e.shiftKey || c.lane === clip.lane))
-          .map((c) => c.id),
+        trackSelection(
+          p,
+          { direction: trackDirection, clipId: clip.id, lane: e.shiftKey ? clip.lane : undefined },
+          0,
+        ).keys,
       )
-      setForward(false)
+      setTrackDirection(undefined)
       return
     }
+    const groupIds = members(p, [clip.id]).map((c) => c.id)
     const resize = (mode === 'left' || mode === 'right') && !razor && (stretch || e.ctrlKey || e.metaKey)
     if (!resize && (e.shiftKey || e.ctrlKey || e.metaKey)) {
       pick(activeIds.has(clip.id) ? picked.filter((k) => !groupIds.includes(k)) : [...groupIds, ...picked])
@@ -976,22 +978,22 @@ export function Timeline({
       if (!e.ctrlKey && !e.metaKey && !e.altKey) {
         if (e.code === 'KeyY' && !e.shiftKey) {
           setStretch(true)
-          setForward(false)
+          setTrackDirection(undefined)
           setRazor(false)
         }
         if (e.code === 'KeyA') {
           setStretch(false)
-          setForward(true)
+          setTrackDirection(e.shiftKey ? 'backward' : 'forward')
           setRazor(false)
         }
         if (e.code === 'KeyC' && !e.shiftKey) {
           setStretch(false)
           setRazor(true)
-          setForward(false)
+          setTrackDirection(undefined)
         }
       }
       if (e.key === 'Escape' || (e.code === 'KeyV' && !e.ctrlKey && !e.metaKey)) {
-        setForward(false)
+        setTrackDirection(undefined)
         setStretch(false)
         clear()
         setRazor(false)
@@ -1015,15 +1017,19 @@ export function Timeline({
   const edgeX =
     ghost && resizing ? column + (resizing.edge === 'left' ? ghost.start : stop(ghost)) * scale - scrollX : 0
   return (
-    <section className="timeline panel" style={{ '--column': column + 'px' } as React.CSSProperties}>
+    <section
+      className="timeline panel"
+      data-track-select={trackDirection}
+      style={{ '--column': column + 'px' } as React.CSSProperties}
+    >
       <div className="tools">
         <Icon
           icon={MousePointer2}
           label="선택 도구 (V)"
-          active={!razor && !forward && !stretch}
+          active={!razor && !trackDirection && !stretch}
           onClick={() => {
             setRazor(false)
-            setForward(false)
+            setTrackDirection(undefined)
             setStretch(false)
           }}
         />
@@ -1035,7 +1041,7 @@ export function Timeline({
           onClick={() => {
             setStretch(false)
             setRazor(!razor)
-            setForward(false)
+            setTrackDirection(undefined)
           }}
         />
         <Icon
@@ -1044,17 +1050,27 @@ export function Timeline({
           active={stretch}
           onClick={() => {
             setStretch(!stretch)
-            setForward(false)
+            setTrackDirection(undefined)
             setRazor(false)
           }}
         />
         <Icon
           icon={ChevronsRight}
           label="이후 클립 선택 (A · Shift로 한 트랙)"
-          active={forward}
+          active={trackDirection === 'forward'}
           onClick={() => {
             setStretch(false)
-            setForward(!forward)
+            setTrackDirection(trackDirection === 'forward' ? undefined : 'forward')
+            setRazor(false)
+          }}
+        />
+        <Icon
+          icon={ChevronsLeft}
+          label="이전 클립 선택 (Shift+A · Shift로 한 트랙)"
+          active={trackDirection === 'backward'}
+          onClick={() => {
+            setStretch(false)
+            setTrackDirection(trackDirection === 'backward' ? undefined : 'backward')
             setRazor(false)
           }}
         />
@@ -1319,6 +1335,21 @@ export function Timeline({
                     }
                   }}
                   onPointerDown={(e) => {
+                    if (trackDirection && e.button === 0) {
+                      pick(
+                        trackSelection(
+                          p,
+                          {
+                            direction: trackDirection,
+                            frame: frame(e.clientX),
+                            lane: e.shiftKey ? lane : undefined,
+                          },
+                          0,
+                        ).keys,
+                      )
+                      setTrackDirection(undefined)
+                      return
+                    }
                     select('')
                     scrub(e)
                   }}
@@ -1416,7 +1447,7 @@ export function Timeline({
                             high={high}
                             isSelected={activeIds.has(c.id)}
                             allowFade={
-                              !p.locks[lane] && !razor && !stretch && !forward && activeIds.size === 1
+                              !p.locks[lane] && !razor && !stretch && !trackDirection && activeIds.size === 1
                             }
                             muted={!!p.muted[lane]}
                             moving={!!moving}

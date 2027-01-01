@@ -3,6 +3,7 @@ import { isOutputRate, isBitrateMbps } from './output-rates.ts'
 import type { Transport } from './commands.ts'
 import { tc, FPS, type Project } from './model.ts'
 import { sequenceUsagePage } from './sequence-uses.ts'
+import { trackSelection } from './selection.ts'
 import { sourceUses } from './match.ts'
 
 const panels = {
@@ -40,6 +41,13 @@ export function viewRequest(text: string): Transport | undefined {
       title: project[1]?.trim(),
     }
   const line = text.trim().replace(/\s+/g, '').replace(/해줘$/, '')
+  const track = line.match(/^([VAT][1-8])?(?:현재위치|재생헤드)?(이전|이후|앞쪽|뒤쪽)클립선택$/i)
+  if (track)
+    return {
+      type: 'track_select',
+      direction: track[2] === '이전' || track[2] === '앞쪽' ? 'backward' : 'forward',
+      ...(track[1] ? { lane: track[1].toUpperCase() as import('./model.ts').Clip['lane'] } : {}),
+    }
   if (/^(?:타임라인|사용한원본만|사용원본만|시퀀스)백업(?:준비)?$/.test(line))
     return { type: 'prepare_project', action: 'archive' }
   const point = line.match(/^(이전|다음)(컷|편집점|마커)(?:으로|로)?(?:이동)?$/)
@@ -197,6 +205,18 @@ export function describeView(c: Transport, p: Project, head: number): string {
       )
     case 'mark_range':
       return (c.source === 'clip' ? '재생 위치의 영상' : '선택 항목 전체') + '에 맞춰 구간 설정'
+    case 'track_select': {
+      const { keys, frame } = trackSelection(p, c, head)
+      return (
+        (c.lane ?? '전체 트랙') +
+        ' · ' +
+        tc(frame) +
+        (c.direction === 'backward' ? ' 이전' : ' 이후') +
+        ' 클립 ' +
+        keys.length +
+        '개 선택'
+      )
+    }
     case 'seek':
       return '재생 위치 · ' + tc(c.frame)
     case 'range':

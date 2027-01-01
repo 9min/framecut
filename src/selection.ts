@@ -23,6 +23,38 @@ export function selected(p: Project, keys: string[]) {
 }
 const finish = (c: Clip) => c.start + c.len
 const uid = () => crypto.randomUUID()
+export type TrackSelection = {
+  direction: 'forward' | 'backward'
+  lane?: Clip['lane']
+  frame?: number
+  clipId?: string
+}
+export function trackSelection(p: Project, query: TrackSelection, head: number) {
+  if (query.frame !== undefined && query.clipId !== undefined)
+    throw Error('클립과 위치 중 하나만 선택하세요.')
+  const anchor = query.clipId === undefined ? undefined : p.clips.find((c) => c.id === query.clipId)
+  if (query.clipId !== undefined && !anchor) throw Error('기준 클립을 찾을 수 없습니다.')
+  if (query.lane !== undefined && !allRows(layout(p)).includes(query.lane))
+    throw Error('트랙을 찾을 수 없습니다.')
+  const back = query.direction === 'backward'
+  const frame = anchor ? (back ? finish(anchor) : anchor.start) : (query.frame ?? head)
+  // A linked group is indivisible. Crossing a locked row excludes its
+  // unlocked companions too, even for single-row picks.
+  const blocked = new Set<string>()
+  const candidates: Clip[] = []
+  for (const c of p.clips) {
+    if (p.locks[c.lane]) {
+      if (c.group) blocked.add(c.group)
+      continue
+    }
+    if (query.lane !== undefined && query.lane !== c.lane) continue
+    if (back ? finish(c) <= frame : c.start >= frame) candidates.push(c)
+  }
+  const keys: string[] = []
+  for (const c of candidates) if (!c.group || !blocked.has(c.group)) keys.push(c.id)
+  if (anchor && keys.includes(anchor.id)) keys.unshift(anchor.id)
+  return { frame, keys: selected(p, keys) }
+}
 export function clones(source: Clip[], frame: number): Clip[] {
   const first = Math.min(...source.map((c) => c.start))
   const groups = new Map<string, string>()

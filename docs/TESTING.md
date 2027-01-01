@@ -110,6 +110,7 @@ node scripts/verify_release.mjs local
 | MCP 연결 창과 외부 도구의 첫 전송 실패·재시도, 대기 중 취소·프로젝트 교체 시 연결 해제 | `npm run build && RUN=connect npm run test:browser -- connection mcp host` |
 | 다중 트랙 빈 구간 닫기, 실행 취소, MP4 프레임과 WAV 샘플 비교 | `RUN=spaces npm run test:browser -- gaps zone navigation mcp` |
 | 트랙별 이진 탐색, 마커 이동, 컷과 선택 항목에서 IN·OUT 지정 | `RUN=nav npm run test:browser -- navigation dense-timeline mcp` |
+| 트랙 전후 선택, 단일 트랙·잠금·그룹, 빈 위치, 선택 이동과 실행 취소 | `RUN=track npm run test:browser -- track-select group track-move` |
 | 단축키와 키 조합 검색, 그룹 속성·화면 도구 첫 요청 실패 및 복구 | `npm run build && RUN=keys npm run test:browser -- shortcuts panels overlay group` |
 | 배포용 빌드에서 속성 5종의 첫 요청 실패, 재시도 중 선택 변경과 입력 유지 | `npm run build && RUN=fields npm run test:browser -- inspector-bundle inspector panels` |
 | 소스 모니터에서 배치 전 영상과 사진의 보정, IN·OUT과 위치 유지 | `RUN=media-color npm run test:browser -- source-monitor-color source mcp` |

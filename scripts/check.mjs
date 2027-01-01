@@ -46,6 +46,7 @@ const jobs = group.length
       'many-captions',
       'gestures',
       'group',
+      'track-select',
       'tracks',
       'sync',
       'track-move',
