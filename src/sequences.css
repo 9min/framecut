@@ -40,9 +40,14 @@
 }
 .seq-bin {
   margin: 6px 14px 0;
-  max-height: 132px;
-  overflow: auto;
   flex: none;
+}
+.seq-scroll {
+  max-height: 105px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  overflow-anchor: none;
 }
 .seq-bin summary {
   padding: 5px 0;

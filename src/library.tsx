@@ -148,6 +148,11 @@ const Browser = memo(function Browser({
     importFile(mediaOnly)
   }
   const search = query.trim().toLowerCase()
+  const sequences = useMemo(() => {
+    if (tab !== '미디어' || !project.sequences) return []
+    const hidden = new Set(project.focus?.path.map((x) => x.seq))
+    return project.sequences.filter((x) => !hidden.has(x.id) && x.name.toLowerCase().includes(search))
+  }, [tab, project.sequences, project.focus, search])
   const assets = useMemo(
     () =>
       tab === '텍스트'
@@ -288,7 +293,12 @@ const Browser = memo(function Browser({
             </div>
           </div>
           {tab === '미디어' && (
-            <SequenceBin p={project} insert={insertSequence} inspect={viewSequence} query={query} />
+            <SequenceBin
+              key={project.id + '|' + search}
+              options={sequences}
+              insert={insertSequence}
+              inspect={viewSequence}
+            />
           )}
           <div className="subhead">
             <FolderOpen size={15} />
@@ -351,7 +361,7 @@ const Browser = memo(function Browser({
                 <Icon icon={Plus} label={a.name + ' 타임라인에 추가'} size={15} onClick={() => insert(a)} />
               </div>
             ))}
-            {!assets.length && (
+            {!assets.length && !(query && sequences.length) && (
               <div className="empty-library">
                 {query ? '검색 결과가 없습니다.' : '파일을 여기에 놓거나 가져오세요.'}
               </div>
