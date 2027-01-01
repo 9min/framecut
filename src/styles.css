@@ -3818,3 +3818,58 @@ dialog:has(.peak-panel) {
 .startup-actions button:not(.primary) {
   background: var(--field);
 }
+
+.review-pin,
+.note-compose,
+.note-list article {
+  --nk: #75c4ff;
+}
+[data-kind='caption']:is(.review-pin, .note-compose, .note-list article) {
+  --nk: #9cdfb7;
+}
+[data-kind='color']:is(.review-pin, .note-compose, .note-list article) {
+  --nk: #c2a3fb;
+}
+[data-kind='sound']:is(.review-pin, .note-compose, .note-list article) {
+  --nk: #ffac89;
+}
+.tools .has-open-notes {
+  position: relative;
+}
+.tools .has-open-notes:after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  right: 3px;
+  width: 6px;
+  height: 6px;
+  border: 1px solid #191a1f;
+  background: var(--mint);
+  border-radius: 50%;
+}
+.ruler.has-notes > span {
+  top: 2px;
+}
+.ruler.has-notes > .marker {
+  height: 9px;
+}
+.ruler .review-pin {
+  width: 14px;
+  height: 12px;
+  padding-bottom: 2px;
+  position: absolute;
+  top: 14px;
+  transform: translateX(-50%);
+  border-radius: 3px 3px 3px 1px;
+  clip-path: polygon(0 0, 100% 0, 100% 80%, 68% 80%, 50% 100%, 50% 80%, 0 80%);
+  color: #151619;
+  background: var(--nk);
+  font-size: 9px;
+  font-weight: 700;
+  box-shadow: 0 0 0 1px #151619;
+}
+.ruler .review-pin:hover,
+.ruler .review-pin:focus-visible {
+  filter: brightness(1.26);
+  z-index: 1;
+}

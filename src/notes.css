@@ -1,0 +1,235 @@
+.notes-panel .inspector-head {
+  padding: 0 10px 0 15px;
+  gap: 6px;
+}
+.notes-panel .notes-open {
+  color: var(--mint);
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #66e5be12;
+}
+.notes-scroll,
+.note-list {
+  min-height: 0;
+  overflow: auto;
+  flex: 1;
+}
+.notes-scroll {
+  display: flex;
+  flex-direction: column;
+  container-type: size;
+}
+.note-list {
+  min-height: 118px;
+  scrollbar-gutter: stable;
+}
+.note-compose,
+.notes-filter,
+.note-list article {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.note-compose {
+  background: #1c1e22;
+  flex-shrink: 0;
+}
+.note-line {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 24px;
+}
+.note-line .icon {
+  height: 25px;
+  width: 25px;
+}
+.note-line small,
+.note-compose small {
+  font-size: 11px;
+  color: #9ca2af;
+}
+.note-line small.displaced,
+.note-compose [role='alert'] {
+  color: #ffc66d;
+}
+.note-compose i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--nk);
+}
+.notes-panel .note-compose textarea {
+  margin: 6px 0;
+  min-height: 52px;
+  max-height: 126px;
+  background: #121317;
+  border: 1px solid #373a42;
+  line-height: 1.45;
+  font-size: 13px;
+  display: block;
+}
+.notes-panel textarea:focus,
+.notes-filter label:focus-within {
+  border-color: var(--mint);
+  outline: none;
+}
+.notes-panel .note-line select {
+  cursor: pointer;
+  font-size: 12px;
+  background: var(--field);
+  border-radius: 5px;
+  height: 25px;
+  padding: 0 6px;
+}
+.note-compose .note-line select {
+  color: var(--nk);
+  padding: 0;
+  background-color: #1c1e22;
+}
+.notes-panel time {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.15px;
+  color: #d3d7e2;
+}
+.note-compose .primary,
+.note-compose .secondary {
+  height: 26px;
+  font-size: 12px;
+  gap: 4px;
+  padding: 0 10px;
+}
+.notes-filter {
+  padding-block: 9px 6px;
+  display: grid;
+  gap: 7px;
+  flex-shrink: 0;
+}
+.notes-filter label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  background: var(--field);
+  border-radius: 5px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  color: #adb1bd;
+}
+.notes-filter .note-line select {
+  height: 28px;
+}
+.notes-filter input {
+  flex: 1;
+  outline: none;
+  color: #e5e7ea;
+  font-size: 12px;
+}
+.notes-filter button[aria-pressed] {
+  font-size: 12px;
+  padding: 4px 7px;
+  color: #a5a8b4;
+  border-radius: 4px;
+}
+.notes-filter button[aria-pressed='true'] {
+  color: #ddfff4;
+  background: #2a4642;
+}
+.note-list article {
+  padding-block: 6px;
+  position: relative;
+}
+.note-list article[aria-current='true'] {
+  background: #22252c;
+  box-shadow: inset 3px 0 var(--nk);
+}
+.note-list article .note-line:first-child .icon {
+  margin-left: -4px;
+}
+.note-list article .note-line:first-child button:hover time {
+  color: var(--mint);
+}
+.note-list article[data-done='true'] .icon:first-child {
+  color: var(--mint);
+}
+.note-tag {
+  font-size: 11px;
+  color: var(--nk);
+  background: color-mix(in srgb, var(--nk) 10%, transparent);
+  border-radius: 4px;
+  padding: 2px 5px;
+  margin-left: 2px;
+}
+.note-copy {
+  width: 100%;
+  white-space: pre-wrap;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  text-align: left;
+  justify-content: flex-start;
+  padding: 4px 0 5px 24px;
+}
+.note-copy:hover {
+  color: var(--mint);
+}
+.note-list article[data-done='true'] .note-copy {
+  color: #9399a6;
+}
+.note-list article .note-line:last-child {
+  padding-left: 24px;
+}
+.no-notes {
+  padding: 26px 8px;
+  text-align: center;
+  color: #a3a8b5;
+  line-height: 1.6;
+  font-size: 12px;
+}
+.no-notes b {
+  display: block;
+  color: #d4d6dd;
+  font-weight: 500;
+  margin-bottom: 7px;
+}
+.no-notes p {
+  margin: 0;
+}
+.no-notes kbd {
+  border-radius: 3px;
+  background: #32353e;
+  padding: 2px 5px;
+  color: #d7dbe5;
+}
+.note-pages {
+  justify-content: center;
+  padding-block: 12px;
+  gap: 15px;
+  color: var(--dim);
+  font-size: 12px;
+}
+.note-pages button {
+  border-radius: 5px;
+  padding: 5px 10px;
+  background: var(--field);
+  color: #dde1ea;
+}
+@container (height < 370px) {
+  .note-compose {
+    padding-block: 6px;
+  }
+  .notes-panel .note-compose textarea {
+    min-height: 38px;
+    height: 38px;
+    padding: 6px;
+  }
+  .notes-filter {
+    padding-block: 4px;
+    gap: 3px;
+  }
+  .note-list {
+    overflow: visible;
+  }
+}

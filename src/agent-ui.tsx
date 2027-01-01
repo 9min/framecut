@@ -11,6 +11,7 @@ const names = { codex: 'Codex', claude: 'Claude' }
 type Connection = { port: number; secret: string; enabled: Provider[] }
 type Pending = {
   json: string
+  includeNotes: boolean
   selectedIds: string[]
   revision: number
   head: number
@@ -46,6 +47,7 @@ export function AgentUI({
   const [provider, setProvider] = useState<Provider>('codex')
   const [prompt, setPrompt] = useState('')
   const [threads, setThreads] = useState<Record<Provider, ChatTurn[]>>({ codex: [], claude: [] })
+  const [includeNotes, setIncludeNotes] = useState(false)
   const [includeHistory, setIncludeHistory] = useState(true)
   const [request, setRequest] = useState<Pending>()
   const turns = threads[provider]
@@ -196,7 +198,7 @@ export function AgentUI({
     const data = agentInput.safeParse({
       prompt,
       history: includeHistory && turns.length ? turns : undefined,
-      project: { ...summarize(project), head, selection, selectedIds: s.picked, range },
+      project: { ...summarize(project, includeNotes), head, selection, selectedIds: s.picked, range },
     })
     if (!data.success) {
       setError('편집 정보와 지시를 확인하세요.')
@@ -207,7 +209,16 @@ export function AgentUI({
       setError('보낼 편집 정보가 너무 큽니다. 작은 프로젝트로 시도하세요.')
       return
     }
-    setRequest({ revision, head, selection, json, range, selectedIds: [...data.data.project.selectedIds!] })
+    setRequest({
+      includeNotes,
+      revision,
+      head,
+      selection,
+      json,
+      range,
+      selectedIds: [...data.data.project.selectedIds!],
+    })
+    setIncludeNotes(false)
   }
   return (
     <div className="agent-ui">
@@ -253,6 +264,7 @@ export function AgentUI({
               disabled={busy}
               onClick={() => {
                 setConnection(undefined)
+                setIncludeNotes(false)
                 setRequest(undefined)
                 setError('')
                 setThreads({ codex: [], claude: [] })
@@ -268,7 +280,8 @@ export function AgentUI({
                 <ShieldCheck size={15} /> {names[provider]}에 보낼 정보
               </b>
               <p>
-                제목, 파일명, 컷과 자막, 재생 위치, 선택한 구간과 클립 정보, 지시
+                제목, 파일명, 컷과 자막, 재생 위치, 선택한 구간과 클립 정보
+                {request.includeNotes ? '와 검토 메모' : ''}, 지시
                 {includeHistory && turns.length ? '와 이전 대화 ' + turns.length + '건' : ''}가 전송됩니다.
                 영상과 음원 원본은 전송되지 않습니다. API 요금이 발생할 수 있습니다.
               </p>
@@ -335,6 +348,18 @@ export function AgentUI({
                 <p>
                   편집을 요청하고 이어서 대화하세요. 이 패널에서 모델별로 최근 여섯 번의 대화만 기억합니다.
                 </p>
+              )}
+              {!!s.state.project.notes?.length && (
+                <div className="turn-options">
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={includeNotes}
+                      onChange={(e) => setIncludeNotes(e.target.checked)}
+                    />
+                    검토 메모 {s.state.project.notes.length}개 포함
+                  </label>
+                </div>
               )}
               <textarea
                 maxLength={3000}

@@ -135,6 +135,17 @@
 
 [Premiere 소스 모니터](https://helpx.adobe.com/premiere/desktop/get-started/source-and-program-monitor-adjustments/set-in-and-out-points-in-the-source-monitor.html), [그룹 편집](https://helpx.adobe.com/uk/premiere/desktop/edit-projects/change-clip-sequence/group-clips.html), [키보드 단축키](https://helpx.adobe.com/premiere/desktop/get-started/keyboard-shortcuts/default-keyboard-shortcuts.html)의 작업 순서를 참고했습니다. 위 표와 편집기 단축키 창에서 Framecut에 배정된 키를 확인하세요.
 
+### 프레임에 검토 메모 남기기
+
+1. 재생하다 수정할 부분에서 **R**을 누릅니다. 화면이 멈추고 오른쪽에 메모 입력창이 열립니다. 타임라인에서 말풍선 버튼을 눌러도 됩니다.
+2. **편집, 색상, 음향, 자막** 중 분류를 고르고 의견을 적습니다. **Ctrl+Enter** 또는 **⌘+Enter**로 추가합니다. 첫 글자를 쓴 시점이 고정됩니다. 다른 장면으로 옮겨 간 뒤에는 입력창 옆 핀으로 시점을 바꿀 수 있습니다.
+3. 시간 눈금의 말풍선을 누르면 그 프레임으로 이동합니다. 가까운 위치는 화면에서만 묶습니다. 메모 목록의 위아래 화살표로 현재 필터에 해당하는 항목을 차례로 확인합니다. 동그라미를 누르면 해결로 바뀌고 다시 누르면 미해결로 돌아갑니다.
+4. **미해결**과 **음향**을 선택하고 내용이나 타임코드를 검색합니다. 위쪽 다운로드 버튼은 검색 결과 전체를 한글 CSV로 저장합니다. 다른 사람에게 보낼 때는 의견과 시점이 포함되므로 내용을 먼저 확인하세요.
+
+메모는 시퀀스마다 최대 2,000개, 각 500자까지 저장됩니다. 전체 리플 삭제 시 뒤쪽 메모는 영상과 함께 당겨집니다. 삭제 구간에 있던 의견은 **리플 편집점**으로 표시해 남깁니다. 한 트랙만 리플 편집하면 메모의 위치는 고정됩니다. 길이를 줄여 **시퀀스 밖**으로 나간 의견은 목록의 핀을 눌러 현재 프레임으로 옮기세요.
+
+메모는 이 프로젝트와 백업에 저장합니다. CSV를 따로 내보낼 수 있습니다. 영상과 자막 파일에는 포함되지 않습니다. [Kdenlive 타임라인 마커](https://docs.kdenlive.org/en/cutting_and_assembling/guides.html)의 분류와 필터를 참고했습니다.
+
 ### 재생이 끊긴 위치 확인하기
 
 1. 미리보기 상단 왼쪽의 파형 모양 **재생 상태**를 누릅니다. 재생 중에도 열 수 있습니다. 캔버스에 제출한 프레임과 누락 수, 가장 긴 제출 간격, 영상 대기열 고갈과 오디오 예약 지연 횟수가 표시됩니다. 정지 후에는 마지막 재생 결과를 유지합니다.

@@ -3,7 +3,7 @@ import { changeTracks, isVideo, layout, nextLane, textRows, isAudio, type videos
 import { members } from './selection.ts'
 import { flat } from './mixer.ts'
 
-export type Timeline = Pick<Project, 'clips' | 'tracks' | 'mixer' | 'locks' | 'muted' | 'markers'>
+export type Timeline = Pick<Project, 'clips' | 'tracks' | 'mixer' | 'locks' | 'muted' | 'markers' | 'notes'>
 export type Sequence = Timeline & { id: string; name: string; frames: number }
 export type Focus = { root: Timeline; path: { via: string; seq: string }[] }
 export type SequenceEdit =
@@ -13,8 +13,8 @@ export type SequenceEdit =
   | { type: 'closeSequence' }
   | { type: 'placeSequence'; sequence: string; frame: number; lane: (typeof videos)[number] }
 
-function timeline({ clips, tracks, mixer, locks, muted, markers }: Timeline): Timeline {
-  return { clips, tracks, mixer, locks, muted, markers }
+function timeline({ clips, tracks, mixer, locks, muted, markers, notes }: Timeline): Timeline {
+  return { clips, tracks, mixer, locks, muted, markers, notes }
 }
 export function definitions(p: Project) {
   const active = p.focus?.path.at(-1)?.seq

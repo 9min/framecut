@@ -80,6 +80,10 @@ export function parseCommands(
     const level = s.match(
       /^(?:([\d.]+)\s*초(?:에)?\s*)?(?:음량|볼륨)\s*키(?:프레임)?\s*(삭제|초기화|[-+−]?\d+(?:\.\d+)?)\s*(?:dB)?$/i,
     )
+    const note = s.match(
+      /^(?:(\d+(?:\.\d+)?)\s*초(?:에)?\s*)?(?:(편집|색상|음향|자막)\s*)?(?:검토\s*)?메모\s+(.+)$/,
+    )
+    const noteAction = s.match(/^(\d+)\s*번\s*메모\s*(해결|다시\s*열기|삭제|수정\s+(.+))$/)
     const fade = s.match(/^페이드\s*(인|아웃)\s*([\d.]+)\s*초$/)
     const motion = s.match(
       /^([\d.]+)\s*초(?:에|에서)?\s*(?:키프레임\s*)?(크기|회전|불투명도)\s*([+-]?[\d.]+)\s*(?:%|°|도)?$/,
@@ -123,7 +127,20 @@ export function parseCommands(
     )
     const independent = s.match(/^(?:시퀀스\s*)?독립\s*사본(?:\s+(.+))?$/)
     const nest = s.match(/^(?:시퀀스\s*)?중첩(?:\s+(.+))?$/)
-    if (s === '시퀀스 열기' || s === '중첩 열기') op = { type: 'openSequence', id: selection }
+    if (noteAction) {
+      const item = q.notes?.[Number(noteAction[1]) - 1]
+      if (!item) throw Error('해당 번호의 검토 메모가 없습니다.')
+      op =
+        noteAction[2] === '삭제'
+          ? { type: 'removeNote', id: item.id }
+          : noteAction[3]
+            ? { type: 'editNote', id: item.id, text: noteAction[3] }
+            : { type: 'editNote', id: item.id, done: noteAction[2] === '해결' }
+    } else if (note) {
+      const kind =
+        note[2] === '색상' ? 'color' : note[2] === '음향' ? 'sound' : note[2] === '자막' ? 'caption' : 'edit'
+      op = { type: 'addNote', frame: note[1] ? frame(note[1]) : head, kind, text: note[3] }
+    } else if (s === '시퀀스 열기' || s === '중첩 열기') op = { type: 'openSequence', id: selection }
     else if (/^(시퀀스|중첩)\s*(펼치기|풀기)$/.test(s)) op = { type: 'expandSequence', id: selection }
     else if (s === '상위 시퀀스로' || s === '시퀀스 닫기') op = { type: 'closeSequence' }
     else if (media) {

@@ -365,7 +365,7 @@ export function Assistant({
                       onClick={(e) => {
                         e.preventDefault()
                         const op = proposal.detected![i]
-                        seek(op.type === 'ripple' ? op.a : 'frame' in op ? op.frame : 0)
+                        seek(op.type === 'ripple' ? op.a : 'frame' in op ? (op.frame ?? 0) : 0)
                       }}
                     >
                       보기

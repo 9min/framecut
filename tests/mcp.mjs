@@ -602,6 +602,36 @@ try {
   assert.equal(restored.asset, music.asset)
   assert.deepEqual(restored.fadeIn, { a: music.offset, b: music.offset + 9 })
   assert.ok(restored.volume.every((k) => k.db === -4.5))
+  const note = await invoke('edit_preview', {
+    projectId,
+    revision: expanded.revision,
+    operations: [{ type: 'addNote', frame: 2, kind: 'sound', text: '세 번째 프레임에 노이즈 확인' }],
+  })
+  assert.match(note.changes[0], /검토 메모 추가.*00:00:00:02/)
+  assert.equal(note.result.notes, undefined)
+  await confirm('edit_apply', {
+    projectId,
+    revision: expanded.revision,
+    previewId: note.previewId,
+    requestId: 'test-add-note',
+  })
+  const ordinary = await invoke('editor_context')
+  assert.equal(ordinary.notes, undefined)
+  const withNotes = await invoke('editor_context', { includeNotes: true })
+  assert.equal(withNotes.notes[0].text, '세 번째 프레임에 노이즈 확인')
+  assert.equal(withNotes.notes[0].frame, 2)
+  const resolve = await invoke('edit_preview', {
+    projectId,
+    revision: ordinary.revision,
+    operations: [{ type: 'editNote', id: withNotes.notes[0].id, done: true }],
+  })
+  await confirm('edit_apply', {
+    projectId,
+    revision: ordinary.revision,
+    previewId: resolve.previewId,
+    requestId: 'test-resolve-note',
+  })
+  assert.equal((await invoke('editor_context', { includeNotes: true })).notes[0].done, true)
   await btn('MCP 연결').click()
   await btn('연결 해제').click()
   await page.getByText('연결 해제됨').waitFor()

@@ -23,6 +23,17 @@ const { srv, code } = await serve(
         operations: [],
         control: { type: 'prepare_import', destination: 'media' },
       }
+    if (input.prompt === '의견 추가')
+      return {
+        message: '검토 메모를 추가합니다.',
+        operations: [{ type: 'addNote', frame: 60, text: '테이크 전환부 재검토', kind: 'edit' }],
+      }
+    if (input.prompt === '검토 완료')
+      return {
+        message: '해결합니다.',
+        operations: [{ type: 'editNote', id: input.project.notes[0].id, done: true }],
+      }
+    if (input.prompt === '다음 요청') return { message: '전송 범위를 확인했습니다.', operations: [] }
     if (input.prompt === 'bad')
       return { message: 'invalid', operations: [{ type: 'execute', command: 'invalid' }] }
     return {
@@ -152,6 +163,24 @@ try {
   assert.equal(picks, 1)
   assert.equal(await page.locator('.clip').count(), count)
   assert.equal(calls.length, 10)
+  await request('의견 추가')
+  await btn('한 번에 적용').click()
+  await page.locator('.review-pin').waitFor()
+  const noteSwitch = page.getByLabel('검토 메모 1개 포함')
+  assert.equal(await noteSwitch.isChecked(), false)
+  await noteSwitch.check()
+  const screen = await request('검토 완료')
+  await btn('한 번에 적용').waitFor()
+  assert.equal(screen.project.notes[0].text, '테이크 전환부 재검토')
+  assert.deepEqual(calls.at(-1).input, screen)
+  await btn('한 번에 적용').click()
+  await page.locator('.review-pin').waitFor({ state: 'detached' })
+  assert.equal(await noteSwitch.isChecked(), false)
+  const ordinary = await request('다음 요청')
+  await page.getByText('전송 범위를 확인했습니다.', { exact: true }).waitFor()
+  assert.equal(ordinary.project.notes, undefined)
+  assert.ok(!JSON.stringify(calls.at(-1).input).includes('테이크 전환부 재검토'))
+  assert.equal(calls.length, 13)
   assert.deepEqual(errors, [])
   writeFileSync(
     folder + '/agent.json',
@@ -162,12 +191,13 @@ try {
         rejectedInvalid: 2,
         approvedControls: 3,
         declinedControls: 1,
-        approved: 2,
+        approved: 4,
+        optionalNotes: true,
         undo: 1,
         rawMediaSent: false,
         providerIsolation: true,
         optionalHistory: true,
-        answered: 1,
+        answered: 2,
         declined: 1,
         clearHistory: true,
       },

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { noteKinds, noteLimit, noteCount } from './notes.ts'
 const scalar = z.number()
 const turn = z.strictObject({
   prompt: z.string().trim().min(1).max(3000),
@@ -129,5 +130,18 @@ export const agentInput = z.strictObject({
     locks: z.record(z.string(), z.boolean()),
     muted: z.record(z.string(), z.boolean()),
     markers: z.array(scalar),
+    notes: z
+      .array(
+        z.strictObject({
+          id: z.string().max(128),
+          frame: scalar,
+          kind: z.enum(noteKinds),
+          text: z.string().max(noteLimit),
+          done: z.boolean(),
+          displaced: z.literal(true).optional(),
+        }),
+      )
+      .max(noteCount)
+      .optional(),
   }),
 })

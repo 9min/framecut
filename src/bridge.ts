@@ -59,7 +59,7 @@ export function connect(code: string, options: Options) {
     const args = schemas[name].parse(input)
     if (name === 'editor_context')
       return {
-        ...summarize(s.state.project),
+        ...summarize(s.state.project, 'includeNotes' in args && args.includeNotes === true),
         viewer: options.controls.read(),
         revision: s.state.revision,
         selection: s.state.selection,
@@ -148,7 +148,7 @@ export function connect(code: string, options: Options) {
     }
     if (!('requestId' in args)) throw Error('Missing requestId')
     let target: Project | undefined, changes: string[]
-    if ('previewId' in args) {
+    if ('previewId' in args && typeof args.previewId === 'string') {
       const preview = proposals.get(args.previewId)
       if (!preview || preview.revision !== s.state.revision) throw Error('미리보기가 만료되었습니다.')
       target = preview.project

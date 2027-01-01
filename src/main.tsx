@@ -15,6 +15,7 @@ import {
   Multicam,
   RecordingDialog,
   DeliveryReview,
+  FrameNotes,
   Takes,
   Assistant,
 } from './panels.tsx'
@@ -234,7 +235,22 @@ function App({ s }: { s: Session }) {
   const [output, setOutput] = useState<Extract<Transport, { type: 'prepare_export' }>>()
   const [size, setSize] = useState(1080)
   const progress = useRef<number | undefined>(undefined)
-  const [assist, setAssist] = useState(false)
+  const [side, setSide] = useState<'chat' | { id?: string }>()
+  const assist = side === 'chat'
+  const noteRequest = typeof side === 'object' ? side : undefined
+  function setAssist(value: boolean) {
+    setSide(value ? 'chat' : undefined)
+  }
+  function openNotes(id?: string) {
+    if (id) {
+      const n = s.state.project.notes?.find((x) => x.id === id)
+      if (!n) return
+      seek(n.frame)
+    } else pause()
+    if (innerWidth <= 950) setLeft(false)
+    setSide({ id })
+    setRight(true)
+  }
   function toggleAssistant() {
     pause()
     if (innerWidth <= 950) setLeft(false)
@@ -293,6 +309,8 @@ function App({ s }: { s: Session }) {
     engine.bank.stills.evict(0)
   }, [project.id])
   const currentSequence = project.focus?.path.at(-1)?.seq
+  const noteDraft = useRef<import('./notes-panel.tsx').DraftNote | undefined>(undefined)
+  const noteScope = JSON.stringify([project.id, currentSequence])
   useEffect(() => {
     setRange({})
     setRepeat(false)
@@ -1086,6 +1104,7 @@ function App({ s }: { s: Session }) {
         KeyF: e.shiftKey ? matchFrame : toggleDirect,
         KeyN: () => (e.shiftKey ? open('nest') : setSnap(!snap)),
         KeyM: e.shiftKey ? multicam : mark,
+        KeyR: () => openNotes(),
         KeyI: () => setRange({ ...range, a: s.state.head }),
         KeyO: () => setRange({ ...range, b: s.state.head }),
         Backspace: () => remove(e.shiftKey),
@@ -1250,6 +1269,10 @@ function App({ s }: { s: Session }) {
           icon={PanelRight}
           onClick={() => {
             if (innerWidth <= 950) setLeft(false)
+            if (noteRequest && right) {
+              setSide(undefined)
+              return
+            }
             setRight(!right)
           }}
         />
@@ -1442,7 +1465,24 @@ function App({ s }: { s: Session }) {
           </div>
         </div>
         {right &&
-          (assist ? (
+          (noteRequest ? (
+            <FrameNotes
+              key={noteScope}
+              scope={noteScope}
+              draft={noteDraft}
+              request={noteRequest}
+              p={project}
+              head={head}
+              frames={total}
+              act={act}
+              pause={pause}
+              seek={seek}
+              close={() => {
+                setSide(undefined)
+                setRight(innerWidth > 950)
+              }}
+            />
+          ) : assist ? (
             <Assistant
               runControl={(control) => runControl(control, true)}
               speech={() => open('speech')}
@@ -1523,6 +1563,8 @@ function App({ s }: { s: Session }) {
             insert,
             addText: () => addText(),
             mark,
+            openNotes,
+            reviewing: !!noteRequest && right,
             range,
             setRange,
             dup: duplicate,
@@ -1671,6 +1713,7 @@ function App({ s }: { s: Session }) {
               '소스 삽입 · 덮어쓰기': ', .',
               '크로스 디졸브': 'D',
               '마커 · 스냅': 'M N',
+              '프레임 검토 메모': 'R',
               '자막 추가': 'T',
               '화면 변형 · 안전 영역': 'F H',
               '확대 · 축소': '+ −',

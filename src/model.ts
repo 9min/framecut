@@ -1,3 +1,4 @@
+import { checkNotes, changeNotes, rippleNotes, type FrameNote, type NoteEdit } from './notes.ts'
 import {
   sequenceEdit,
   checkSequenceClip,
@@ -107,6 +108,7 @@ export type Project = {
   locks: Partial<Record<Lane, boolean>>
   muted: Partial<Record<Lane, boolean>>
   markers: number[]
+  notes?: FrameNote[]
   ratio: '16:9' | '9:16' | '1:1'
 }
 export type Range = { a: number; b: number }
@@ -265,6 +267,9 @@ export const actions = {
   mute: '트랙 표시 및 음소거',
   rename: '이름 변경',
   marker: '마커 전환',
+  addNote: '검토 메모 추가',
+  editNote: '검토 메모 수정',
+  removeNote: '검토 메모 삭제',
   ratio: '화면 비율',
   clear: '시퀀스 비우기',
   slip: '슬립',
@@ -316,6 +321,7 @@ export type Action =
   | { type: 'lift'; a: number; b: number; lanes?: Lane[] }
   | { type: 'remove'; id: string }
   | { type: 'lock' | 'mute'; lane: Lane }
+  | NoteEdit
   | { type: 'marker'; frame: number }
   | { type: 'ratio'; ratio: Project['ratio'] }
   | { type: 'rename'; title: string }
@@ -332,6 +338,7 @@ export function validate(p: Project) {
   return p
 }
 function validateTimeline(p: Project) {
+  checkNotes(p.notes)
   guard(p.version === 1 && p.id && p.title, '프로젝트 형식을 확인하세요.')
   const available = validateTracks(p)
   checkMixer(p.mixer)
@@ -465,7 +472,17 @@ function preservesPlayback(p: Project, q: Project, a: Action) {
       return false
   }
 }
+function reusePlayback(p: Project, q: Project) {
+  const token = renderGroups.get(p) ?? {}
+  renderGroups.set(p, token)
+  renderGroups.set(q, token)
+  return q
+}
 export function edit(p: Project, a: Action): Project {
+  if (a.type === 'addNote' || a.type === 'editNote' || a.type === 'removeNote') {
+    const notes = changeNotes(p.notes, a, duration(p))
+    return reusePlayback(p, { ...p, notes })
+  }
   const q: Project = { ...p, clips: p.clips.slice() }
   function writable(lane: Lane) {
     guard(!p.locks[lane], lane + ' 트랙이 잠겨 있습니다.')
@@ -581,6 +598,7 @@ export function edit(p: Project, a: Action): Project {
       p.clips.forEach((c) => writable(c.lane))
       q.clips = []
       q.markers = []
+      delete q.notes
       break
     case 'rename':
       q.title = a.title.trim()
@@ -825,6 +843,7 @@ export function edit(p: Project, a: Action): Project {
       }
       // Sequence-wide ripple has always carried the sequence markers with the edit.
       // A track-scoped edit leaves them anchored to the other lanes.
+      if (ripple && !selected && p.notes) q.notes = rippleNotes(p.notes, a.a, a.b)
       if (ripple && !selected)
         q.markers = p.markers.filter((f) => f < a.a || f >= a.b).map((f) => (f >= a.b ? f - d : f))
       if (selected || !ripple || p.tracks?.sync)
@@ -843,12 +862,7 @@ export function edit(p: Project, a: Action): Project {
     q.tracks = { ...q.tracks, order: ['V2', ...q.tracks.order] }
   normalizeExits(q)
   validate(q)
-  if (preservesPlayback(p, q, a)) {
-    const token = renderGroups.get(p) ?? {}
-    renderGroups.set(p, token)
-    renderGroups.set(q, token)
-  }
-  return q
+  return preservesPlayback(p, q, a) ? reusePlayback(p, q) : q
 }
 
 export function endOfLane(p: Project, lane: Lane) {

@@ -1,3 +1,4 @@
+import { noteIndex, noteLabels } from './notes.ts'
 import type { Sequence } from './sequences.ts'
 import { fadeLevel } from './fades.ts'
 import { snapOffset } from './snap.ts'
@@ -20,6 +21,7 @@ import {
   LockOpen,
   Magnet,
   MapPin,
+  MessageSquareText,
   Maximize,
   MousePointer2,
   Music2,
@@ -69,6 +71,8 @@ type Props = {
   insert: (a: Asset, lane?: Lane, f?: number) => void
   addText: () => void
   mark: () => void
+  openNotes: (id?: string) => void
+  reviewing: boolean
   range: { a?: number; b?: number }
   setRange: (r: { a?: number; b?: number }) => void
   dup: () => void
@@ -384,6 +388,8 @@ export function Timeline({
   insert,
   addText,
   mark,
+  openNotes,
+  reviewing,
   range,
   setRange,
   dup,
@@ -434,6 +440,19 @@ export function Timeline({
   }
   const low = Math.max(0, scrollX - 150),
     high = scrollX + viewport + 150
+  const reviewPins = useMemo(() => {
+    const notes = p.notes ?? []
+    const pins: { note: (typeof notes)[number]; count: number }[] = []
+    // Compress neighbours on screen without moving their actual timecodes.
+    for (let i = noteIndex(notes, low / scale); i < notes.length && notes[i].frame * scale <= high; i++) {
+      const note = notes[i]
+      if (note.done || note.frame >= length) continue
+      const prev = pins.at(-1)
+      if (prev && (note.frame - prev.note.frame) * scale < 15) prev.count++
+      else pins.push({ note, count: 1 })
+    }
+    return pins
+  }, [p.notes, low, high, scale, length])
   const sorted = useMemo(() => {
     const groups = new Map<Lane, Clip[]>()
     for (const c of p.clips) {
@@ -712,6 +731,13 @@ export function Timeline({
         <i />
         <Icon icon={Magnet} label="스냅 (N)" active={snap} onClick={toggleSnap} />
         <Icon icon={MapPin} label="마커 (M)" onClick={mark} />
+        <Icon
+          icon={MessageSquareText}
+          label="검토 메모 (R)"
+          active={reviewing}
+          onClick={() => openNotes()}
+          className={p.notes?.some((n) => !n.done) ? 'has-open-notes' : ''}
+        />
         <Icon icon={Type} label="자막 추가 (T)" onClick={addText} />
         <Icon icon={Layers2} label="트랙 관리" onClick={manage} />
         <i />
@@ -787,7 +813,7 @@ export function Timeline({
               <span className="rate">{FPS} fps</span>
             </div>
             <div
-              className="ruler"
+              className={reviewPins.length ? 'ruler has-notes' : 'ruler'}
               aria-label="시간 눈금"
               data-testid="ruler"
               onPointerDown={scrub}
@@ -800,6 +826,27 @@ export function Timeline({
                 <span key={i} style={{ left: i * step * FPS * scale }}>
                   {step >= 1 ? short(i * step * FPS) : tc(Math.round(i * step * FPS)).slice(3)}
                 </span>
+              ))}
+              {reviewPins.map(({ note, count }) => (
+                <button
+                  key={note.id}
+                  className="review-pin"
+                  data-kind={note.kind}
+                  style={{ left: Math.max(7, note.frame * scale) }}
+                  title={
+                    noteLabels[note.kind] +
+                    ' · ' +
+                    tc(note.frame) +
+                    ' · ' +
+                    note.text +
+                    (count > 1 ? ' 외 ' + (count - 1) + '개' : '')
+                  }
+                  aria-label={'검토 메모 ' + tc(note.frame) + (count > 1 ? ' 주변 ' + count + '개' : '')}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={() => openNotes(note.id)}
+                >
+                  {count > 1 ? (count > 9 ? '9+' : count) : ''}
+                </button>
               ))}
               {p.markers.map((n) => (
                 <button

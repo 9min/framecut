@@ -75,4 +75,5 @@ export const Multicam = onDemand(() => import('./multicam-ui.tsx').then((m) => m
 export const RecordingDialog = onDemand(() => import('./recording-ui.tsx').then((m) => m.RecordingDialog))
 export const DeliveryReview = onDemand(() => import('./delivery-review.tsx').then((m) => m.DeliveryReview))
 export const Takes = onDemand(() => import('./takes.tsx').then((m) => m.Takes))
+export const FrameNotes = onDemand(() => import('./notes-panel.tsx').then((m) => m.FrameNotes), true)
 export const Assistant = onDemand(() => import('./assistant.tsx').then((m) => m.Assistant), true)
