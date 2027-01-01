@@ -115,6 +115,7 @@ const jobs = group.length
       'gradient',
       'gradient-keys',
       'mask-rate',
+      'gradient-handles',
       'polygon',
       'adjustment',
       'sequence',

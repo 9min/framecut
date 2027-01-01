@@ -161,6 +161,7 @@ node scripts/verify_release.mjs local
 | 검토 메모의 시점 고정, 필터·한글 CSV, 저장·복원과 선택 전송 | `RUN=feedback npm run test:browser -- notes mcp agent` |
 | 양방향 영역 추적, 수동 보정, 재시작, MCP 경로와 출력 대조 | `RUN=paths npm run test:browser -- track-mask mosaic adjustment` |
 | 페더와 그라데이션의 캐시와 직접 합성 비교, 27개 화면 알파 전수 검사, 8장씩 24회 | `RUN=mask-rate npm run test:browser -- mask-rate` |
+| 화면 위 두 지점 및 선 이동, 취소·실행 취소, 키 보간과 90° 회전 | `RUN=handles npm run test:browser -- gradient-handles overlay` |
 | 그라데이션 위치 키와 보간, 분할 후 시퀀스 중첩·복원, 60fps에서 120장 위치 대조 | `RUN=grad-keys npm run test:browser -- gradient-keys gradient` |
 | 비네팅과 선형 마스크, 좌표 이동과 반전, 다각형을 겹친 MP4 60장과 상위 트랙 확인 | `RUN=gradient npm run test:browser -- gradient adjustment polygon` |
 | 일반 클립과 조정 레이어의 반전·페더 경계, 다시 열기와 60프레임 출력 | `RUN=edges npm run test:browser -- soft-mask track-mask mosaic` |

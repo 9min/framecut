@@ -3,6 +3,8 @@ import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
 import { at, clamp, type Project, type Clip } from './model.ts'
 import { pose } from './motion.ts'
 import { Move } from 'lucide-react'
+import { GradientHandles } from './gradient-handles.tsx'
+import type { Gradient } from './gradient.ts'
 import type { Monitor } from './playback.ts'
 
 type Drag = {
@@ -25,9 +27,22 @@ type Props = {
   enabled: boolean
   guides: boolean
   patch: (c: Partial<Clip>, transient?: boolean) => void
+  source?: Clip
+  gradient: (g: Gradient, preview: boolean) => void
   clear: () => void
 }
-export function Overlay({ engine, project, head, selection: c, enabled, guides, patch, clear }: Props) {
+export function Overlay({
+  engine,
+  project,
+  head,
+  selection: c,
+  enabled,
+  guides,
+  patch,
+  clear,
+  source,
+  gradient,
+}: Props) {
   const [box, place] = useState({ width: 0, height: 0, left: 0, top: 0 })
   const drag = useRef<Drag | undefined>(undefined)
   const [grabbing, set] = useState(false)
@@ -162,9 +177,11 @@ export function Overlay({ engine, project, head, selection: c, enabled, guides, 
             onPointerCancel={cancel}
             onLostPointerCapture={cancel}
           >
-            <span>
-              <Move size={12} />
-            </span>
+            {(!source?.grade?.gradient || grabbing) && (
+              <span>
+                <Move size={12} />
+              </span>
+            )}
             {['왼쪽 위', '오른쪽 위', '왼쪽 아래', '오른쪽 아래'].map((name, i) => (
               <button
                 key={i}
@@ -180,6 +197,18 @@ export function Overlay({ engine, project, head, selection: c, enabled, guides, 
               />
             ))}
           </div>
+          {source?.grade?.gradient && c.grade?.gradient && source.id === c.id && !grabbing && (
+            <GradientHandles
+              key={c.id + ':' + head}
+              source={source}
+              head={head}
+              asset={src}
+              w={w}
+              h={h}
+              update={gradient}
+              cancel={clear}
+            />
+          )}
           {grabbing && (
             <b className="drag-readout">
               X {value.x}　 Y {value.y}　 {value.scale}%

@@ -1692,6 +1692,30 @@ function App({ s }: { s: Session }) {
                 enabled={direct && !playing && !temp?.clips.some((c) => c.id === selection && c.disabled)}
                 guides={guides}
                 patch={patch}
+                source={temp ? project.clips.find((c) => c.id === selection) : item}
+                gradient={(gradient, preview) => {
+                  if (
+                    !item ||
+                    item.id !== s.state.selection ||
+                    head !== s.state.head ||
+                    revision !== s.state.revision
+                  )
+                    return
+                  const action: Action = { type: 'grade', id: item.id, patch: { gradient } }
+                  if (!preview) {
+                    if (!act(action)) setTemp(undefined)
+                  } else {
+                    // Repaint a validated handle position without rechecking
+                    // every track and nested instance on each pointer move.
+                    const i = project.clips.findIndex((c) => c.id === item.id)
+                    const clip = project.clips[i]
+                    if (!clip || project.locks[clip.lane]) return
+                    setTemp({
+                      ...project,
+                      clips: project.clips.with(i, { ...clip, grade: { ...clip.grade, gradient } }),
+                    })
+                  }
+                }}
                 clear={() => setTemp(undefined)}
               />
             )}

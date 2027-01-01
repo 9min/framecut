@@ -1,0 +1,61 @@
+.gradient-handles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  user-select: none;
+}
+.gradient-handles > svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+.gradient-guides > * {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+  vector-effect: non-scaling-stroke;
+}
+.gradient-line {
+  stroke: transparent;
+  stroke-width: 16px;
+  pointer-events: stroke;
+  cursor: move;
+  touch-action: none;
+}
+.gradient-line:focus-visible {
+  stroke: #7ffae332;
+  outline: 0;
+}
+.gradient-handles button {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  transform: translate(-50%, -50%);
+  padding: 0;
+  cursor: grab;
+  touch-action: none;
+  pointer-events: auto;
+  background: #0c1d24;
+  color: #fff;
+  border: 1.4px solid #a9ffed;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1px #0b1723,
+    0 1px 5px #0009;
+  font: 600 12px/1 system-ui;
+  display: grid;
+  place-items: center;
+}
+.gradient-handles button.bright {
+  color: #102921;
+  background: #91fce3;
+  border-color: #edfff8;
+}
+.gradient-handles button:is(:hover, :focus-visible) {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.gradient-handles button:active {
+  cursor: grabbing;
+}
