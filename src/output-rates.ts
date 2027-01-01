@@ -5,6 +5,10 @@ import { FPS } from './primitives.ts'
 export const outputRates = [23.976, 24, 25, 29.97, 30, 50, 59.94, 60] as const
 export type FrameRate = (typeof outputRates)[number]
 export const isOutputRate = (rate: number): rate is FrameRate => outputRates.includes(rate as FrameRate)
+export const minMbps = 0.5
+export const maxMbps = 120
+export const isBitrateMbps = (n: number) =>
+  typeof n === 'number' && n >= minMbps && n <= maxMbps && Number.isInteger(n * 10)
 export const videoTicks = 120000
 export const editTicks = videoTicks / FPS
 export function outputTiming(label: FrameRate, length: number) {

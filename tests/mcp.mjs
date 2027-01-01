@@ -430,6 +430,8 @@ try {
   await dismiss()
   assert.equal((await invoke('editor_context')).revision, again.revision)
   for (const control of [
+    { type: 'prepare_export', format: 'mp4', size: 1080, useRange: false, bitrateMbps: 121 },
+    { type: 'prepare_export', format: 'wav', size: 1080, useRange: false, bitrateMbps: 8 },
     { type: 'prepare_export', format: 'mp4', size: 1080, useRange: false, fps: 90 },
     { type: 'prepare_export', format: 'wav', size: 1080, useRange: false, fps: 60 },
   ])
@@ -437,10 +439,18 @@ try {
   const film = await invoke('editor_transport', {
     projectId,
     revision: again.revision,
-    control: { type: 'prepare_export', format: 'mp4', size: 720, useRange: false, fps: 23.976 },
+    control: {
+      type: 'prepare_export',
+      format: 'mp4',
+      size: 720,
+      useRange: false,
+      fps: 23.976,
+      bitrateMbps: 5.3,
+    },
   })
   assert.equal(film.awaitingSave, true)
   assert.equal(await page.getByLabel('출력 프레임 속도').inputValue(), '23.976')
+  assert.equal(await page.getByLabel('영상 목표 비트레이트').inputValue(), '5.3')
   await dismiss()
   const bundle = await invoke('editor_transport', {
     projectId,

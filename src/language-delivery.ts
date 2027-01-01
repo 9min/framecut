@@ -1,4 +1,4 @@
-import { type FrameRate, outputTiming, videoTicks } from './output-rates.ts'
+import { type FrameRate, outputTiming, videoTicks, isBitrateMbps } from './output-rates.ts'
 import { FPS, stop, type Project, type Range } from './model.ts'
 import { layout, textRows, isText, type TextLane } from './tracks.ts'
 import { serializeCaptions } from './captions.ts'
@@ -25,16 +25,20 @@ export function checkEditions(p: Project, span: Range, ids: Edition[]) {
 }
 
 export type { FrameRate } from './output-rates.ts'
-export function videoBitrate(size: number, fps: FrameRate = 30) {
+export function videoBitrate(size: number, fps: FrameRate = 30, bitrateMbps?: number) {
+  if (bitrateMbps !== undefined) {
+    if (!isBitrateMbps(bitrateMbps)) throw Error('영상 목표 비트레이트를 확인하세요.')
+    return Math.round(bitrateMbps * 1_000_000)
+  }
   return (size >= 2160 ? 40 : size >= 1080 ? 12 : 6) * (fps > 30 ? 1.5 : 1) * 1_000_000
 }
-export function videoSize(frames: number, size: number, fps: FrameRate = 30) {
+export function videoSize(frames: number, size: number, fps: FrameRate = 30, bitrateMbps?: number) {
   const { ticks, count } = outputTiming(fps, frames)
-  return (((count * ticks) / videoTicks) * videoBitrate(size, fps) + (frames / FPS) * 192000) / 8
+  return (((count * ticks) / videoTicks) * videoBitrate(size, fps, bitrateMbps) + (frames / FPS) * 192000) / 8
 }
 export function checkBundleSize(bytes: number, count: number, direct: boolean) {
   if (bytes > perVideoLimit)
-    throw Error('일괄 출력은 영상 하나당 예상 용량 512MiB 이하로 구간이나 해상도를 줄이세요.')
+    throw Error('일괄 출력은 영상 하나당 예상 용량 512MiB 이하로 구간이나 해상도, 비트레이트를 줄이세요.')
   if (bytes * count > zipLimit) throw Error('ZIP 용량이 4GiB 미만이 되도록 트랙이나 구간을 줄이세요.')
   if (!direct && bytes * count > perVideoLimit)
     throw Error('합계가 512MiB를 넘으면 디스크에 바로 쓰거나 트랙을 줄이세요.')

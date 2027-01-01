@@ -77,38 +77,89 @@
   overflow-wrap: anywhere;
 }
 
-dialog:has(.edition-list) {
-  width: min(468px, 94vw);
+dialog:has(.export-body) {
+  max-height: calc(100dvh - 24px);
+  overflow: hidden;
+}
+dialog:has(.export-body) > section {
+  max-height: calc(100dvh - 28px);
+  display: flex;
+  flex-direction: column;
+}
+.export-body {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 8px;
+  padding-inline: 4px;
+  margin-inline: -4px;
+}
+.export-details,
+.export-options {
+  min-width: 0;
+}
+.save-actions,
+dialog:has(.export-body) header,
+.output-formats {
+  flex-shrink: 0;
+}
+@media (min-width: 720px) {
+  dialog:has(.edition-list) {
+    width: min(736px, 94vw);
+  }
+  .export-body:has(.edition-list) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    column-gap: 24px;
+    align-items: start;
+  }
+  .export-body:has(.edition-list) .output-name {
+    grid-column: 1/-1;
+    margin-bottom: 8px;
+  }
+  .export-body:has(.edition-list) .export-options {
+    margin-top: 0;
+  }
+  .export-body:has(.edition-list) .export-details {
+    display: flex;
+    flex-direction: column;
+  }
+  .export-details .edition-list {
+    order: -1;
+    margin-top: 6px;
+  }
+  dialog:has(.edition-list) .save-actions:has(.primary) {
+    display: flex;
+    gap: 0 12px;
+    flex-wrap: wrap;
+  }
+  dialog:has(.edition-list) .save-actions button {
+    flex: 1;
+  }
+  .save-actions p[role='alert'] {
+    width: 100%;
+  }
 }
 @media (max-height: 800px) {
-  dialog:has(.edition-list) section {
+  dialog:has(.export-body) > section {
     padding-block: 14px;
   }
-  dialog:has(.edition-list) .output-name {
+  dialog:has(.export-body) .output-name {
     padding: 8px 12px;
     margin: 8px 0;
   }
-  dialog:has(.edition-list) .export-options {
+  dialog:has(.export-body) .export-options {
     margin-top: 6px;
     gap: 0;
   }
-  dialog:has(.edition-list) .export-options > div {
+  dialog:has(.export-body) .export-options > div {
     min-height: 26px;
   }
-  dialog:has(.edition-list) .export-options select {
+  dialog:has(.export-body) .export-options select {
     margin: 4px 0;
   }
   dialog:has(.edition-list) .edition-list {
     margin-top: 10px;
     padding: 6px 12px;
-  }
-  .save-actions {
-    position: sticky;
-    bottom: 0;
-    z-index: 1;
-    background: #1e2025;
-    display: flow-root;
-    padding-bottom: 6px;
   }
   .save-actions button.wide {
     margin-top: 9px;
@@ -121,4 +172,22 @@ dialog:has(.edition-list) {
   word-break: keep-all;
   color: #aeb7c7;
   margin: 10px 0 0;
+}
+
+.custom-bitrate input {
+  width: 88px;
+  margin: 5px 8px 5px 0;
+  text-align: right;
+  padding: 6px 8px;
+  background: #14161a;
+  border: 1px solid #ffffff28;
+  border-radius: 5px;
+  color: #f3f3f4;
+  font-variant-numeric: tabular-nums;
+}
+.custom-bitrate input[aria-invalid='true'] {
+  border-color: #ff998d;
+}
+#bitrate-hint[role='alert'] {
+  color: #ffaea4;
 }

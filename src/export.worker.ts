@@ -28,6 +28,7 @@ self.onmessage = async ({
     files: Sources
     size: number
     fps?: FrameRate
+    bitrateMbps?: number
     handle?: FileSystemFileHandle
     span?: Range
   }
@@ -48,6 +49,7 @@ self.onmessage = async ({
 
     const fps = data.fps ?? 30
     if (!isOutputRate(fps)) throw Error('지원하지 않는 출력 프레임 속도입니다.')
+    const bitrate = videoBitrate(size, fps, data.bitrateMbps)
     const span = { a, b }
     const variants = data.editions
     if (variants) {
@@ -61,11 +63,12 @@ self.onmessage = async ({
           const progress = (fraction: number) =>
             self.postMessage({ progress: (i + fraction) / variants.length, lane })
           progress(0)
-          const { buffer } = await mp4(project, bank, size, span, fps, progress)
+          const { buffer } = await mp4(project, bank, size, span, fps, bitrate, progress)
           return buffer!
         },
         handle,
         fps,
+        data.bitrateMbps,
       )
       self.postMessage(result)
       return
@@ -76,6 +79,7 @@ self.onmessage = async ({
       size,
       span,
       fps,
+      bitrate,
       (progress) => self.postMessage({ progress }),
       handle,
       meter,
@@ -95,6 +99,7 @@ async function mp4(
   size: number,
   { a, b }: Range,
   fps: FrameRate,
+  bitrate: number,
   progress: (n: number) => void,
   handle?: FileSystemFileHandle,
   meter?: LoudnessMeter,
@@ -103,7 +108,6 @@ async function mp4(
   const { rate, count, ticks, step } = outputTiming(fps, b - a)
   const plan = audioPlan(p, a, b),
     hasAudio = plan.count > 0
-  const bitrate = videoBitrate(size, fps)
   if (!(await canEncodeVideo('avc', { width, height, bitrate, frameRate: rate })))
     throw Error(
       '이 브라우저는 ' +
@@ -112,7 +116,7 @@ async function mp4(
         height +
         ' · ' +
         fps +
-        ' fps H.264 출력을 지원하지 않습니다. 해상도나 프레임 속도를 낮춰 보세요.',
+        ' fps H.264 출력을 지원하지 않습니다. 해상도나 프레임 속도, 비트레이트를 낮춰 보세요.',
     )
   if (hasAudio && !(await canEncodeAudio('aac', { numberOfChannels: 2, sampleRate: SR, bitrate: 192000 })))
     throw Error('이 브라우저에서 AAC 오디오를 인코딩할 수 없습니다.')

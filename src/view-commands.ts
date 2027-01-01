@@ -1,4 +1,4 @@
-import { isOutputRate } from './output-rates.ts'
+import { isOutputRate, isBitrateMbps } from './output-rates.ts'
 import type { Transport } from './commands.ts'
 import { tc, FPS, type Project } from './model.ts'
 import { sourceUses } from './match.ts'
@@ -69,18 +69,23 @@ export function viewRequest(text: string): Transport | undefined {
       show: true,
     }
   const movie = line.match(
-    /^(구간)?(?:(언어|자막트랙)별)?(\d{2}(?:\.\d{1,3})?)(?:fps|프레임)(?:MP4)?(?:일괄)?내보내기(?:준비)?$/i,
+    /^(구간)?(?:(언어|자막트랙)별)?(?:(\d{2}(?:\.\d{1,3})?)(?:fps|프레임))?(?:(\d{1,3}(?:\.\d)?)Mbps)?(?:MP4)?(?:일괄)?내보내기(?:준비)?$/i,
   )
-  const rate = Number(movie?.[3])
-  if (movie && isOutputRate(rate))
+  if (movie && (movie[3] || movie[4])) {
+    const rate = movie[3] ? Number(movie[3]) : undefined
+    const bitrateMbps = movie[4] ? Number(movie[4]) : undefined
+    if (rate !== undefined && !isOutputRate(rate)) return
+    if (bitrateMbps !== undefined && !isBitrateMbps(bitrateMbps)) return
     return {
       type: 'prepare_export',
       size: 1080,
       format: 'mp4',
       useRange: !!movie[1],
-      fps: rate,
+      ...(rate ? { fps: rate } : {}),
+      ...(bitrateMbps ? { bitrateMbps } : {}),
       ...(movie[2] ? { editions: 'all' as const } : {}),
     }
+  }
   const out = line.match(/^(구간)?(MP4|WAV|PNG)내보내기(?:준비)?$/i)
   if (out)
     return {
@@ -162,6 +167,7 @@ export function describeView(c: Transport, p: Project, head: number): string {
         (c.format ?? 'mp4').toUpperCase(),
         c.format === 'wav' ? '오디오' : c.size + 'p',
         ...(c.fps ? [c.fps + ' fps'] : []),
+        ...(c.bitrateMbps ? [c.bitrateMbps + ' Mbps'] : []),
         c.useRange ? '선택 구간' : '전체',
         ...(c.editions
           ? [

@@ -1,5 +1,14 @@
 import { useState, useEffect, useMemo, useRef, type RefObject } from 'react'
-import { outputRates, outputTiming, editTicks, displayDuration, videoTicks } from './output-rates.ts'
+import {
+  outputRates,
+  outputTiming,
+  editTicks,
+  displayDuration,
+  videoTicks,
+  isBitrateMbps,
+  minMbps,
+  maxMbps,
+} from './output-rates.ts'
 import { Download } from 'lucide-react'
 import { Modal } from './ui.tsx'
 import type { Receipt } from './delivery-review.tsx'
@@ -51,6 +60,21 @@ export function ExportDialog({
   const [format, setFormat] = useState<Format>(initial?.format ?? 'mp4')
   const [rate, setRate] = useState<FrameRate>(initial?.fps ?? 30)
   const fps = format === 'mp4' ? rate : 30
+  const [quality, setQuality] = useState(initial?.bitrateMbps === undefined ? 'auto' : 'custom')
+  const [custom, setCustom] = useState(String(initial?.bitrateMbps ?? ''))
+  const standard = videoBitrate(size, fps) / 1e6
+  const profiles = [
+    { id: 'compact', title: '용량 절약', value: standard / 2 },
+    { id: 'auto', title: '표준', value: standard },
+    { id: 'high', title: '고화질', value: standard * 1.5 },
+  ]
+  const bitrateMbps =
+    format !== 'mp4' || quality === 'auto'
+      ? undefined
+      : quality === 'custom'
+        ? Number(custom)
+        : profiles.find((p) => p.id === quality)?.value
+  const invalid = bitrateMbps !== undefined && !isBitrateMbps(bitrateMbps)
   const [review, setReview] = useState(!!initial?.checkAudio)
   const [progress, update] = useState<number>()
   const [lane, setLane] = useState<Edition>()
@@ -76,6 +100,7 @@ export function ExportDialog({
     project.title +
     (span ? '_' + span.a + (format === 'png' ? '' : '-' + span.b) : '') +
     (fps !== 30 ? '_' + fps + 'fps' : '') +
+    (bitrateMbps && !invalid ? '_' + bitrateMbps + 'Mbps' : '') +
     (batch ? '_자막별' : '') +
     '.' +
     extension
@@ -83,7 +108,7 @@ export function ExportDialog({
   const timing = outputTiming(fps, exportFrames)
   const videoLength = timing.count * timing.ticks
   const rounded = videoLength !== exportFrames * editTicks
-  const estimate = videoSize(exportFrames, size, fps)
+  const estimate = invalid ? 0 : videoSize(exportFrames, size, fps, bitrateMbps)
   const empty = batch && !selected.length
   function message(e: unknown) {
     setToast(e instanceof Error ? e.message : String(e))
@@ -101,6 +126,7 @@ export function ExportDialog({
     [meter],
   )
   function allowed(direct: boolean) {
+    if (invalid) return false
     setToast('')
     if (batch) {
       try {
@@ -190,6 +216,7 @@ export function ExportDialog({
         files,
         size,
         fps,
+        bitrateMbps,
         handle,
         span,
         format,
@@ -225,180 +252,246 @@ export function ExportDialog({
           </button>
         ))}
       </div>
-      <p className="output-name">{exportName}</p>
-      <div className="export-options">
-        {format !== 'png' && region && (
-          <label>
-            범위
-            <select
-              aria-label="내보내기 범위"
-              value={regionOnly ? 'region' : 'all'}
-              disabled={progress !== undefined}
-              onChange={(e) => setRegionOnly(e.target.value === 'region')}
-            >
-              <option value="all">전체 시퀀스</option>
-              <option value="region">I/O 선택 구간</option>
-            </select>
-          </label>
-        )}
-        {format !== 'wav' && (
-          <label>
-            해상도
-            <select
-              aria-label="해상도"
-              value={size}
-              disabled={progress !== undefined}
-              onChange={(e) => setSize(+e.target.value)}
-            >
-              {[2160, 1080, 720].map((n) => (
-                <option key={n} value={n}>
-                  {fitAspect(project.ratio, n).join(' × ')}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        {format === 'mp4' && (
-          <label>
-            프레임 속도
-            <select
-              aria-label="출력 프레임 속도"
-              value={rate}
-              disabled={progress !== undefined}
-              onChange={(e) => {
-                setRate(Number(e.target.value) as FrameRate)
-                setToast('')
-              }}
-            >
-              {outputRates.map((n) => (
-                <option key={n} value={n}>
-                  {n} fps{n === 30 ? ' · 기본' : ''}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        {format === 'mp4' && (available.length > 0 || batch) && (
-          <label>
-            자막
-            <select
-              aria-label="영상의 자막"
-              value={batch ? 'batch' : 'screen'}
-              disabled={progress !== undefined}
-              onChange={(e) => {
-                setChoices(e.target.value === 'batch' ? 'all' : undefined)
-                setToast('')
-              }}
-            >
-              <option value="screen">화면에 보이는 대로</option>
-              <option value="batch">언어별 일괄 출력 · ZIP</option>
-            </select>
-          </label>
-        )}
-        {format === 'png' ? (
-          <div>
-            현재 프레임<span>{tc(frame)}</span>
-          </div>
-        ) : (
-          <div>
-            {rounded ? '영상 길이' : '재생 시간'}
-            <span>
-              {displayDuration(videoLength)}
-              {format === 'mp4' ? ' · ' + timing.count.toLocaleString('ko-KR') + '프레임' : ''}
-            </span>
-          </div>
-        )}
-        {format === 'wav' ? (
-          <>
+      <div className="export-body">
+        <p className="output-name">{exportName}</p>
+        <div className="export-options">
+          {format !== 'png' && region && (
+            <label>
+              범위
+              <select
+                aria-label="내보내기 범위"
+                value={regionOnly ? 'region' : 'all'}
+                disabled={progress !== undefined}
+                onChange={(e) => setRegionOnly(e.target.value === 'region')}
+              >
+                <option value="all">전체 시퀀스</option>
+                <option value="region">I/O 선택 구간</option>
+              </select>
+            </label>
+          )}
+          {format !== 'wav' && (
+            <label>
+              해상도
+              <select
+                aria-label="해상도"
+                value={size}
+                disabled={progress !== undefined}
+                onChange={(e) => setSize(+e.target.value)}
+              >
+                {[2160, 1080, 720].map((n) => (
+                  <option key={n} value={n}>
+                    {fitAspect(project.ratio, n).join(' × ')}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {format === 'mp4' && (
+            <label>
+              프레임 속도
+              <select
+                aria-label="출력 프레임 속도"
+                value={rate}
+                disabled={progress !== undefined}
+                onChange={(e) => {
+                  setRate(Number(e.target.value) as FrameRate)
+                  setToast('')
+                }}
+              >
+                {outputRates.map((n) => (
+                  <option key={n} value={n}>
+                    {n} fps{n === 30 ? ' · 기본' : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {format === 'mp4' && (
+            <>
+              <label>
+                H.264 품질
+                <select
+                  aria-label="H.264 품질"
+                  value={quality}
+                  disabled={progress !== undefined}
+                  onChange={(e) => {
+                    if (e.target.value === 'custom' && !custom) setCustom(String(bitrateMbps ?? standard))
+                    setQuality(e.target.value)
+                    setToast('')
+                  }}
+                >
+                  {profiles.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.title} · {p.value} Mbps
+                    </option>
+                  ))}
+                  <option value="custom">직접 지정</option>
+                </select>
+              </label>
+              {quality === 'custom' && (
+                <label className="custom-bitrate">
+                  목표 비트레이트
+                  <span>
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      min={minMbps}
+                      max={maxMbps}
+                      step="0.1"
+                      aria-label="영상 목표 비트레이트"
+                      value={custom}
+                      aria-invalid={invalid}
+                      aria-describedby="bitrate-hint"
+                      disabled={progress !== undefined}
+                      onChange={(e) => {
+                        setCustom(e.target.value)
+                        setToast('')
+                      }}
+                    />
+                    Mbps
+                  </span>
+                </label>
+              )}
+            </>
+          )}
+          {format === 'mp4' && (available.length > 0 || batch) && (
+            <label>
+              자막
+              <select
+                aria-label="영상의 자막"
+                value={batch ? 'batch' : 'screen'}
+                disabled={progress !== undefined}
+                onChange={(e) => {
+                  setChoices(e.target.value === 'batch' ? 'all' : undefined)
+                  setToast('')
+                }}
+              >
+                <option value="screen">화면에 보이는 대로</option>
+                <option value="batch">언어별 일괄 출력 · ZIP</option>
+              </select>
+            </label>
+          )}
+          {format === 'png' ? (
             <div>
-              오디오<span>PCM 24비트 · 48kHz 스테레오</span>
+              현재 프레임<span>{tc(frame)}</span>
             </div>
+          ) : (
             <div>
-              예상 용량<span>{((44 + exportFrames * 9600) / 1e6).toFixed(2)} MB</span>
+              {rounded ? '영상 길이' : '재생 시간'}
+              <span>
+                {displayDuration(videoLength)}
+                {format === 'mp4' ? ' · ' + timing.count.toLocaleString('ko-KR') + '프레임' : ''}
+              </span>
             </div>
-          </>
-        ) : (
-          format === 'mp4' && (
+          )}
+          {format === 'wav' ? (
             <>
               <div>
-                비디오<span>MP4 · H.264 · {videoBitrate(size, fps) / 1e6} Mbps</span>
+                오디오<span>PCM 24비트 · 48kHz 스테레오</span>
               </div>
               <div>
-                예상 용량
-                <span>
-                  약{' '}
-                  {(empty ? 0 : Math.max(0.1, (estimate * (batch ? selected.length : 1)) / 1e6)).toFixed(1)}{' '}
-                  MB
-                </span>
+                예상 용량<span>{((44 + exportFrames * 9600) / 1e6).toFixed(2)} MB</span>
               </div>
             </>
-          )
-        )}
-      </div>
-      {fps !== 30 && (
-        <p className="frame-rate-note">
-          {rounded
-            ? '편집 구간 ' +
-              displayDuration(exportFrames * editTicks) +
-              ' · 마지막 화면을 ' +
-              (((videoLength - exportFrames * editTicks) * 1000) / videoTicks).toFixed(1) +
-              'ms 더 표시합니다. '
-            : '편집은 30 fps 기준입니다. '}
-          원본과 출력 속도에 따라 화면을 건너뛰거나 반복할 수 있습니다.
-        </p>
-      )}
-      {batch && (
-        <fieldset className="edition-list" disabled={progress !== undefined}>
-          <legend>선택한 언어마다 MP4 · SRT · VTT</legend>
-          {available.map((id) => (
-            <label key={id}>
+          ) : (
+            format === 'mp4' && (
+              <>
+                <div>
+                  예상 용량
+                  <span>
+                    {invalid
+                      ? '—'
+                      : '약 ' +
+                        (empty ? 0 : Math.max(0.1, (estimate * (batch ? selected.length : 1)) / 1e6)).toFixed(
+                          1,
+                        ) +
+                        ' MB'}
+                  </span>
+                </div>
+              </>
+            )
+          )}
+        </div>
+        <div className="export-details">
+          {quality === 'custom' && format === 'mp4' && (
+            <p id="bitrate-hint" className="frame-rate-note" role={invalid ? 'alert' : undefined}>
+              {invalid
+                ? '0.5~120 Mbps 범위에서 소수 첫째 자리까지 입력하세요.'
+                : '장면과 인코더에 따라 실제 파일 크기는 달라질 수 있습니다.'}
+            </p>
+          )}
+          {fps !== 30 && (
+            <p className="frame-rate-note">
+              {rounded
+                ? '편집 구간 ' +
+                  displayDuration(exportFrames * editTicks) +
+                  ' · 마지막 화면을 ' +
+                  (((videoLength - exportFrames * editTicks) * 1000) / videoTicks).toFixed(1) +
+                  'ms 더 표시합니다. '
+                : '편집은 30 fps 기준입니다. '}
+              원본과 출력 속도에 따라 화면을 건너뛰거나 반복할 수 있습니다.
+            </p>
+          )}
+          {batch && (
+            <fieldset className="edition-list" disabled={progress !== undefined}>
+              <legend>선택한 언어마다 MP4 · SRT · VTT</legend>
+              {available.map((id) => (
+                <label key={id}>
+                  <input
+                    type="checkbox"
+                    aria-label={id + ' 출력'}
+                    checked={selected.includes(id)}
+                    onChange={() => toggle(id)}
+                  />
+                  <span>{id}</span>
+                  <b>{layout(project).names[id] || '자막'}</b>
+                  {!!project.muted[id] && <small>현재 숨김</small>}
+                </label>
+              ))}
+              <label>
+                <input
+                  type="checkbox"
+                  checked={selected.includes('clean')}
+                  onChange={() => toggle('clean')}
+                />
+                현재 자막 제외 · MP4
+              </label>
+              <p>
+                {empty
+                  ? '저장할 버전을 선택하세요.'
+                  : '현재 시퀀스의 자막만 바꿉니다. 중첩된 제목은 유지됩니다.'}
+              </p>
+            </fieldset>
+          )}
+          {!batch && format !== 'png' && (
+            <label className="check-export">
               <input
                 type="checkbox"
-                aria-label={id + ' 출력'}
-                checked={selected.includes(id)}
-                onChange={() => toggle(id)}
+                checked={checkAudio}
+                disabled={progress !== undefined}
+                onChange={(e) => setReview(e.target.checked)}
               />
-              <span>{id}</span>
-              <b>{layout(project).names[id] || '자막'}</b>
-              {!!project.muted[id] && <small>현재 숨김</small>}
+              <span>출력 후 음량 검수</span>
+              <small>LUFS · 트루 피크</small>
             </label>
-          ))}
-          <label>
-            <input type="checkbox" checked={selected.includes('clean')} onChange={() => toggle('clean')} />
-            현재 자막 제외 · MP4
-          </label>
-          <p>
-            {empty ? '저장할 버전을 선택하세요.' : '현재 시퀀스의 자막만 바꿉니다. 중첩된 제목은 유지됩니다.'}
-          </p>
-        </fieldset>
-      )}
-      {!batch && format !== 'png' && (
-        <label className="check-export">
-          <input
-            type="checkbox"
-            checked={checkAudio}
-            disabled={progress !== undefined}
-            onChange={(e) => setReview(e.target.checked)}
-          />
-          <span>출력 후 음량 검수</span>
-          <small>LUFS · 트루 피크</small>
-        </label>
-      )}
-      {format !== 'png' && ((format === 'mp4' && size === 2160) || exportFrames > 30 * 300) && (
-        <p className="export-hint">
-          긴 영상은 디스크에 바로 쓰면 메모리를 아낄 수 있습니다. 4K 지원 여부는 기기의 인코더에 따라
-          달라집니다.
-        </p>
-      )}
+          )}
+          {format !== 'png' && ((format === 'mp4' && size === 2160) || exportFrames > 30 * 300) && (
+            <p className="export-hint">
+              긴 영상은 디스크에 바로 쓰면 메모리를 아낄 수 있습니다. 4K 지원 여부는 기기의 인코더에 따라
+              달라집니다.
+            </p>
+          )}
+        </div>
+      </div>
       <div className="save-actions">
         {progress === undefined ? (
           <>
-            <button className="primary wide" disabled={empty} onClick={() => render()}>
+            <button className="primary wide" disabled={empty || invalid} onClick={() => render()}>
               <Download />
               {batch ? 'ZIP으로 저장 · 영상 ' + selected.length + '개' : format.toUpperCase() + '로 저장'}
             </button>
             {'showSaveFilePicker' in window && (
-              <button className="secondary wide" disabled={empty} onClick={saveToDisk}>
+              <button className="secondary wide" disabled={empty || invalid} onClick={saveToDisk}>
                 폴더 지정 · 디스크에 바로 쓰기
               </button>
             )}

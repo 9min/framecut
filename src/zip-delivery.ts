@@ -20,9 +20,10 @@ export async function languageZip(
   encode: (project: Project, lane: Edition, index: number) => Promise<ArrayBuffer>,
   handle?: FileSystemFileHandle,
   fps: FrameRate = 30,
+  bitrateMbps?: number,
 ) {
   checkEditions(p, span, tracks)
-  checkBundleSize(videoSize(span.b - span.a, size, fps), tracks.length, !!handle)
+  checkBundleSize(videoSize(span.b - span.a, size, fps, bitrateMbps), tracks.length, !!handle)
   const plans = tracks.map((lane) => edition(p, span, lane))
   const parts: Blob[] = []
   const target = await handle?.createWritable()

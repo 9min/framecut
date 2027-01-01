@@ -49,6 +49,7 @@ const jobs = group.length
       'match',
       'retime',
       'rate-export',
+      'bitrate',
       'pitch',
       'audio-plan',
       'loudness',
