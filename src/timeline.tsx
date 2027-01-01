@@ -4,7 +4,7 @@ import type { Sequence } from './sequences.ts'
 import { fadeLevel, shapeLevel, setFade, fadeNames } from './fades.ts'
 import { markerGroups, markerIndex } from './markers.ts'
 import { snapOffset } from './snap.ts'
-import { members, trackSelection, type TrackSelection } from './selection.ts'
+import { members, type TrackSelection } from './selection.ts'
 import { stretchAction, stretchBounds, stretchGhost, type Stretch } from './stretch-edge.ts'
 import { Gauge, Link2, Unlink2, ChevronsLeft, ChevronsRight } from 'lucide-react'
 import { transitionNames } from './transitions.ts'
@@ -77,7 +77,7 @@ type Props = {
   head: number
   selected: string
   picked: string[]
-  pick: (keys: string[]) => void
+  pick: (keys: string[] | TrackSelection) => void
   group: (undo?: boolean) => void
   seek: (f: number) => void
   select: (s: string) => void
@@ -172,6 +172,16 @@ const CompactClip = memo(function CompactClip({
 })
 type Bucket = { clips: readonly Clip[]; first: number; last: number }
 const nothing = new Set<string>()
+// Adjacent track selections usually change only the blocks at the edge.
+// Fully selected blocks can keep the same props even when the ID set changes.
+function pickedBlock(block: Bucket, ids: Set<string>) {
+  if (!ids.size) return nothing
+  const on = ids.has(block.clips[0].id)
+  for (let i = 1; i < block.clips.length; i++) {
+    if (ids.has(block.clips[i].id) !== on) return ids
+  }
+  return on ? (true as const) : nothing
+}
 // Keep all keyboard and pointer targets in the overview. Rounding a viewport
 // to small groups avoids reconciling thousands of unmodified clip components.
 function denseRows(sorted: ReadonlyMap<Lane, readonly Clip[]>) {
@@ -200,7 +210,7 @@ const CompactGroup = memo(function CompactGroup({
   delta,
 }: {
   block: Bucket
-  picked: Set<string>
+  picked: Set<string> | true
   muted: boolean
   base: number
   byAsset: ReadonlyMap<string, Asset>
@@ -215,7 +225,7 @@ const CompactGroup = memo(function CompactGroup({
         key={c.id}
         c={move ? { ...c, start: c.start + delta } : c}
         name={byAsset.get(c.visual?.id || c.asset)?.name || c.text}
-        picked={picked.has(c.id)}
+        picked={picked === true || picked.has(c.id)}
         muted={muted || !!c.disabled}
         moving={move}
         base={base}
@@ -634,6 +644,32 @@ export function Timeline({
   }, [zoom, zoomControl])
   const activeIds = useMemo(() => new Set(picked), [picked])
   const [trackDirection, setTrackDirection] = useState<TrackSelection['direction']>()
+  const scroll = useRef<HTMLDivElement>(null),
+    [viewport, setViewport] = useState(900)
+  // Scope the cursor to the hovered clip. Toggling a descendant rule on the
+  // entire timeline otherwise recalculates styles on thousands of nodes.
+  useLayoutEffect(() => {
+    const root = scroll.current
+    if (!trackDirection || !root) return
+    let hovered: Element | null = null
+    function mark(target: Element | null) {
+      if (target === hovered) return
+      hovered?.removeAttribute('data-track-pointer')
+      hovered = target
+      if (hovered && trackDirection) hovered.setAttribute('data-track-pointer', trackDirection)
+    }
+    const over = (e: globalThis.PointerEvent) =>
+      mark(e.target instanceof Element ? e.target.closest('.clip,.lane-area') : null)
+    const reset = () => mark(null)
+    mark(root.querySelector('.clip:hover') ?? root.querySelector('.lane-area:hover'))
+    root.addEventListener('pointerover', over)
+    root.addEventListener('pointerleave', reset)
+    return () => {
+      reset()
+      root.removeEventListener('pointerover', over)
+      root.removeEventListener('pointerleave', reset)
+    }
+  }, [trackDirection])
   const waveforms = useWaveforms(p.assets, p.clips, files)
   const byAsset = useMemo(() => assetIndex(p.assets), [p.assets])
   const micForWave = useMemo(() => {
@@ -649,8 +685,7 @@ export function Timeline({
       return mic
     }
   }, [byAsset])
-  const scroll = useRef<HTMLDivElement>(null),
-    [viewport, setViewport] = useState(900)
+
   const [razor, setRazor] = useState(false)
   const [stretch, setStretch] = useState(false)
   const [ghost, setGhost] = useState<Clip>(),
@@ -787,20 +822,17 @@ export function Timeline({
     if (e.button !== 0) return
     e.stopPropagation()
     if (trackDirection) {
-      pick(
-        trackSelection(
-          p,
-          { direction: trackDirection, clipId: clip.id, lane: e.shiftKey ? clip.lane : undefined },
-          0,
-        ).keys,
-      )
+      pick({ direction: trackDirection, clipId: clip.id, lane: e.shiftKey ? clip.lane : undefined })
       setTrackDirection(undefined)
       return
     }
     const groupIds = members(p, [clip.id]).map((c) => c.id)
     const resize = (mode === 'left' || mode === 'right') && !razor && (stretch || e.ctrlKey || e.metaKey)
     if (!resize && (e.shiftKey || e.ctrlKey || e.metaKey)) {
-      pick(activeIds.has(clip.id) ? picked.filter((k) => !groupIds.includes(k)) : [...groupIds, ...picked])
+      if (activeIds.has(clip.id)) {
+        const remove = new Set(groupIds)
+        pick(picked.filter((k) => !remove.has(k)))
+      } else pick([...groupIds, ...picked])
       return
     }
     const ids = new Set(activeIds.has(clip.id) && mode === 'move' ? picked : groupIds)
@@ -1336,17 +1368,11 @@ export function Timeline({
                   }}
                   onPointerDown={(e) => {
                     if (trackDirection && e.button === 0) {
-                      pick(
-                        trackSelection(
-                          p,
-                          {
-                            direction: trackDirection,
-                            frame: frame(e.clientX),
-                            lane: e.shiftKey ? lane : undefined,
-                          },
-                          0,
-                        ).keys,
-                      )
+                      pick({
+                        direction: trackDirection,
+                        frame: frame(e.clientX),
+                        lane: e.shiftKey ? lane : undefined,
+                      })
                       setTrackDirection(undefined)
                       return
                     }
@@ -1378,7 +1404,7 @@ export function Timeline({
                         {small.map((block) => {
                           const outside = block.last * scale < low || block.first * scale > high
                           if (outside && !(active && block.clips.includes(active.clip))) return null
-                          const selected = block.clips.some((c) => activeIds.has(c.id)) ? activeIds : nothing
+                          const selected = pickedBlock(block, activeIds)
                           const move = selected !== nothing && active?.mode === 'move' && ghost
                           return (
                             <CompactGroup

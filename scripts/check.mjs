@@ -130,6 +130,7 @@ const jobs = group.length
       ...(process.env.FRAMECUT_TEST_WHISPER === '1' ? ['voice'] : []),
       'large',
       'dense-timeline',
+      'dense-selection',
       'dense-markers',
       'marker-list',
       'frame-index',

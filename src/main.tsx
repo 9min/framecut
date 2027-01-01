@@ -57,7 +57,7 @@ import { Meter } from './meter.tsx'
 import { studio } from './studio.ts'
 import peaks from './peaks.json'
 import { SlidersVertical, Scan, Grid3X3 } from 'lucide-react'
-import { clones, members, trackSelection } from './selection.ts'
+import { clones, members, type TrackSelection } from './selection.ts'
 
 import type { Transport } from './commands.ts'
 import { axes, pose } from './motion.ts'
@@ -663,9 +663,10 @@ function App({ s }: { s: Session }) {
       message(e)
     }
   }
-  function pick(keys: string[]) {
-    s.pick(keys)
+  function pick(keys: string[] | TrackSelection) {
+    const frame = s.pick(keys)
     refresh()
+    return frame
   }
   function group(undo = false) {
     if (s.picked.length) act({ type: undo ? 'ungroup' : 'group', ids: s.picked })
@@ -1071,8 +1072,7 @@ function App({ s }: { s: Session }) {
       case 'track_select': {
         if (control.frame !== undefined && control.frame > total)
           throw Error('시퀀스 안의 위치를 선택하세요.')
-        const { keys, frame } = trackSelection(project, control, s.state.head)
-        pick(keys)
+        const frame = pick(control)
         return { frame, total: s.picked.length, selectedIds: s.picked.slice(0, 100) }
       }
       case 'seek':

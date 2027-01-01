@@ -1,8 +1,28 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { blank } from '../src/model.ts'
-import { trackSelection } from '../src/selection.ts'
+import { trackSelection, selected, members } from '../src/selection.ts'
 import { transport } from '../src/commands.ts'
+
+test('sparse and dense sets preserve input priority and original order of all companions', () => {
+  const p = {
+    clips: Array.from({ length: 9000 }, (_, i) => ({
+      id: 'c' + i,
+      group: i % 5 === 0 ? undefined : 'g' + (i % 31),
+    })),
+  }
+  for (const n of [0, 1, 2, 30, 64, 257, 4000, 9000]) {
+    const ids = Array.from({ length: n }, (_, i) => 'c' + ((i * 2039 + 7) % 9000))
+    if (n > 1) ids.push('stale', ids[0])
+    const chosen = new Set(ids)
+    const groups = new Set(p.clips.filter((c) => chosen.has(c.id) && c.group).map((c) => c.group))
+    const expected = p.clips.filter((c) => chosen.has(c.id) || groups.has(c.group))
+    const valid = new Set(expected.map((c) => c.id))
+    const ordered = [...new Set([...ids.filter((id) => valid.has(id)), ...valid])]
+    assert.deepEqual(members(p, ids), expected)
+    assert.deepEqual(selected(p, ids), ordered)
+  }
+})
 
 function sequence() {
   return {

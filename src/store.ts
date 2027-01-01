@@ -1,5 +1,5 @@
 import { reconnectExits } from './transitions.ts'
-import { selected } from './selection.ts'
+import { selected, trackSelection, type TrackSelection } from './selection.ts'
 import { openDB } from 'idb'
 import { type Project, blank, validate, demo, duration, edit, type Action } from './model.ts'
 import type { Sources } from './media.ts'
@@ -217,9 +217,13 @@ export class Session {
   get picked() {
     return this.state.picked ?? (this.state.selection ? [this.state.selection] : [])
   }
-  pick(keys: string[]) {
-    const picked = selected(this.state.project, keys)
+  pick(input: string[] | TrackSelection) {
+    const { project, head } = this.state
+    const { keys: picked, frame } = Array.isArray(input)
+      ? { keys: selected(project, input), frame: head }
+      : trackSelection(project, input, head)
     this.state = { ...this.state, picked, selection: picked[0] || '' }
+    return frame
   }
   setView(head: number, selection?: string) {
     this.state = { ...this.state, head }

@@ -4,6 +4,7 @@ if (
   ![
     'large',
     'dense-markers',
+    'dense-selection',
     'gestures',
     'multicam-dense',
     'retained',

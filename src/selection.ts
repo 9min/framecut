@@ -11,15 +11,36 @@ export type BatchEdit = Targets &
     | { type: 'tag'; color: 'mint' | 'blue' | 'pink' | 'orange' | 'purple' | 'none' }
   )
 export function members(p: Project, ids: string[]) {
-  const chosen = new Set(ids)
-  const groups = new Set(p.clips.flatMap((c) => (chosen.has(c.id) && c.group ? [c.group] : [])))
+  if (!ids.length) return []
+  if (ids.length === 1) {
+    const c = p.clips.find((clip) => clip.id === ids[0])
+    if (!c) return []
+    return c.group ? p.clips.filter((clip) => clip.group === c.group) : [c]
+  }
+  const chosen = new Set(ids),
+    groups = new Set<string>()
+  for (const c of p.clips) if (c.group && chosen.has(c.id)) groups.add(c.group)
   return p.clips.filter((c) => chosen.has(c.id) || (c.group && groups.has(c.group)))
 }
 export function selected(p: Project, keys: string[]) {
   if (!keys.length) return []
-  const all = members(p, keys)
-  const seen = new Set(all.map((c) => c.id))
-  return Array.from(new Set([...keys.filter((k) => seen.has(k)), ...seen]))
+  // Keep the explicit order, including the anchor, then add the remaining
+  // group members in project order. Drop stale IDs after an edit or undo.
+  const wanted = new Map<string, boolean>()
+  for (const k of keys) wanted.set(k, false)
+  const groups = new Set<string>()
+  for (const c of p.clips) {
+    if (!wanted.has(c.id)) continue
+    wanted.set(c.id, true)
+    if (c.group) groups.add(c.group)
+  }
+  const result: string[] = []
+  for (const [id, found] of wanted) if (found) result.push(id)
+  if (groups.size)
+    for (const c of p.clips) {
+      if (c.group && groups.has(c.group) && !wanted.has(c.id)) result.push(c.id)
+    }
+  return result
 }
 const finish = (c: Clip) => c.start + c.len
 const uid = () => crypto.randomUUID()

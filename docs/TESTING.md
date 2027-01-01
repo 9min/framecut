@@ -148,6 +148,8 @@ node scripts/verify_release.mjs local
 | 두 버전에서 1시간 시퀀스의 12,000개 마커 표시, 확대 지연 비교 | `BASE_REF=a3bce9d RUN=marks npm run bench:recheck -- dense-markers` |
 | 마커 목록 범위 이동, 간격 정리, 위치 충돌과 실행 취소, MCP | `RUN=markers npm run test:browser -- marker-list dense-markers mcp` |
 | 5시간 135,000개 마커의 표시, 키보드 이동, 확대와 6px 오차에서 맞춤 | `RUN=marks npm run test:browser -- dense-markers navigation gestures` |
+| 9,000컷에서 이전 클립 선택 30회, 한 트랙과 연결된 오디오 2,800개 | `RUN=select npm run test:browser -- dense-selection track-select` |
+| 같은 클립으로 포인터 입력부터 다음 화면 콜백까지 두 버전 비교 | `BASE_REF=adbaf7d RUN=select npm run bench:recheck -- dense-selection` |
 | 1시간 5트랙 9,000컷에서 확대, 키보드 포커스, 다중 선택, 드래그와 취소 | `RUN=dense npm run test:browser -- dense-timeline large group` |
 | 중첩 시퀀스 경계 전환 5종, 30·60fps와 겹친 내부 레이어 색상·음향, 펼치기 보호 | `RUN=seams npm run test:browser -- nested-transition transition unpack` |
 | 9,000클립에서 480회 탐색과 MP4 두 편의 전환 전후 픽셀 비교 | `RUN=seek npm run test:browser -- frame-index large sequence-layers transition` |
