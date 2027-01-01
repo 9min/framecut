@@ -1,8 +1,9 @@
 import { stop, type Asset, type Clip, type Lane, type Project } from './model.ts'
+import type { SequenceLevel } from './sequence-levels.ts'
 import { childProject } from './sequences.ts'
 import { activeBus, channelGains } from './mixer.ts'
 
-type Entry = { clip: Clip; asset: Asset; rank: number; nestedGain?: [number, number] }
+type Entry = { clip: Clip; asset: Asset; rank: number; level?: SequenceLevel; nestedGain?: [number, number] }
 
 // One forward pass per playback, export or analysis job. Sorting start events
 // only changes lookup order, never the order of floating-point additions.
@@ -13,12 +14,22 @@ export function audioPlan(p: Project, first: number, last: number) {
   const starts: Entry[] = []
   // Project only the audible source intervals of each nested instance.
   // Keep the leaf's original keyframe clock and batch size at every depth.
-  const addChild = (parent: Project, c: Clip, shift: number, left: number, right: number, l = 1, r = 1) => {
+  const addChild = (
+    parent: Project,
+    c: Clip,
+    shift: number,
+    left: number,
+    right: number,
+    l = 1,
+    r = 1,
+    parentLevel?: SequenceLevel,
+  ) => {
     const seq = parent.sequences?.find((s) => s.id === c.sequence)
     if (!seq) return
     const [gl, gr] = channelGains(parent, c)
     const child = childProject(parent, seq)
     const base = shift + c.start - c.offset
+    const level = c.fadeIn || c.fadeOut || c.volume ? { clip: c, base, parent: parentLevel } : parentLevel
     for (const x of child.clips) {
       const start = Math.max(left, x.start + base),
         end = Math.min(right, stop(x) + base)
@@ -34,7 +45,7 @@ export function audioPlan(p: Project, first: number, last: number) {
       )
         continue
       if (x.sequence) {
-        addChild(child, x, base, start, end, l * gl, r * gr)
+        addChild(child, x, base, start, end, l * gl, r * gr, level)
         continue
       }
       const asset = assets.get(x.asset)
@@ -48,7 +59,7 @@ export function audioPlan(p: Project, first: number, last: number) {
         offset: x.offset + start - base - x.start,
         len: end - start,
       }
-      starts.push({ clip, asset, rank, nestedGain: [l * gl * ll, r * gr * rr] })
+      starts.push({ clip, asset, rank, level, nestedGain: [l * gl * ll, r * gr * rr] })
     }
   }
   if (assets.size)

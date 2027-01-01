@@ -150,6 +150,87 @@ export function Inspector({
       </div>
     )
   }
+  const audioControls = (src?.hasSound || seq) && (
+    <section>
+      {header('오디오', AudioLines, {
+        muted: false,
+        gain: 0,
+        volume: undefined,
+        fadeIn: undefined,
+        fadeOut: undefined,
+      })}
+      {!fold.includes('오디오') && (
+        <>
+          {seq && <p className="seq-sound">같은 시퀀스의 다른 컷에는 영향을 주지 않습니다.</p>}
+          {slider('gain', '음량', -60, 12, 'dB', 0)}
+          <div className="audio-actions">
+            <Icon
+              icon={c.muted ? VolumeX : Volume2}
+              label={seq ? '시퀀스 음소거' : '클립 음소거'}
+              active={c.muted}
+              onClick={() => patch({ muted: !c.muted })}
+            >
+              음소거
+            </Icon>
+            {!seq && !isAudio && c.clock?.from !== 0 && (
+              <button
+                className="secondary detach-audio"
+                title={
+                  c.muted
+                    ? '영상의 내장 소리가 꺼져 있습니다.'
+                    : '소리를 별도 트랙에 놓고 영상의 내장 소리를 끕니다.'
+                }
+                disabled={locked || c.muted}
+                onClick={() => dispatch({ type: 'detachAudio', id: c.id })}
+              >
+                <Split size={14} />
+                오디오 분리
+              </button>
+            )}
+          </div>
+          {!seq && c.clock?.from !== 0 && (
+            <AudioPairPanel key={'pair:' + c.id} p={p} first={item!} act={dispatch} />
+          )}
+          {!seq && c.clock?.from !== 0 && (
+            <div className="audio-tools">
+              <button
+                className="secondary peak-button"
+                disabled={locked || c.muted || c.disabled}
+                onClick={normalize}
+              >
+                <AudioLines size={14} />
+                피크 정규화
+              </button>
+              <button
+                className="secondary peak-button"
+                disabled={locked || c.muted || c.disabled}
+                onClick={duck}
+              >
+                자동 덕킹
+              </button>
+            </div>
+          )}
+          {c.clock?.from !== 0 && <VolumeUI key={c.id} c={c} head={head} seek={seek} dispatch={dispatch} />}
+          {(['in', 'out'] as const).map((side) => {
+            const name = side === 'in' ? '페이드 인' : '페이드 아웃'
+            return (
+              <div key={side} className="property">
+                <span>{name}</span>
+                <NumberBox
+                  label={name + ' 초'}
+                  min={0}
+                  max={c.len / FPS}
+                  unit="초"
+                  value={+(visibleFade(c, side) / FPS).toFixed(3)}
+                  change={(n) => dispatch({ type: 'fade', id: c.id, side, frames: Math.round(n * FPS) })}
+                />
+              </div>
+            )
+          })}
+        </>
+      )}
+    </section>
+  )
   const info = seq
     ? seq.name
     : c.adjustment
@@ -225,18 +306,7 @@ export function Inspector({
               >
                 <Copy size={15} /> 독립 사본 만들기
               </button>
-              <section>
-                <div className="property">
-                  <span>음소거</span>
-                  <Icon
-                    label="시퀀스 음소거"
-                    active={c.muted}
-                    icon={c.muted ? VolumeX : Volume2}
-                    onClick={() => patch({ muted: !c.muted })}
-                  />
-                </div>
-                {slider('gain', '음량', -60, 12, 'dB', 0)}
-              </section>
+              {audioControls}
             </>
           )}
           {!isAudio && src?.kind === 'video' && !c.clock && (
@@ -339,90 +409,7 @@ export function Inspector({
               </section>
             </>
           )}
-          {src?.hasSound && (
-            <section>
-              {header('오디오', AudioLines, {
-                muted: false,
-                gain: 0,
-                volume: undefined,
-                fadeIn: undefined,
-                fadeOut: undefined,
-              })}
-              {!fold.includes('오디오') && (
-                <>
-                  {slider('gain', '음량', -60, 12, 'dB', 0)}
-                  <div className="audio-actions">
-                    <Icon
-                      icon={c.muted ? VolumeX : Volume2}
-                      label="클립 음소거"
-                      active={c.muted}
-                      onClick={() => patch({ muted: !c.muted })}
-                    >
-                      음소거
-                    </Icon>
-                    {!isAudio && c.clock?.from !== 0 && (
-                      <button
-                        className="secondary detach-audio"
-                        title={
-                          c.muted
-                            ? '영상의 내장 소리가 꺼져 있습니다.'
-                            : '소리를 별도 트랙에 놓고 영상의 내장 소리를 끕니다.'
-                        }
-                        disabled={locked || c.muted}
-                        onClick={() => dispatch({ type: 'detachAudio', id: c.id })}
-                      >
-                        <Split size={14} />
-                        오디오 분리
-                      </button>
-                    )}
-                  </div>
-                  {c.clock?.from !== 0 && (
-                    <AudioPairPanel key={'pair:' + c.id} p={p} first={item!} act={dispatch} />
-                  )}
-                  {c.clock?.from !== 0 && (
-                    <div className="audio-tools">
-                      <button
-                        className="secondary peak-button"
-                        disabled={locked || c.muted || c.disabled}
-                        onClick={normalize}
-                      >
-                        <AudioLines size={14} />
-                        피크 정규화
-                      </button>
-                      <button
-                        className="secondary peak-button"
-                        disabled={locked || c.muted || c.disabled}
-                        onClick={duck}
-                      >
-                        자동 덕킹
-                      </button>
-                    </div>
-                  )}
-                  {c.clock?.from !== 0 && (
-                    <VolumeUI key={c.id} c={c} head={head} seek={seek} dispatch={dispatch} />
-                  )}
-                  {(['in', 'out'] as const).map((side) => {
-                    const name = side === 'in' ? '페이드 인' : '페이드 아웃'
-                    return (
-                      <div key={side} className="property">
-                        <span>{name}</span>
-                        <NumberBox
-                          label={name + ' 초'}
-                          min={0}
-                          max={c.len / FPS}
-                          unit="초"
-                          value={+(visibleFade(c, side) / FPS).toFixed(3)}
-                          change={(n) =>
-                            dispatch({ type: 'fade', id: c.id, side, frames: Math.round(n * FPS) })
-                          }
-                        />
-                      </div>
-                    )
-                  })}
-                </>
-              )}
-            </section>
-          )}
+          {!seq && audioControls}
           {!c.adjustment && !isAudio && !isText && (
             <section>
               {header('색상 조정', Sun, { brightness: 100, contrast: 100, saturation: 100 })}

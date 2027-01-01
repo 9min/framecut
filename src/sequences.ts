@@ -44,12 +44,9 @@ export function checkSequenceClip(p: Project, c: Clip, targets: Set<string>) {
     targets.has(c.id) ||
     c.offset + c.len > seq.frames ||
     typeof c.text !== 'string' ||
-    !c.text.trim() ||
-    c.fadeIn ||
-    c.fadeOut ||
-    c.volume
+    !c.text.trim()
   )
-    throw Error('중첩 시퀀스의 길이·트랙을 확인하세요. 배속, 전환과 음향 키는 내부 클립에서 편집하세요.')
+    throw Error('중첩 시퀀스의 길이·트랙을 확인하세요. 배속과 전환은 내부 클립에서 편집하세요.')
 }
 export function validateSequences(p: Project, verify: (q: Project) => void) {
   if (!p.sequences && !p.focus) return

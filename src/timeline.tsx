@@ -1,4 +1,5 @@
 import type { Sequence } from './sequences.ts'
+import { fadeLevel } from './fades.ts'
 import { snapOffset } from './snap.ts'
 import { members } from './selection.ts'
 import { Link2, Unlink2, ChevronsRight } from 'lucide-react'
@@ -169,6 +170,36 @@ function strip(a: Asset, c: Clip, width: number, low: number, high: number) {
     )
   })
 }
+// The line shows this placement's own gain, not the waveform of its child mix.
+const PlacementCurve = memo(function PlacementCurve({ c }: { c: Clip }) {
+  const start = c.offset,
+    end = start + c.len
+  const frames = new Set([start, end])
+  for (const point of c.volume ?? []) if (point.frame > start && point.frame < end) frames.add(point.frame)
+  for (const fade of [c.fadeIn, c.fadeOut]) {
+    if (!fade || fade.b <= start || fade.a >= end) continue
+    const left = Math.max(start, fade.a),
+      right = Math.min(end, fade.b)
+    for (let i = 0; i <= 32; i++) frames.add(left + ((right - left) * i) / 32)
+  }
+  const points = [...frames]
+    .sort((a, b) => a - b)
+    .map((f) => {
+      const db = clamp(20 * Math.log10(Math.max(fadeLevel(c, f), 1e-8)) + c.gain, -60, 12)
+      return f - start + ',' + (4 + ((12 - db) * 56) / 72).toFixed(2)
+    })
+  return (
+    <svg
+      className="placement-curve"
+      role="img"
+      aria-label="배치 음량 곡선"
+      viewBox={'0 0 ' + c.len + ' 64'}
+      preserveAspectRatio="none"
+    >
+      <polyline vectorEffect="non-scaling-stroke" points={points.join(' ')} />
+    </svg>
+  )
+})
 const SequenceOverview = memo(function SequenceOverview({ seq, c }: { seq: Sequence; c: Clip }) {
   const rows = new Map(
     [...new Set(seq.clips.map((x) => x.lane))]
@@ -288,6 +319,7 @@ const DetailedClip = memo(function DetailedClip({
         )}
       </span>
       {seq && <SequenceOverview c={c} seq={seq} />}
+      {seq && !c.muted && (c.volume || c.fadeIn || c.fadeOut || c.gain !== 0) && <PlacementCurve c={c} />}
       {!isAudio(lane) && a?.strip && (
         <div className="strip">{strip(a, c, width, low - c.start * scale, high - c.start * scale)}</div>
       )}

@@ -383,7 +383,7 @@ export function parseCommands(
           불투명도: 'opacity',
         } as Record<string, string>
       )[property[2]]
-      if (key === 'gain' && !q.assets.find((x) => x.id === c.asset)?.hasSound)
+      if (key === 'gain' && !c.sequence && !q.assets.find((x) => x.id === c.asset)?.hasSound)
         throw Error('소리가 있는 클립을 선택하세요.')
       if (key !== 'gain' && isAudioTrack(c.lane)) throw Error('영상 클립을 선택하세요.')
       op =

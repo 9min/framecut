@@ -2,6 +2,7 @@ import { isAudio, isVideo, layout, isText, textRows } from './tracks.ts'
 import { ColorPipeline, clipShape } from './color-pipeline.ts'
 import { titlePaint } from './titles.ts'
 import { childProject } from './sequences.ts'
+import { SequenceLevels } from './sequence-levels.ts'
 import { audioPlan } from './audio-plan.ts'
 import { seams, type Seam } from './transitions.ts'
 import { pictureTime, sampleMargin } from './retime.ts'
@@ -470,6 +471,7 @@ export async function* mix(
 ) {
   const readers = new Map<string, Reader>()
   const cache = new Map<string, PitchBuffer>()
+  let levels: SequenceLevels | undefined
   let left = new Float32Array(0),
     right = new Float32Array(0)
   try {
@@ -477,10 +479,11 @@ export async function* mix(
       const next = Math.min(end, f + 6),
         n = (next - f) * SPF
       const samples = new Float32Array(n * 2)
-      for (const { clip: c, asset, gain } of plan.block(f, next)) {
+      for (const { clip: c, asset, gain, level: node } of plan.block(f, next)) {
+        const envelope = node ? (levels ??= new SequenceLevels()).block(node, f, n) : undefined
         if (c.clock) {
           const src = await bank.get(asset)
-          await timedAudio(c, src.audio!, src.origin, f, next, samples, gain, cache)
+          await timedAudio(c, src.audio!, src.origin, f, next, samples, gain, cache, envelope)
           if (stop(c) <= next) cache.delete(c.id)
           continue
         }
@@ -518,7 +521,9 @@ export async function* mix(
             const native = a.sampleRate === SR
             for (let i = lo; i < hi; i++) {
               const dest = (i - f * SPF) * 2
-              const level = animated ? fadeLevel(c, i / SPF - c.start + c.offset) : 1
+              const level =
+                (animated ? fadeLevel(c, i / SPF - c.start + c.offset) : 1) *
+                (envelope ? envelope[i - f * SPF] : 1)
               if (native) {
                 samples[dest] += gain[0] * level * left[i - begin]
                 samples[dest + 1] += gain[1] * level * other[i - begin]

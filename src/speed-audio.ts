@@ -15,6 +15,7 @@ export async function timedAudio(
   out: Float32Array,
   gain: [number, number],
   cache: Map<string, PitchBuffer>,
+  envelope?: Float64Array,
 ) {
   const first = Math.max(from, c.start),
     last = Math.min(end, c.start + c.len)
@@ -35,7 +36,7 @@ export async function timedAudio(
       const end = Math.min(b * SPF, start + pcm.length / 2)
       for (; pos < end; pos++) {
         const index = ((first - from) * SPF + pos - a * SPF) * 2
-        const level = withGain ? fadeLevel(c, pos / SPF) : 1
+        const level = (withGain ? fadeLevel(c, pos / SPF) : 1) * (envelope ? envelope[index / 2] : 1)
         out[index] += pcm[(pos - start) * 2] * gain[0] * level
         out[index + 1] += pcm[(pos - start) * 2 + 1] * gain[1] * level
       }
@@ -52,7 +53,7 @@ export async function timedAudio(
     const t = a + i / SPF
     const x = Math.max(0, sourceTime(c, t) * SPF - begin - (reverse ? 1 : 0)),
       j = Math.floor(x)
-    const level = withGain ? fadeLevel(c, t) : 1
+    const level = (withGain ? fadeLevel(c, t) : 1) * (envelope ? envelope[(first - from) * SPF + i] : 1)
     for (let ch = 0; ch < 2; ch++) {
       const v = pcm[j * 2 + ch]
       out[((first - from) * SPF + i) * 2 + ch] +=

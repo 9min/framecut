@@ -549,6 +549,39 @@ try {
   assert.equal(timing.operations[0].id, music.id)
   assert.ok(timing.operations[0].points.some((k) => k.db === -10))
   assert.equal((await invoke('editor_context')).revision, updated.revision)
+  const wrap = await invoke('edit_preview', {
+    projectId,
+    revision: updated.revision,
+    operations: [{ type: 'nest', ids: [music.id], name: '현장음' }],
+  })
+  await confirm('edit_apply', {
+    projectId,
+    revision: updated.revision,
+    previewId: wrap.previewId,
+    requestId: 'test-group',
+  })
+  const grouped = await invoke('editor_context')
+  const entry = grouped.clips.find((x) => x.sequence && x.text === '현장음')
+  assert.ok(entry)
+  const envelope = await invoke('edit_preview', {
+    projectId,
+    revision: grouped.revision,
+    operations: [
+      { type: 'fade', id: entry.id, side: 'in', frames: 9 },
+      { type: 'volume', id: entry.id, points: [{ frame: entry.start + 1, db: -4.5 }] },
+    ],
+  })
+  await confirm('edit_apply', {
+    projectId,
+    revision: grouped.revision,
+    previewId: envelope.previewId,
+    requestId: 'test-levels',
+  })
+  const audible = await invoke('editor_context')
+  const withLevels = audible.clips.find((x) => x.id === entry.id)
+  assert.deepEqual(withLevels.volume, [{ frame: 1, db: -4.5 }])
+  assert.deepEqual(withLevels.fadeIn, { a: 0, b: 9 })
+  assert.equal(audible.frames, updated.frames)
   await btn('MCP 연결').click()
   await btn('연결 해제').click()
   await page.getByText('연결 해제됨').waitFor()

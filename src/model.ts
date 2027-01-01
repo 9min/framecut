@@ -375,7 +375,7 @@ function validateTimeline(p: Project) {
     checkVolume(c.volume)
     if (c.volume)
       guard(
-        assets.get(c.asset)?.hasSound && c.clock?.from !== 0,
+        (!!c.sequence || assets.get(c.asset)?.hasSound) && c.clock?.from !== 0,
         '소리가 있는 클립에만 음량 키프레임을 설정할 수 있습니다.',
       )
     checkFade(c.fadeIn)
@@ -552,7 +552,7 @@ export function edit(p: Project, a: Action): Project {
     case 'volume': {
       const c = find(a.id)
       guard(
-        p.assets.find((src) => src.id === c.asset)?.hasSound && c.clock?.from !== 0,
+        (!!c.sequence || p.assets.find((src) => src.id === c.asset)?.hasSound) && c.clock?.from !== 0,
         '음향이 있는 클립을 선택하세요.',
       )
       update(c, { volume: volumeEdit(c, a) })
@@ -560,7 +560,10 @@ export function edit(p: Project, a: Action): Project {
     }
     case 'fade': {
       const c = find(a.id)
-      guard(p.assets.find((src) => src.id === c.asset)?.hasSound, '음향이 있는 클립을 선택하세요.')
+      guard(
+        !!c.sequence || p.assets.find((src) => src.id === c.asset)?.hasSound,
+        '음향이 있는 클립을 선택하세요.',
+      )
       update(c, setFade(c, a))
       break
     }

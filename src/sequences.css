@@ -83,3 +83,15 @@
   fill: #c5ddff80;
   overflow: hidden;
 }
+
+.placement-curve {
+  position: absolute;
+  inset: 24px 0 5px;
+  height: calc(100% - 29px);
+  width: 100%;
+  fill: none;
+  stroke: #ffe39b;
+  stroke-width: 1.8;
+  pointer-events: none;
+  background: #14223752;
+}

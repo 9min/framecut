@@ -30,7 +30,7 @@ export function eligible(p: Project, c: Clip, field: Field) {
     case 'audio':
     case 'volume':
     case 'fades':
-      return c.clock?.from !== 0 && !!p.assets.find((x) => x.id === c.asset)?.hasSound
+      return c.clock?.from !== 0 && (!!c.sequence || !!p.assets.find((x) => x.id === c.asset)?.hasSound)
     case 'title':
       return isText(c.lane)
     default:
