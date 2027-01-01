@@ -108,10 +108,8 @@ export function useProxies(
       const bank = (cache.current = new Bank())
       bank.files = next
       engine.bank.proxy = cache.enabled ? bank : undefined
-      if (!engine.running) {
-        previous.dispose()
-        if (!wait || late) refreshFrame.current()
-      } else engine.bank.retired.push(previous)
+      engine.bank.retirePreview(previous)
+      if (!engine.running && (!wait || late)) refreshFrame.current()
       repaint((n) => n + 1)
     }
     const read = load().catch(() => {})
@@ -144,7 +142,7 @@ export function useProxies(
   useEffect(
     () => () => {
       batch.cancel()
-      cache.current.dispose()
+      engine.bank.retirePreview(cache.current)
     },
     [],
   )

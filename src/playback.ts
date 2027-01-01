@@ -55,7 +55,6 @@ export class Monitor {
     }
   }
   halt() {
-    this.bank.clearRetired()
     this.running = false
     this.seq++
     this.pending = undefined
@@ -82,6 +81,7 @@ export class Monitor {
     while (this.pending) {
       const { p, f, seq, at } = this.pending
       this.pending = undefined
+      const release = this.bank.holdPreview()
       try {
         for await (const picture of frames(p, this.bank, f, f + 1)) {
           if (seq === this.seq) {
@@ -92,6 +92,8 @@ export class Monitor {
         }
       } catch (e) {
         if (seq === this.seq) this.onError(String(e))
+      } finally {
+        release()
       }
     }
     this.seeking = false
@@ -144,11 +146,13 @@ export class Monitor {
     let fading: { queue: PlayQueue; until: number } | undefined
     let latest: Revision | undefined
     this.needsRefresh = () => !!preparing || !!armed
+    const release = this.bank.holdPreview()
     this.clean = () => {
       active.close()
       preparing?.close()
       armed?.queue.close()
       fading?.queue.close()
+      release()
       latest = undefined
     }
     try {

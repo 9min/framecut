@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Activity, TriangleAlert, X } from 'lucide-react'
 import { tc } from './model.ts'
+import type { useProxies } from './proxy.tsx'
 import type { Monitor } from './playback.ts'
 import './playback-health.css'
 
@@ -12,6 +13,8 @@ export function playbackReport(engine: Monitor, id: string) {
 }
 
 type Props = {
+  proxies: ReturnType<typeof useProxies>['manager']
+  manageProxies: () => void
   engine: Monitor
   id: string
   playing: boolean
@@ -21,7 +24,17 @@ type Props = {
   seek: (n: number) => void
 }
 
-export function PlaybackHealth({ engine, id, playing, quality, total, resize, seek }: Props) {
+export function PlaybackHealth({
+  engine,
+  id,
+  playing,
+  quality,
+  total,
+  resize,
+  seek,
+  proxies,
+  manageProxies,
+}: Props) {
   const [open, setOpen] = useState(false)
   const [, refresh] = useState(0)
   const root = useRef<HTMLDivElement>(null)
@@ -132,6 +145,18 @@ export function PlaybackHealth({ engine, id, playing, quality, total, resize, se
             </>
           ) : (
             <p>재생하면 프레임 누락과 오디오 예약 지연을 여기에서 확인할 수 있습니다.</p>
+          )}
+          {!!proxies.assets.length && (
+            <button
+              className="playback-action"
+              onClick={() => {
+                close()
+                manageProxies()
+              }}
+            >
+              프록시 관리 · {proxies.assets.filter((a) => proxies.ready[a.id]).length} /{' '}
+              {proxies.assets.length} 준비됨
+            </button>
           )}
         </section>
       )}

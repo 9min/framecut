@@ -33,8 +33,21 @@ export class Bank {
       return this.get(a)
     })
   }
-  clearRetired() {
-    for (const bank of this.retired.splice(0)) bank.dispose()
+  // The timeline and multicam monitor share proxy inputs. A change of
+  // cache must leave readers of the old files alive until their queues stop.
+  private readers = 0
+  holdPreview() {
+    this.readers++
+    let released = false
+    return () => {
+      if (released) return
+      released = true
+      if (--this.readers === 0) for (const bank of this.retired.splice(0)) bank.dispose()
+    }
+  }
+  retirePreview(previous: Bank) {
+    if (this.readers) this.retired.push(previous)
+    else previous.dispose()
   }
   map = new Map<string, Promise<Source>>()
   files: Sources = {}

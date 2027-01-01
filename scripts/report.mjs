@@ -21,6 +21,8 @@ const total = (key) => results.reduce((s, r) => s + r[key], 0)
 const pairs = proxy.before.samples.map((ms, i) => [ms, proxy.after.samples[i]])
 const max = Math.ceil(Math.max(...pairs.flat()) / 50) * 50
 const labels = {
+  'live-uhd': '두 UHD 프록시의 트랙 전환·화면 번호와 클릭음',
+  'proxy-multicam': '멀티캠 재생 중 프록시 교체와 자원 정리',
   'proxy-batch': '4K 프록시 일괄 생성·중지와 복원',
   inspector: '접힌 속성 패널과 키보드 입력 유지',
   'duck-captions': '대사 자막 기준 덕킹·WAV 검증',

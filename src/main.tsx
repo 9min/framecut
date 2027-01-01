@@ -1282,6 +1282,8 @@ function App({ s }: { s: Session }) {
             <PlaybackHealth
               key={project.id}
               engine={engine}
+              proxies={proxies.manager}
+              manageProxies={() => open('proxy')}
               id={project.id}
               playing={playing}
               quality={quality}
