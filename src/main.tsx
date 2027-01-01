@@ -236,7 +236,7 @@ function App({ s }: { s: Session }) {
   const archiveFile = useRef<HTMLInputElement>(null)
   const [take, setTake] = useState<Take>()
   const marks = useRef(new Map<string, Span>())
-  const [sourceView, setSourceView] = useState<{ asset: Asset; match?: Match }>()
+  const [sourceView, setSourceView] = useState<{ asset: Asset; match?: Match; colorFrame?: number }>()
   const sample = sourceView?.asset
   function setSample(asset?: Asset, match?: Match) {
     setSourceView(asset ? { asset, match } : undefined)
@@ -1097,13 +1097,21 @@ function App({ s }: { s: Session }) {
         const asset = project.assets.find((a) => a.id === control.asset)
         if (!asset) throw Error('미디어를 찾을 수 없습니다.')
         const span = control.span
+        const colorFrame = control.colorFrame
+        if (
+          colorFrame !== undefined &&
+          (asset.kind === 'audio' ||
+            colorFrame >= asset.frames ||
+            (asset.kind === 'image' && colorFrame !== 0))
+        )
+          throw Error('원본 색 보정을 확인할 영상 프레임이나 사진의 0번 프레임을 선택하세요.')
         if (span) {
           if (asset.kind === 'image' || span.b <= span.a || span.b > asset.frames)
             throw Error('유효한 원본 구간을 지정하세요.')
           marks.current.set(asset.id, span)
         }
         pause()
-        setSample(asset)
+        setSourceView({ asset, colorFrame })
         return { awaitingSelection: true }
       }
       case 'transcribe':
@@ -2031,6 +2039,19 @@ function App({ s }: { s: Session }) {
       )}
       {sample && (
         <AssetModal
+          project={project}
+          initialColorFrame={sourceView.colorFrame}
+          commitColor={(next) => {
+            if (s.state.project !== project)
+              throw Error('작업 중 프로젝트가 바뀌었습니다. 원본을 다시 선택하세요.')
+            pause()
+            setTemp(undefined)
+            s.commit(next, selection, head)
+            setSample(
+              next.assets.find((a) => a.id === sample.id),
+              sourceView.match,
+            )
+          }}
           match={sourceView.match}
           swap={
             item?.asset &&

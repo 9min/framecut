@@ -211,7 +211,12 @@ export function describeView(c: Transport, p: Project, head: number): string {
       const asset = p.assets.find((a) => a.id === c.asset)
       if (!asset) throw Error('지정한 미디어를 찾을 수 없습니다.')
       if (c.type === 'open_source')
-        return '소스 모니터 · ' + asset.name + (c.span ? '\n원본 구간 ' + span(c.span.a, c.span.b) : '')
+        return (
+          '소스 모니터 · ' +
+          asset.name +
+          (c.colorFrame !== undefined ? ' · 원본 색 보정 ' + tc(c.colorFrame) : '') +
+          (c.span ? '\n원본 구간 ' + span(c.span.a, c.span.b) : '')
+        )
       const uses = sourceUses(p, c.asset, c.sourceFrame)
       const offset = c.offset ?? 0
       return [

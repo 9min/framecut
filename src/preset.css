@@ -149,6 +149,14 @@ dialog:has(.preset-work) {
   margin-left: auto;
   color: var(--mint);
 }
+.raw-comparison {
+  margin-left: auto;
+}
+.preset-work input.raw-frame {
+  width: 100%;
+  accent-color: var(--mint);
+  margin: 0;
+}
 .preset-image {
   display: grid;
   place-items: center;

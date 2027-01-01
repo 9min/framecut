@@ -503,6 +503,19 @@ try {
   assert.equal(await page.getByLabel('원본 시작 프레임').inputValue(), '30')
   assert.equal(await page.getByLabel('원본 끝 프레임').inputValue(), '90')
   await btn('닫기').click()
+  await invoke(
+    'editor_transport',
+    { ...scope, control: { type: 'open_source', asset, colorFrame: 300 } },
+    true,
+  )
+  await command({ type: 'open_source', asset, colorFrame: 59 })
+  const panel = page.getByRole('dialog', { name: '원본 색 보정', exact: true })
+  await panel.getByText('원본 · 00:00:01:29').waitFor()
+  assert.equal(await panel.getByLabel('원본 보정 위치').inputValue(), '59')
+  await panel.getByRole('button', { name: '닫기', exact: true }).click()
+  assert.equal(await page.getByLabel('원본 시작 프레임').inputValue(), '30')
+  assert.equal(await page.getByLabel('원본 끝 프레임').inputValue(), '90')
+  await btn('닫기').click()
   const match = await command({ type: 'match_frame', frame: 124, clipId: ctx.clips[0].id })
   assert.equal(match.sourceFrame, 124)
   assert.equal(match.asset, asset)

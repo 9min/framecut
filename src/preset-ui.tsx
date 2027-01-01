@@ -10,7 +10,7 @@ import {
   Plus,
   Trash2,
 } from 'lucide-react'
-import { at, edit, tc, type Project } from './model.ts'
+import { blank, clip, at, edit, tc, type Project } from './model.ts'
 import { pictureId, sourceScope } from './source-color.ts'
 import { isVideo } from './tracks.ts'
 import { members } from './selection.ts'
@@ -77,19 +77,25 @@ function Preview({ p, files, frame, title }: { p: Project; files: Sources; frame
 }
 type Props = {
   p: Project
+  originalId?: string
   ids: string[]
   head: number
   files: Sources
   commit: (p: Project) => void
   close: () => void
 }
-export function ColorPresetDialog({ p, ids, head, files, commit, close }: Props) {
+export function ColorPresetDialog({ p, ids, head, files, commit, close, originalId }: Props) {
+  const raw = originalId ? p.assets.find((a) => a.id === originalId) : undefined
+  const [position, move] = useState(head)
+  const [ungraded, compare] = useState(false)
   const targets = useMemo(
     () =>
-      members(p, ids)
-        .filter((c) => isVideo(c.lane))
-        .sort((a, b) => a.start - b.start),
-    [p, ids],
+      raw
+        ? [clip(raw, 0)]
+        : members(p, ids)
+            .filter((c) => isVideo(c.lane))
+            .sort((a, b) => a.start - b.start),
+    [p, ids, raw],
   )
   const list = p.colorPresets ?? []
   const [index, focus] = useState(() =>
@@ -99,7 +105,7 @@ export function ColorPresetDialog({ p, ids, head, files, commit, close }: Props)
     ),
   )
   const [selected, choose] = useState('')
-  const [target, setTarget] = useState('')
+  const [target, setTarget] = useState(originalId ?? '')
   const [clearSource, clear] = useState(false)
   const [withLut, include] = useState(true)
   const [name, rename] = useState('')
@@ -128,7 +134,13 @@ export function ColorPresetDialog({ p, ids, head, files, commit, close }: Props)
     notice('')
     report('')
   }
-  const frame = source ? (at(source, head) ? head : source.start + Math.floor(source.len / 2)) : 0
+  const frame = raw
+    ? position
+    : source
+      ? at(source, head)
+        ? head
+        : source.start + Math.floor(source.len / 2)
+      : 0
   const duplicate = list.some((v) => v.name === name.trim())
   const trial = useMemo(() => {
     try {
@@ -143,7 +155,20 @@ export function ColorPresetDialog({ p, ids, head, files, commit, close }: Props)
       return { reason: (e as Error).message }
     }
   }, [active, ids, p, original, clearSource])
+  const preview = useMemo(() => {
+    const result = trial.next ?? p
+    if (!raw) return result
+    const src = result.assets.find((a) => a.id === raw.id)!
+    const media = ungraded ? { ...src, sourceColor: undefined } : src
+    const view = blank()
+    view.ratio = media.width === media.height ? '1:1' : media.height > media.width ? '9:16' : '16:9'
+    view.clips = [clip(media, 0)]
+    view.assets = [media]
+    view.looks = result.looks
+    return view
+  }, [trial.next, p, raw, ungraded])
   function select(name: string) {
+    compare(false)
     choose(name)
     clear(false)
     confirm(false)
@@ -175,7 +200,7 @@ export function ColorPresetDialog({ p, ids, head, files, commit, close }: Props)
   }
   if (!source)
     return (
-      <Modal close={close} title="색상 프리셋">
+      <Modal close={close} title={raw ? '원본 색 보정' : '색상 프리셋'}>
         <p>영상을 선택하세요.</p>
       </Modal>
     )
@@ -197,7 +222,7 @@ export function ColorPresetDialog({ p, ids, head, files, commit, close }: Props)
   const displayed = list.filter((v) => v.name.toLowerCase().includes(filter.trim().toLowerCase()))
   const lutName = p.looks?.find((l) => l.id === values.lut?.look)?.name
   return (
-    <Modal close={close} title="색상 프리셋">
+    <Modal close={close} title={raw ? '원본 색 보정' : '색상 프리셋'}>
       <div className="preset-work">
         <div className="preset-catalog">
           <div className="preset-line">
@@ -256,7 +281,9 @@ export function ColorPresetDialog({ p, ids, head, files, commit, close }: Props)
               <p>
                 {filter
                   ? '일치하는 프리셋이 없습니다.'
-                  : '현재 컷의 색상을 저장하면 여기서 다른 컷에 적용할 수 있습니다.'}
+                  : raw
+                    ? '프리셋 파일을 가져오거나 타임라인에서 색상 프리셋을 먼저 저장하세요.'
+                    : '현재 컷의 색상을 저장하면 여기서 다른 컷에 적용할 수 있습니다.'}
               </p>
             )}
             {[...displayed].reverse().map((v) => (
@@ -267,63 +294,67 @@ export function ColorPresetDialog({ p, ids, head, files, commit, close }: Props)
               </button>
             ))}
           </div>
-          <form
-            className={original ? 'source-form' : undefined}
-            onSubmit={(e) => {
-              e.preventDefault()
-              if (!reading && name.trim() && !duplicate)
-                change(
-                  { type: 'saveColorPreset', id: source.id, name: name.trim(), withLut },
-                  '현재 보정을 저장했습니다.',
-                )
-            }}
-          >
-            <strong>현재 컷에서 저장</strong>
-            {original && <small>원본 보정은 제외하고 컷에 지정한 값만 저장합니다.</small>}
-            <input
-              className="preset-input"
-              maxLength={60}
-              aria-label="새 프리셋 이름"
-              placeholder="프리셋 이름"
-              value={name}
-              onChange={(e) => {
-                rename(e.target.value)
-                report('')
-                notice('')
-              }}
-            />
-            {source.grade?.look && (
-              <label>
-                <input type="checkbox" checked={withLut} onChange={(e) => include(e.target.checked)} />
-                현재 컷의 LUT 포함
-              </label>
-            )}
-            {duplicate ? (
-              <button
-                className="secondary wide"
-                type="button"
-                disabled={reading}
-                onClick={() =>
+          {raw ? (
+            <p>이 프로젝트에서만 적용합니다. 미디어 파일은 그대로 유지됩니다.</p>
+          ) : (
+            <form
+              className={original ? 'source-form' : undefined}
+              onSubmit={(e) => {
+                e.preventDefault()
+                if (!reading && name.trim() && !duplicate)
                   change(
-                    { type: 'saveColorPreset', id: source.id, name: name.trim(), withLut, replace: true },
-                    '현재 보정으로 덮어썼습니다.',
+                    { type: 'saveColorPreset', id: source.id, name: name.trim(), withLut },
+                    '현재 보정을 저장했습니다.',
                   )
-                }
-              >
-                같은 이름에 덮어쓰기
-              </button>
-            ) : (
-              <button type="submit" className="secondary wide" disabled={!name.trim() || reading}>
-                <Plus size={15} />
-                프리셋 저장
-              </button>
-            )}
-          </form>
+              }}
+            >
+              <strong>현재 컷에서 저장</strong>
+              {original && <small>원본 보정은 제외하고 컷에 지정한 값만 저장합니다.</small>}
+              <input
+                className="preset-input"
+                maxLength={60}
+                aria-label="새 프리셋 이름"
+                placeholder="프리셋 이름"
+                value={name}
+                onChange={(e) => {
+                  rename(e.target.value)
+                  report('')
+                  notice('')
+                }}
+              />
+              {source.grade?.look && (
+                <label>
+                  <input type="checkbox" checked={withLut} onChange={(e) => include(e.target.checked)} />
+                  현재 컷의 LUT 포함
+                </label>
+              )}
+              {duplicate ? (
+                <button
+                  className="secondary wide"
+                  type="button"
+                  disabled={reading}
+                  onClick={() =>
+                    change(
+                      { type: 'saveColorPreset', id: source.id, name: name.trim(), withLut, replace: true },
+                      '현재 보정으로 덮어썼습니다.',
+                    )
+                  }
+                >
+                  같은 이름에 덮어쓰기
+                </button>
+              ) : (
+                <button type="submit" className="secondary wide" disabled={!name.trim() || reading}>
+                  <Plus size={15} />
+                  프리셋 저장
+                </button>
+              )}
+            </form>
+          )}
         </div>
         <div className="preset-detail">
           <div className="preset-line">
             <strong>
-              {source.lane} · {tc(frame)}
+              {raw ? '원본' : source.lane} · {tc(frame)}
             </strong>
             {targets.length > 1 && (
               <>
@@ -371,7 +402,20 @@ export function ColorPresetDialog({ p, ids, head, files, commit, close }: Props)
               </>
             )}
           </div>
-          {asset && (
+          {raw && (
+            <div className="preset-scope">
+              <span title={raw.name}>{raw.name}</span>
+              <div className="raw-comparison" role="group" aria-label="원본과 보정 비교">
+                <button aria-pressed={ungraded} onClick={() => compare(true)}>
+                  보정 전
+                </button>
+                <button aria-pressed={!ungraded} onClick={() => compare(false)}>
+                  보정 후
+                </button>
+              </div>
+            </div>
+          )}
+          {!raw && asset && (
             <div className="preset-scope">
               <div role="group" aria-label="적용 범위">
                 <button aria-pressed={!original} onClick={() => range('')}>
@@ -388,11 +432,25 @@ export function ColorPresetDialog({ p, ids, head, files, commit, close }: Props)
             </div>
           )}
           <Preview
-            p={trial.next ?? p}
+            p={preview}
             frame={frame}
             files={files}
-            title={trial.next ? (clearSource ? '해제 후' : '적용 후') : '현재 보정'}
+            title={
+              raw && ungraded ? '보정 전' : trial.next ? (clearSource ? '해제 후' : '적용 후') : '현재 보정'
+            }
           />
+          {raw?.kind === 'video' && (
+            <input
+              type="range"
+              className="raw-frame"
+              aria-label="원본 보정 위치"
+              aria-valuetext={tc(position)}
+              value={position}
+              min={0}
+              max={raw.frames - 1}
+              onChange={(e) => move(Number(e.target.value))}
+            />
+          )}
           <div className="preset-description">
             <strong>{original ? values.name : (active?.name ?? '현재 보정')}</strong>
             <small title={lutName}>
@@ -434,16 +492,18 @@ export function ColorPresetDialog({ p, ids, head, files, commit, close }: Props)
                   {issue ||
                     trial.reason ||
                     (scope
-                      ? '시퀀스 ' +
-                        scope.timelines +
-                        '개 · 이 원본을 쓴 ' +
-                        scope.count +
-                        '컷과 새 컷에 반영됩니다. 컷별 보정은 유지됩니다.'
+                      ? scope.count === 0
+                        ? '처음 추가할 컷부터 이 원본의 보정이 반영됩니다.'
+                        : '시퀀스 ' +
+                          scope.timelines +
+                          '개 · 이 원본을 쓴 ' +
+                          scope.count +
+                          '컷과 새 컷에 반영됩니다. 컷별 보정은 유지됩니다.'
                       : message || '마스크와 모션, 오디오는 유지됩니다.')}
                 </span>
                 <button
                   className="primary"
-                  disabled={!trial.next || reading}
+                  disabled={!trial.next || reading || ungraded}
                   onClick={() => {
                     if (trial.next) {
                       commit(trial.next)
