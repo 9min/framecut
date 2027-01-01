@@ -1,7 +1,7 @@
 import { DuckPanel } from './duck-ui.tsx'
 import { PeakPanel } from './normalize-ui.tsx'
 import { LocateFixed } from 'lucide-react'
-import { matchSource, type Match } from './match.ts'
+import { matchSource, sourceUses, type Match } from './match.ts'
 import { ZonePanel } from './zone-ui.tsx'
 import { TrackPanel } from './tracks-ui.tsx'
 import { isAudio, isVideo, layout } from './tracks.ts'
@@ -715,6 +715,11 @@ function App({ s }: { s: Session }) {
       case 'open_panel':
         open(control.name)
         return { awaitingSelection: true }
+      case 'find_source': {
+        const uses = sourceUses(project, control.asset, control.sourceFrame)
+        const offset = control.offset ?? 0
+        return { total: uses.length, uses: uses.slice(offset, offset + 100) }
+      }
       case 'match_frame':
         return reveal(control.frame, control.clipId)
       case 'open_source': {
@@ -1457,6 +1462,17 @@ function App({ s }: { s: Session }) {
       {sample && (
         <AssetModal
           match={sourceView.match}
+          locate={(sourceFrame) => sourceUses(project, sample.id, sourceFrame)}
+          jumpTo={({ clipId, a }) => {
+            setSample(undefined)
+            seek(a)
+            select(clipId)
+            requestAnimationFrame(() =>
+              document
+                .querySelector('.clip.selected')
+                ?.scrollIntoView({ block: 'nearest', inline: 'nearest' }),
+            )
+          }}
           targets={layout(project).order}
           marks={marks.current}
           overlay={(span) => insert(sample, 'V2', s.state.head, span)}

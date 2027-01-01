@@ -167,6 +167,10 @@ try {
     { ...scope, control: { type: 'match_frame', frame: 301, clipId: ctx.clips[0].id } },
     true,
   )
+  const where = await command({ type: 'find_source', asset, sourceFrame: 124 })
+  assert.equal(where.total, 1)
+  assert.equal(where.uses[0].clipId, ctx.clips[0].id)
+  assert.deepEqual([where.uses[0].a, where.uses[0].b], [124, 125])
   const afterSource = await invoke('editor_context')
   assert.deepEqual(afterSource.viewer.sourceMarks[asset], { a: 30, b: 90 })
   assert.equal(afterSource.revision, revision)

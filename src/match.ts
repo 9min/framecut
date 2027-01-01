@@ -58,3 +58,34 @@ export function matchSource(p: Project, position: number, selected?: string, cli
   }
   return { asset, match }
 }
+
+export type SourceUse = { clipId: string; lane: Clip['lane']; a: number; b: number; disabled: boolean }
+
+// The clock is monotone within a clip, even during an eased speed change.
+// Search both ends of the matching interval so a hold is one result.
+export function sourceUses(p: Project, assetId: string, sourceFrame: number): SourceUse[] {
+  const asset = p.assets.find((x) => x.id === assetId)
+  if (!asset || !Number.isSafeInteger(sourceFrame) || sourceFrame < 0 || sourceFrame >= asset.frames)
+    throw Error('원본과 프레임 번호를 확인하세요.')
+  const uses: SourceUse[] = []
+  for (const c of p.clips) {
+    if ((c.visual?.id ?? c.asset) !== assetId) continue
+    const reverse = c.clock?.reverse && !c.visual
+    const lower = (strict: boolean) => {
+      let lo = c.start,
+        hi = c.start + c.len
+      while (lo < hi) {
+        const mid = lo + Math.floor((hi - lo) / 2)
+        const distance = (originalFrame(c, mid, asset) - sourceFrame) * (reverse ? -1 : 1)
+        if (distance < 0 || (strict && distance === 0)) lo = mid + 1
+        else hi = mid
+      }
+      return lo
+    }
+    const a = lower(false)
+    if (a >= c.start + c.len || originalFrame(c, a, asset) !== sourceFrame) continue
+    uses.push({ clipId: c.id, lane: c.lane, a, b: lower(true), disabled: !!c.disabled || !!p.muted[c.lane] })
+  }
+  const order = new Map<string, number>(layout(p).order.map((lane, i) => [lane, i]))
+  return uses.sort((l, r) => l.a - r.a || (order.get(l.lane) ?? 0) - (order.get(r.lane) ?? 0))
+}

@@ -3446,3 +3446,46 @@ dialog:has(.peak-panel) {
 .source-match:hover {
   background: #28483e;
 }
+
+.source-uses {
+  padding: 5px;
+  margin-top: 6px;
+  background: #16181c;
+  border: 1px solid #33363d;
+  border-radius: 6px;
+  overflow: auto;
+  max-height: 146px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.source-uses > div,
+.source-uses > button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 30px;
+  padding: 4px 8px;
+  text-align: left;
+}
+.source-uses > div {
+  justify-content: space-between;
+  color: #b9c1cf;
+}
+.source-uses > div button {
+  font-size: 11px;
+  color: #acb2be;
+}
+.source-uses > button {
+  width: 100%;
+  border-radius: 4px;
+}
+.source-uses > button b {
+  color: var(--mint);
+}
+.source-uses > button svg {
+  margin-left: auto;
+}
+.source-uses > button:hover,
+.source-uses > button:focus-visible {
+  background: #273732;
+}

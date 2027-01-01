@@ -36,6 +36,8 @@
 
 소스 모니터 위의 시간 표시를 누르면 탐색 도중에도 찾았던 프레임으로 돌아갑니다. 원본에 미리 지정한 IN·OUT은 그대로입니다. [Premiere의 Match Frame](https://helpx.adobe.com/uk/premiere/desktop/render-and-export/render-sequences-for-playback/match-a-frame-with-its-source.html)을 참고했습니다. Framecut은 시퀀스 30fps에서 클립의 속도와 방향을 반영하며 전환이 겹친 곳에서는 선택한 클립의 원본을 표시합니다.
 
+반대로, 소스 모니터에서 확인 중인 원본 프레임을 타임라인에서 찾으려면 **Shift+R**을 누릅니다. 한 곳이면 바로 이동하고 여러 곳이면 시간순으로 고릅니다. 목록을 먼저 보고 싶으면 소스 모니터 위쪽의 **타임라인에서 찾기**를 누릅니다. 정지 화면이나 느린 재생처럼 같은 프레임이 연속으로 쓰인 경우에는 구간의 시작으로 이동합니다. 속도 변경으로 건너뛴 프레임은 결과에 없습니다. [Premiere의 Reverse Match Frame 단축키](https://helpx.adobe.com/premiere/desktop/get-started/keyboard-shortcuts/default-keyboard-shortcuts.html)를 참고했습니다.
+
 ### 트랙 만들기와 배치
 
 타임라인의 **트랙 관리**에서 영상과 오디오를 각각 최대 8개까지 늘릴 수 있습니다. 이름을 입력하고 Enter를 누릅니다. 위·아래 화살표는 같은 종류끼리 순서를 바꿉니다. 맨 위 영상이 앞에 보이고 자막 T1은 모든 영상 위에 표시됩니다. 기본 V1과 A1은 유지됩니다.

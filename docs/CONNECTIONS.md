@@ -58,6 +58,8 @@ claude mcp add --transport stdio framecut -- "$(command -v node)" "$PWD/scripts/
 
 - `editor_transport`의 `control`에 `{"type":"match_frame","frame":124}`를 전달하면 시퀀스에서 124번 프레임에 해당하는 원본을 엽니다. `frame`을 생략하면 재생 헤드를 사용합니다. 특정 클립의 `clipId`를 지정할 수 있으며, 결과의 `asset`과 `sourceFrame`으로 원본과 해당 위치를 확인합니다. 기존 소스 IN·OUT은 유지됩니다.
 
+- 원본에서 시퀀스 쪽으로 찾으려면 `editor_transport`에 `{"type":"find_source","asset":"원본 ID","sourceFrame":31}`을 지정합니다. `uses`에는 해당 프레임을 쓴 클립과 트랙, 시퀀스의 시작 프레임 `a`와 끝 다음 프레임 `b`가 담깁니다. 100건을 넘으면 `offset`을 100씩 늘려 조회합니다.
+
 ### 외부 MCP 도구를 편집기에 연결하기
 
 **MCP → 외부 도구**에서 신뢰하는 Streamable HTTP 서버의 주소와 필요한 경우 토큰을 입력합니다. HTTPS 또는 루프백만 허용합니다. 서버가 `http://127.0.0.1:5180`의 요청을 CORS로 허용해야 합니다. 도구와 리소스를 고르고 전송할 JSON을 확인한 다음 실행하세요. 요청에 따라 외부 비용이나 변경이 생길 수 있습니다. 지원되는 미디어 응답은 최대 12MB까지 검증해 프로젝트에 가져올 수 있습니다.

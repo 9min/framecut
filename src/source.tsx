@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import type { Match } from './match.ts'
-import { LocateFixed, ChevronLeft, ChevronRight, Play, Pause, RotateCcw, Plus } from 'lucide-react'
+import type { Match, SourceUse } from './match.ts'
+import { ListVideo, LocateFixed, ChevronLeft, ChevronRight, Play, Pause, RotateCcw, Plus } from 'lucide-react'
 import { FPS, clamp, tc, type Asset, type Clip } from './model.ts'
 import { Icon, Modal, NumberBox } from './ui.tsx'
 import { isAudio, type Channel } from './tracks.ts'
@@ -10,6 +10,8 @@ export function sourceClip(c: Clip, span?: Span) {
   return span ? { ...c, offset: span.a, len: span.b - span.a } : c
 }
 export function AssetModal({
+  locate,
+  jumpTo,
   match,
   targets,
   asset,
@@ -23,6 +25,8 @@ export function AssetModal({
   marks,
 }: {
   match?: Match
+  locate: (sourceFrame: number) => SourceUse[]
+  jumpTo: (use: SourceUse) => void
   targets: Channel[]
   overlay: (s: Span) => void
   proxy: ReactNode
@@ -37,6 +41,7 @@ export function AssetModal({
   const [url, setUrl] = useState(asset.url),
     [pos, setPos] = useState(match?.sourceFrame ?? 0),
     [playing, setPlaying] = useState(false)
+  const [result, setResult] = useState<{ frame: number; uses: SourceUse[]; shown: number }>()
   const [destination, choose] = useState<Channel>(asset.kind === 'audio' ? 'A1' : 'V1')
   const available = targets.filter((l) =>
     isAudio(l) ? asset.hasSound || asset.kind === 'audio' : asset.kind !== 'audio',
@@ -48,6 +53,17 @@ export function AssetModal({
   const failed = useRef(false)
   const [error, report] = useState('')
   const still = asset.kind === 'image'
+  function find(shortcut = false) {
+    const m = media.current
+    const f = still ? 0 : m && !m.paused ? clamp(Math.floor(m.currentTime * FPS + 0.001), 0, count - 1) : pos
+    m?.pause()
+    const uses = locate(f)
+    if (shortcut && uses.length === 1) {
+      jumpTo(uses[0])
+      return
+    }
+    setResult({ frame: f, uses, shown: 24 })
+  }
   function seek(f: number) {
     const n = clamp(Math.round(f), 0, count - 1)
     const m = media.current
@@ -132,6 +148,7 @@ export function AssetModal({
       )
         return
       const actions: Record<string, () => void> = {
+        ...(e.shiftKey ? { KeyR: () => find(true) } : {}),
         Comma: () => place('insert', { a, b }, destination),
         Period: () => place('overwrite', { a, b }, destination),
         ...(!still
@@ -174,6 +191,12 @@ export function AssetModal({
       <div className="source-view">
         <div className="source-info">
           <b>소스 모니터</b>
+          <Icon
+            label="타임라인에서 찾기 (Shift+R)"
+            icon={ListVideo}
+            active={!!result}
+            onClick={() => find()}
+          />
           {match && !still && (
             <button
               className="source-match"
@@ -190,6 +213,31 @@ export function AssetModal({
             {tc(count)}
           </span>
         </div>
+        {result && (
+          <div className="source-uses" aria-label="타임라인 검색 결과">
+            <div>
+              <b role="status">
+                원본 {tc(result.frame)} ·{' '}
+                {result.uses.length ? result.uses.length + '곳에서 사용' : '사용 위치 없음'}
+              </b>
+              <button onClick={() => setResult(undefined)}>결과 닫기</button>
+            </div>
+            {result.uses.slice(0, result.shown).map((use) => (
+              <button key={use.clipId} onClick={() => jumpTo(use)}>
+                <b>{use.lane}</b>
+                <span>
+                  {tc(use.a)}
+                  {use.b - use.a > 1 ? ' – ' + tc(use.b - 1) : ''}
+                </span>
+                {use.disabled ? '사용 꺼짐' : ''}
+                <ChevronRight size={14} />
+              </button>
+            ))}
+            {result.shown < result.uses.length && (
+              <button onClick={() => setResult({ ...result, shown: result.shown + 24 })}>더 보기</button>
+            )}
+          </div>
+        )}
         {still ? (
           <img className="source-image" alt={asset.name} src={url} />
         ) : asset.kind === 'video' ? (
