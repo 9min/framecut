@@ -2,6 +2,8 @@ import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   AudioLines,
   Clapperboard,
+  Copy,
+  ScanEye,
   ChevronDown,
   FolderInput,
   Image,
@@ -18,9 +20,18 @@ import {
   X,
 } from 'lucide-react'
 import { type Clip, type Asset, type Project, short, tc } from './model.ts'
+import {
+  captionTarget,
+  textRows,
+  nextText,
+  type TrackEdit,
+  type CaptionTrackEdit,
+  type TextLane,
+} from './tracks.ts'
 import { SequenceBin } from './sequences-ui.tsx'
 import { Icon } from './ui.tsx'
 type LibraryProps = {
+  captionAction: (a: TrackEdit | CaptionTrackEdit) => void
   insertSequence: (id: string) => void
   adjustment: () => void
   speech: () => void
@@ -43,6 +54,7 @@ export function Library(props: LibraryProps) {
   const actions = useMemo<Omit<LibraryProps, 'project'>>(
     () => ({
       insertSequence: (id) => ref.current.insertSequence(id),
+      captionAction: (a) => ref.current.captionAction(a),
       adjustment: () => ref.current.adjustment(),
       speech: () => ref.current.speech(),
       importText: (file) => ref.current.importText(file),
@@ -59,6 +71,7 @@ export function Library(props: LibraryProps) {
 }
 const Browser = memo(function Browser({
   project,
+  captionAction,
   importFile,
   insertSequence,
   adjustment,
@@ -81,12 +94,29 @@ const Browser = memo(function Browser({
     setQuery('')
     importFile(mediaOnly)
   }
-  const subtitles = project.clips.filter((c) => c.lane === 'T1').sort((a, b) => a.start - b.start)
-  const filtered = subtitles.filter((c) => c.text.toLowerCase().includes(query.trim().toLowerCase()))
-  const assets = project.assets.filter(
-    (a) =>
-      (tab === '오디오' ? a.kind === 'audio' : a.kind !== 'audio') &&
-      a.name.toLowerCase().includes(query.toLowerCase()),
+  const target = captionTarget(project),
+    labels = project.tracks ? textRows(project.tracks) : ['T1' as const]
+  const text = tab === '텍스트'
+  const free = text ? nextText(project) : undefined
+  const subtitles = useMemo(
+    () => (text ? project.clips.filter((c) => c.lane === target).sort((a, b) => a.start - b.start) : []),
+    [text, project.clips, target],
+  )
+  const search = query.trim().toLowerCase()
+  const filtered = useMemo(
+    () => (search ? subtitles.filter((c) => c.text.toLowerCase().includes(search)) : subtitles),
+    [subtitles, search],
+  )
+  const assets = useMemo(
+    () =>
+      tab === '텍스트'
+        ? []
+        : project.assets.filter(
+            (a) =>
+              (tab === '오디오' ? a.kind === 'audio' : a.kind !== 'audio') &&
+              a.name.toLowerCase().includes(search),
+          ),
+    [project.assets, tab, search],
   )
   return (
     <aside className="library panel">
@@ -111,7 +141,64 @@ const Browser = memo(function Browser({
       </nav>
       {tab === '텍스트' ? (
         <div className="type-options">
-          <button className="secondary" onClick={() => addText()}>
+          <div className="caption-tracks">
+            <select
+              aria-label="편집·저장할 자막 트랙"
+              value={target}
+              onChange={(e) => {
+                setQuery('')
+                captionAction({
+                  type: 'captionTrack',
+                  lane: e.currentTarget.value as TextLane,
+                  action: 'target',
+                })
+              }}
+            >
+              {labels.map((l) => (
+                <option key={l} value={l}>
+                  {l} · {project.tracks?.names[l] || '자막'}
+                  {project.muted[l] ? ' (숨김)' : ''}
+                  {project.locks[l] ? ' (잠김)' : ''}
+                </option>
+              ))}
+            </select>
+            <Icon
+              label="빈 자막 트랙 추가"
+              icon={Plus}
+              size={16}
+              disabled={!free}
+              onClick={() => {
+                if (free) {
+                  setQuery('')
+                  captionAction({ type: 'track', action: 'add', lane: free })
+                }
+              }}
+            />
+            <Icon
+              label="자막 트랙 복제 후 사본만 표시"
+              icon={Copy}
+              size={15}
+              disabled={!free || !subtitles.length}
+              onClick={() => {
+                setQuery('')
+                captionAction({ type: 'captionTrack', action: 'duplicate', lane: target })
+              }}
+            />
+            <Icon
+              label={target + ' 자막만 표시'}
+              icon={ScanEye}
+              size={16}
+              active={labels.length > 1 && labels.every((l) => !!project.muted[l] === (l !== target))}
+              disabled={labels.length === 1 && !project.muted[target]}
+              onClick={() => captionAction({ type: 'captionTrack', action: 'solo', lane: target })}
+            />
+          </div>
+          {labels.length > 1 && (
+            <small className="caption-scope">
+              편집·저장 {target}　화면 {labels.filter((l) => !project.muted[l]).join(' · ') || '모두 숨김'}
+            </small>
+          )}
+          <button className="secondary add-cue" disabled={!!project.locks[target]} onClick={() => addText()}>
             <Plus />
             자막 추가
           </button>

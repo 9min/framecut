@@ -488,7 +488,7 @@ dialog header {
   gap: 9px;
   overflow: auto;
 }
-.type-options button:not(:first-child) {
+.type-options > button:not(.add-cue) {
   flex-direction: column;
   padding: 20px;
   background: #25272b;
@@ -941,7 +941,7 @@ input[type='range']::-moz-range-thumb {
 .clip:hover {
   filter: brightness(1.1);
 }
-.T1 .clip {
+.text-lane .clip {
   background: #493863;
   color: #e0c8ff;
 }
@@ -959,7 +959,7 @@ input[type='range']::-moz-range-thumb {
   white-space: nowrap;
   overflow: hidden;
 }
-.T1 .clip-title {
+.text-lane .clip-title {
   height: 100%;
 }
 .clip-title b {
@@ -1361,7 +1361,7 @@ output {
     padding: 0;
   }
   .clip-title,
-  .T1 .clip-title {
+  .text-lane .clip-title {
     padding-inline: 4px;
     font-size: 10px;
   }
@@ -1712,8 +1712,31 @@ dialog:has(.comparison) {
   align-content: start;
   grid-template-columns: minmax(0, 1fr);
 }
-.type-options > button:not(:first-child) {
+.type-options > button:not(.add-cue) {
   padding-block: 16px;
+}
+.caption-tracks {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(3, 28px);
+  gap: 3px;
+  align-items: center;
+}
+.caption-tracks select {
+  width: 100%;
+  min-width: 0;
+  height: 31px;
+  font-size: 12px;
+  text-overflow: ellipsis;
+}
+.caption-tracks .icon {
+  width: 28px;
+  height: 29px;
+}
+.caption-scope {
+  line-height: 1.55;
+  font-size: 11px;
+  color: var(--dim);
+  overflow-wrap: anywhere;
 }
 .caption-import {
   height: 35px;

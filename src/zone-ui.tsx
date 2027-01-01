@@ -2,7 +2,7 @@ import './zone.css'
 import { useMemo, useState } from 'react'
 import { BetweenVerticalStart, ChevronsLeftRight, Lock, MoveRight } from 'lucide-react'
 import { duration, edit, stop, tc, type Action, type Lane, type Project } from './model.ts'
-import { layout } from './tracks.ts'
+import { layout, rows as allRows, isText } from './tracks.ts'
 import { Modal } from './ui.tsx'
 
 type Mode = 'lift' | 'ripple'
@@ -17,8 +17,8 @@ type Props = {
 
 export function ZonePanel({ p, a, b, mode, apply, close }: Props) {
   const [type, setType] = useState(mode)
-  const { order, names } = layout(p)
-  const rows: Lane[] = ['T1', ...order]
+  const { names } = layout(p)
+  const rows = allRows(layout(p))
   const [manual, setExcluded] = useState<Lane[]>()
   const excluded =
     manual ?? (type === 'ripple' ? rows.filter((l) => p.tracks?.sync?.[l]?.ripple === false) : [])
@@ -89,7 +89,7 @@ export function ZonePanel({ p, a, b, mode, apply, close }: Props) {
             const count = affected.get(lane) || 0,
               locked = !!p.locks[lane]
             const on = lanes.includes(lane),
-              name = lane === 'T1' ? '자막' : names[lane]
+              name = names[lane] || (isText(lane) ? '자막' : '')
             return (
               <label key={lane} className={on ? 'on' : ''}>
                 <input

@@ -34,6 +34,7 @@ const labels = {
   ingest: '미디어에만 추가하고 복원해 카메라 전환',
   multicam: '멀티캠 전환과 싱크·원음 보존',
   captions: 'SRT · VTT',
+  languages: '다국어 자막 · 표시와 파일 분리',
   gestures: '타임라인 조작',
   group: '그룹 편집',
   tracks: '트랙 순서·영상 합성',

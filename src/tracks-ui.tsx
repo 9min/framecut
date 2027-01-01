@@ -1,14 +1,23 @@
-import { ArrowUp, ArrowDown, Film, Music2, Trash2, Lock, LockOpen, Plus } from 'lucide-react'
+import { ArrowUp, ArrowDown, Film, Music2, Type, Trash2, Lock, LockOpen, Plus } from 'lucide-react'
 import type { Action, Project } from './model.ts'
-import { defaultSync, layout, nextLane, isAudio, type Lane, type Channel } from './tracks.ts'
+import {
+  defaultSync,
+  layout,
+  nextLane,
+  isAudio,
+  type Lane,
+  isText,
+  nextText,
+  rows as allRows,
+} from './tracks.ts'
 import { Icon, Modal } from './ui.tsx'
 
 export function TrackPanel({ p, act, close }: { p: Project; act: (a: Action) => void; close: () => void }) {
-  const { order, names, sync } = layout(p)
-  const rows: Lane[] = ['T1', ...order]
+  const { names, sync } = layout(p)
+  const rows = allRows(layout(p))
   const changed = rows.filter((l) => sync?.[l]?.insert || sync?.[l]?.ripple === false)
-  const counts = new Map<Channel, number>()
-  for (const c of p.clips) if (c.lane !== 'T1') counts.set(c.lane, (counts.get(c.lane) ?? 0) + 1)
+  const counts = new Map<Lane, number>()
+  for (const c of p.clips) counts.set(c.lane, (counts.get(c.lane) ?? 0) + 1)
   return (
     <Modal title="트랙 관리" close={close}>
       <div className="track-panel">
@@ -33,9 +42,8 @@ export function TrackPanel({ p, act, close }: { p: Project; act: (a: Action) => 
                 <span>
                   <b>{lane}</b>
                   {locked && <Lock size={12} />}
-                  {lane === 'T1'
-                    ? '자막'
-                    : names[lane] || (isAudio(lane) ? '오디오 ' : '영상 ') + lane.slice(1)}
+                  {names[lane] ||
+                    (isText(lane) ? '자막 ' : isAudio(lane) ? '오디오 ' : '영상 ') + lane.slice(1)}
                 </span>
                 {(['ripple', 'insert'] as const).map((mode) => (
                   <label key={mode}>
@@ -53,12 +61,13 @@ export function TrackPanel({ p, act, close }: { p: Project; act: (a: Action) => 
           })}
           <small>직접 편집하는 트랙은 항상 포함됩니다. 잠긴 트랙은 움직이지 않습니다.</small>
         </details>
-        {(['video', 'audio'] as const).map((kind) => {
+        {(['video', 'audio', 'text'] as const).map((kind) => {
           const audio = kind === 'audio',
-            Glyph = audio ? Music2 : Film,
-            title = audio ? '오디오' : '영상'
-          const next = nextLane(p, kind)
-          const group = order.filter((l) => isAudio(l) === audio)
+            text = kind === 'text',
+            Glyph = text ? Type : audio ? Music2 : Film,
+            title = text ? '자막' : audio ? '오디오' : '영상'
+          const next = kind === 'text' ? nextText(p) : nextLane(p, kind)
+          const group = rows.filter((l) => isText(l) === text && isAudio(l) === audio)
           return (
             <section key={kind}>
               <div className="track-kind">
@@ -77,7 +86,7 @@ export function TrackPanel({ p, act, close }: { p: Project; act: (a: Action) => 
               {group.map((lane, index) => {
                 const locked = !!p.locks[lane],
                   count = counts.get(lane) || 0
-                const blocked = (other?: Channel) => locked || !other || !!p.locks[other]
+                const blocked = (other?: Lane) => locked || !other || !!p.locks[other]
                 return (
                   <div className={'track-entry' + (audio ? ' audio' : '')} key={lane}>
                     <b>{lane}</b>
@@ -128,7 +137,7 @@ export function TrackPanel({ p, act, close }: { p: Project; act: (a: Action) => 
                       label={lane + ' 삭제'}
                       size={15}
                       icon={Trash2}
-                      disabled={locked || !!count || lane === 'A1' || lane === 'V1'}
+                      disabled={locked || !!count || lane === 'A1' || lane === 'V1' || lane === 'T1'}
                       onClick={() => act({ type: 'track', action: 'remove', lane })}
                     />
                   </div>
@@ -137,7 +146,7 @@ export function TrackPanel({ p, act, close }: { p: Project; act: (a: Action) => 
             </section>
           )
         })}
-        <small>클립이 없는 추가 트랙만 삭제할 수 있습니다. 기본 V1, A1과 최상단 자막 T1은 유지됩니다.</small>
+        <small>클립이 없는 추가 트랙만 삭제할 수 있습니다. 기본 V1, A1과 자막 T1은 유지됩니다.</small>
       </div>
     </Modal>
   )

@@ -1,4 +1,4 @@
-import { isAudio as isAudioTrack, layout, type Channel } from './tracks.ts'
+import { isAudio as isAudioTrack, layout, isText as captionLane, textRows, type Lane } from './tracks.ts'
 import { AudioPairPanel } from './pair-ui.tsx'
 import type { DetachEdit, PairEdit } from './audio-edits.ts'
 import { VolumeUI } from './volume-ui.tsx'
@@ -103,10 +103,10 @@ export function Inspector({
   const [w, h] = fitAspect(p.ratio)
   const aspect = picture?.height ? ((picture.width / picture.height) * h) / w : 1
   const fillScale = Math.ceil(100 * Math.max(aspect, 1 / aspect) - 0.00001)
-  const isText = c.lane === 'T1',
+  const isText = captionLane(c.lane),
     isAudio = isAudioTrack(c.lane),
     locked = p.locks[c.lane]
-  const targets = isText ? [] : layout(p).order.filter((l) => isAudioTrack(l) === isAudio)
+  const targets = isText ? textRows(layout(p)) : layout(p).order.filter((l) => isAudioTrack(l) === isAudio)
   const header = (label: string, I: typeof Move, defaults: Partial<Clip>) => (
     <div className="section-head">
       <button
@@ -183,7 +183,7 @@ export function Inspector({
             className="clip-track"
             value={c.lane}
             disabled={locked}
-            onChange={(e) => patch({ lane: e.target.value as Channel })}
+            onChange={(e) => patch({ lane: e.target.value as Lane })}
           >
             {targets.map((l) => (
               <option value={l} key={l} disabled={p.locks[l]}>
@@ -292,7 +292,7 @@ export function Inspector({
                     onBlur={(e) => patch({ text: e.target.value })}
                   />
                   {slider('size', '글자 크기', 16, 180, 'px', 62)}
-                  <Titles c={c} dispatch={dispatch} />
+                  <Titles c={c} multiple={targets.length > 1} dispatch={dispatch} />
                 </>
               )}
             </section>

@@ -211,6 +211,21 @@ try {
   )
   assert.equal((await invoke('editor_context')).viewer.zoom, 2)
   await command({ type: 'zoom', factor: 1 })
+  const languages = await invoke('edit_preview', {
+    ...scope,
+    operations: [
+      { type: 'caption', text: '한글', a: 30, b: 60 },
+      { type: 'captionTrack', lane: 'T1', action: 'duplicate', name: 'English' },
+      { type: 'caption', lane: 'T2', text: 'Credits', a: 90, b: 120 },
+      { type: 'captionTrack', lane: 'T1', action: 'solo' },
+    ],
+  })
+  assert.deepEqual(
+    languages.result.clips.filter((c) => c.lane === 'T2').map((c) => c.text),
+    ['한글', 'Credits'],
+  )
+  assert.equal(languages.result.tracks.names.T2, 'English')
+  assert.equal(languages.result.tracks.target, 'T1')
   const patched = await invoke('edit_preview', {
     ...scope,
     operations: [

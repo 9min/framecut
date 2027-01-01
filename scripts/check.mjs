@@ -26,6 +26,7 @@ const jobs = group.length
       'sync-audio',
       'recording',
       'captions',
+      'languages',
       'gestures',
       'group',
       'tracks',

@@ -1,6 +1,6 @@
 import { blank, clip, stop, tc, validate, type Clip, type Project, type Lane, type Asset } from './model.ts'
 
-import { isVideo, isAudio, videos, audios, layout, type Layout, type Channel } from './tracks.ts'
+import { isVideo, isText, isAudio, videos, audios, layout, type Layout, type Channel } from './tracks.ts'
 
 type Format = 'otio' | 'edl'
 const time = (value: number) => ({ OTIO_SCHEMA: 'RationalTime.1', value, rate: 30 })
@@ -32,7 +32,7 @@ function original(p: Project, c: Clip, audio = false) {
 }
 export function interchange(p: Project, format: Format) {
   const rows = p.clips
-    .filter((c) => !c.disabled && !c.adjustment && !p.muted[c.lane] && c.lane !== 'T1')
+    .filter((c) => !c.disabled && !c.adjustment && !p.muted[c.lane] && !isText(c.lane))
     .sort((a, b) => a.start - b.start)
   if (rows.some((c) => c.sequence && (format === 'otio' || c.lane === 'V1')))
     throw Error('중첩 안의 컷 목록을 전달하려면 해당 시퀀스를 열어 저장하세요.')

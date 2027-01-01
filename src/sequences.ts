@@ -1,5 +1,5 @@
 import { clip, duration, id, stop, type Clip, type Project } from './model.ts'
-import { changeTracks, isVideo, layout, nextLane, type videos } from './tracks.ts'
+import { changeTracks, isVideo, layout, nextLane, textRows, isAudio, type videos } from './tracks.ts'
 import { members } from './selection.ts'
 import { flat } from './mixer.ts'
 
@@ -226,14 +226,14 @@ export function sequenceEdit(p: Project, a: SequenceEdit): Project {
   const first = Math.min(...selected.map((c) => c.start)),
     end = Math.max(...selected.map(stop))
   const rest = p.clips.filter((c) => !keys.has(c.id))
-  const order = tracks.order.filter(isVideo)
+  const order = [...textRows(tracks), ...tracks.order.filter(isVideo)]
   const top = chosen[0],
     lo = order.indexOf(chosen.at(-1)!)
-  const hi = used.has('T1') ? 0 : order.indexOf(top)
+  const hi = order.findIndex((l) => used.has(l))
   if (
     rest.some(
       (c) =>
-        isVideo(c.lane) &&
+        !isAudio(c.lane) &&
         c.start < end &&
         stop(c) > first &&
         order.indexOf(c.lane) >= hi &&

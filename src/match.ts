@@ -1,7 +1,7 @@
 import { FPS, at, clamp, duration, type Asset, type Clip, type Project } from './model.ts'
 import { pictureTime } from './retime.ts'
 import { childProject } from './sequences.ts'
-import { layout } from './tracks.ts'
+import { layout, isText } from './tracks.ts'
 
 export type Match = {
   clipId: string
@@ -39,7 +39,7 @@ function lookup(
   const visible = new Map<string, Clip>()
   let preferred: Clip | undefined
   for (const c of p.clips) {
-    if (c.lane === 'T1' || c.adjustment || !at(c, timelineFrame)) continue
+    if (isText(c.lane) || c.adjustment || !at(c, timelineFrame)) continue
     if (clipId) {
       if (c.id === clipId) {
         preferred = c

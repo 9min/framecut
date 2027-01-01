@@ -6,7 +6,7 @@ import { LocateFixed } from 'lucide-react'
 import { matchSource, sourceUses, type Match } from './match.ts'
 import { ZonePanel } from './zone-ui.tsx'
 import { TrackPanel } from './tracks-ui.tsx'
-import { isAudio, isVideo, layout, followers } from './tracks.ts'
+import { isAudio, isVideo, layout, followers, captionTarget, textRows } from './tracks.ts'
 import { AttributeDialog } from './attributes-ui.tsx'
 import { formats, type Format } from './delivery.ts'
 import { Meter, MixerPanel } from './mixer-ui.tsx'
@@ -517,7 +517,7 @@ function App({ s }: { s: Session }) {
   }
   function addText(template?: string) {
     const span = range.a !== undefined && range.b !== undefined && range.b > range.a
-    const c = clip(undefined, span ? range.a! : s.state.head)
+    const c = clip(undefined, span ? range.a! : s.state.head, captionTarget(project))
     if (span) c.len = range.b! - c.start
     else if (total > c.start) c.len = Math.min(c.len, total - c.start)
     if (template) {
@@ -559,7 +559,9 @@ function App({ s }: { s: Session }) {
   async function importText(f: File) {
     try {
       if (f.size > 5 * 1024 * 1024) throw Error('자막 파일은 5MB까지 지원합니다.')
-      const clips = parseCaptions(await f.text())
+      const clips = parseCaptions(await f.text(), captionTarget(project))
+      if (s.state.project !== project)
+        throw Error('자막을 읽는 동안 프로젝트가 변경되었습니다. 다시 열어 주세요.')
       if (act({ type: 'import', assets: [], clips }, clips[0].id, clips[0].start)) {
         message(clips.length + '개 자막을 추가했습니다.')
         if (innerWidth <= 950) setLeft(false)
@@ -571,8 +573,13 @@ function App({ s }: { s: Session }) {
   function exportText(format: 'vtt' | 'srt') {
     try {
       download(
-        new Blob([serializeCaptions(project.clips, format)], { type: 'text/plain;charset=utf-8' }),
-        project.title + '.' + format,
+        new Blob([serializeCaptions(project.clips, format, captionTarget(project))], {
+          type: 'text/plain;charset=utf-8',
+        }),
+        project.title +
+          (textRows(layout(project)).length > 1 ? '.' + captionTarget(project) : '') +
+          '.' +
+          format,
       )
     } catch (e) {
       message(e)
@@ -1208,6 +1215,7 @@ function App({ s }: { s: Session }) {
       <div className={'workspace ' + (!left ? 'no-left ' : '') + (!right ? 'no-right' : '')}>
         {left && (
           <Library
+            captionAction={(a) => act(a, '')}
             insertSequence={(sequence) =>
               act({ type: 'placeSequence', sequence, lane: 'V1', frame: duration(project) })
             }

@@ -2,7 +2,15 @@ import { AlignLeft, AlignRight, AlignCenter, Bold } from 'lucide-react'
 import { classic, themes, type TitleEdit, type TitleStyle } from './titles.ts'
 import type { Clip } from './model.ts'
 import { NumberBox, Icon } from './ui.tsx'
-export function Titles({ c, dispatch }: { c: Clip; dispatch: (a: TitleEdit) => void }) {
+export function Titles({
+  c,
+  dispatch,
+  multiple,
+}: {
+  c: Clip
+  multiple: boolean
+  dispatch: (a: TitleEdit) => void
+}) {
   const s = c.style ?? classic
   function patch(patch: Partial<TitleStyle>, all = false) {
     dispatch({ type: 'captionStyle', id: c.id, patch, all })
@@ -91,7 +99,7 @@ export function Titles({ c, dispatch }: { c: Clip; dispatch: (a: TitleEdit) => v
         />
       </div>
       <button className="secondary wide" onClick={() => patch(s, true)}>
-        모든 자막에 스타일과 크기 적용
+        {multiple ? c.lane + ' 자막에만 스타일과 크기 적용' : '모든 자막에 스타일과 크기 적용'}
       </button>
     </div>
   )

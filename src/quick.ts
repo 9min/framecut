@@ -1,6 +1,6 @@
 import { cameraRun, switchAt } from './multicam.ts'
 import { isAudio as isAudioTrack } from './tracks.ts'
-import { nextLane, type Channel, type Lane } from './tracks.ts'
+import { nextLane, nextText, type TextLane, type Channel, type Lane } from './tracks.ts'
 import { audioPairs } from './audio-edits.ts'
 import { themes } from './titles.ts'
 import { rippleTrim } from './model.ts'
@@ -102,11 +102,12 @@ export function parseCommands(
     const theme = s.match(/^(모든\s*)?자막\s*스타일\s*(기본|인터뷰|강조|필름|라벨|기록)$/)
     const custom = s.match(/^LUT\s+(.+?)(?:\s+(\d+)\s*%)?$/i)
     const effects = s.match(/^([1-9]\d*)번\s*영상\s*(모션|색상|효과|음향)\s*붙여넣기$/)
-    const addTrack = s.match(/^(영상|오디오|음향)\s*트랙\s*추가(?:\s+(.+))?$/)
-    const opTrack = s.match(/^([AV][1-8])\s*(?:트랙\s*)?(위로|아래로|삭제|이름\s+(.+))$/i)
-    const toLane = s.match(/^(?:선택한?\s*클립\s*)?([AV][1-8])(?:으)?로\s*이동$/i)
+    const addTrack = s.match(/^(영상|오디오|음향|자막)\s*트랙\s*추가(?:\s+(.+))?$/)
+    const captionPick = s.match(/^(T[1-8])\s*(?:자막\s*)?(선택|만\s*표시|복제(?:\s+(.+))?)$/i)
+    const opTrack = s.match(/^([AVT][1-8])\s*(?:트랙\s*)?(위로|아래로|삭제|이름\s+(.+))$/i)
+    const toLane = s.match(/^(?:선택한?\s*클립\s*)?([AVT][1-8])(?:으)?로\s*이동$/i)
     const detach = s.match(/^(?:오디오|음향|소리)\s*분리(?:\s+(A[1-8]))?$/i)
-    const sync = s.match(/^([AV][1-8]|T1)\s*(리플|삽입)\s*동기화\s*(켜기|끄기)$/i)
+    const sync = s.match(/^([AVT][1-8])\s*(리플|삽입)\s*동기화\s*(켜기|끄기)$/i)
     const pair = s.match(/^(?:영상과\s*)?(?:오디오|소리)\s*(싱크\s*맞추기|동기화|연결|(?:다시\s*)?합치기)$/)
     const cam = s.match(
       /^(?:([\d.]+)\s*초(?:에|에서)?\s*)?(?:멀티캠|카메라)\s*([1-4])번?(?:으로)?(?:\s*전환)?$/,
@@ -168,14 +169,22 @@ export function parseCommands(
       if (!selected || ids.length !== 1) throw Error('소리를 분리할 영상 클립 하나를 선택하세요.')
       const lane = detach[1]?.toUpperCase()
       op = { type: 'detachAudio', id: selected.id, lane: isAudioTrack(lane) ? lane : undefined }
+    } else if (captionPick) {
+      op = {
+        type: 'captionTrack',
+        lane: captionPick[1].toUpperCase() as TextLane,
+        action: captionPick[2] === '선택' ? 'target' : captionPick[2].startsWith('만') ? 'solo' : 'duplicate',
+        name: captionPick[3],
+      }
     } else if (addTrack) {
-      const lane = nextLane(q, addTrack[1] === '영상' ? 'video' : 'audio')
+      const lane =
+        addTrack[1] === '자막' ? nextText(q) : nextLane(q, addTrack[1] === '영상' ? 'video' : 'audio')
       if (!lane) throw Error('종류별로 트랙을 여덟 개까지 만들 수 있습니다.')
       op = { type: 'track', lane, action: 'add', name: addTrack[2] }
     } else if (opTrack) {
       op = {
         type: 'track',
-        lane: opTrack[1].toUpperCase() as Channel,
+        lane: opTrack[1].toUpperCase() as Lane,
         action: opTrack[3]
           ? 'rename'
           : opTrack[2] === '위로'
@@ -187,7 +196,7 @@ export function parseCommands(
       }
     } else if (toLane) {
       if (!selected || ids.length !== 1) throw Error('이동할 클립 하나를 선택하세요.')
-      op = { type: 'change', id: selected.id, patch: { lane: toLane[1].toUpperCase() as Channel } }
+      op = { type: 'change', id: selected.id, patch: { lane: toLane[1].toUpperCase() as Lane } }
     } else if (effects) {
       const source = q.clips.filter((c) => c.lane === 'V1').sort((a, b) => a.start - b.start)[
         Number(effects[1]) - 1
@@ -286,7 +295,7 @@ export function parseCommands(
         b = frame(span[2]),
         what = span[3]
       const zone = what.match(
-        /^(?:((?:[VA][1-8]|T1)(?:\s+(?:[VA][1-8]|T1))*)\s+)?(들어내기|리프트|(?:리플\s*)?삭제)$/i,
+        /^(?:((?:[VAT][1-8])(?:\s+(?:[VAT][1-8]))*)\s+)?(들어내기|리프트|(?:리플\s*)?삭제)$/i,
       )
       const adjust = what.match(/^(?:(흑백|선명|부드러운)\s*)?조정\s*레이어(?:\s*추가)?$/)
       if (adjust)

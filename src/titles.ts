@@ -1,3 +1,4 @@
+import { isText } from './tracks.ts'
 import type { Clip, Project } from './model.ts'
 export type TitleStyle = {
   color: string
@@ -31,7 +32,7 @@ export function checkStyle(c: Clip) {
   if (s === undefined) return
   if (
     !s ||
-    c.lane !== 'T1' ||
+    !isText(c.lane) ||
     !/^#[a-f\d]{6}$/i.test(s.color) ||
     !/^#[a-f\d]{6}$/i.test(s.box) ||
     !Number.isFinite(s.opacity) ||
@@ -47,10 +48,10 @@ export function checkStyle(c: Clip) {
     throw Error('자막 스타일 값이 올바르지 않습니다.')
 }
 export function styleClips(p: Project, target: Clip, a: TitleEdit) {
-  if (target.lane !== 'T1') throw Error('자막을 선택하세요.')
+  if (!isText(target.lane)) throw Error('자막을 선택하세요.')
   const style = { ...classic, ...target.style, ...a.patch }
   return p.clips.map((c) =>
-    c.id === target.id || (a.all && c.lane === 'T1') ? { ...c, size: target.size, style } : c,
+    c.id === target.id || (a.all && c.lane === target.lane) ? { ...c, size: target.size, style } : c,
   )
 }
 type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D

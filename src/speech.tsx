@@ -1,6 +1,7 @@
 import { useRef, useState, useEffect } from 'react'
 import { Mic, Download } from 'lucide-react'
 import { edit, stop, tc, type Project, type Clip } from './model.ts'
+import { captionTarget } from './tracks.ts'
 import { parseCaptions, serializeCaptions } from './captions.ts'
 import { Modal, Icon } from './ui.tsx'
 import type { Session } from './store.ts'
@@ -16,6 +17,7 @@ export function Speech({ s, close, seek }: { s: Session; close: () => void; seek
   const [query, search] = useState('')
   const [revision] = useState(s.state.revision)
   const { project: p } = s.state
+  const target = captionTarget(p)
   const inputs = p.clips
     .filter((c) => !c.disabled && c.clock?.from !== 0 && p.assets.some((a) => a.id === c.asset && a.hasSound))
     .sort((a, b) => a.start - b.start)
@@ -95,7 +97,7 @@ export function Speech({ s, close, seek }: { s: Session; close: () => void; seek
       if (!remove && chosen.some((c) => !c.text.trim())) throw Error('빈 문장은 체크를 해제하세요.')
       if (
         !remove &&
-        chosen.some((c) => p.clips.some((x) => x.lane === 'T1' && c.start < stop(x) && stop(c) > x.start))
+        chosen.some((c) => p.clips.some((x) => x.lane === target && c.start < stop(x) && stop(c) > x.start))
       )
         throw Error('기존 자막과 겹칩니다. 해당 문장의 선택을 해제하거나 SRT로 저장하세요.')
       const result = remove
@@ -103,7 +105,7 @@ export function Speech({ s, close, seek }: { s: Session; close: () => void; seek
             (q, c) => edit(q, { type: 'ripple', primary: input.lane, a: c.start, b: stop(c) }),
             p,
           )
-        : edit(p, { type: 'import', assets: [], clips: chosen })
+        : edit(p, { type: 'import', assets: [], clips: chosen.map((c) => ({ ...c, lane: target })) })
       s.commit(result, remove ? '' : chosen[0].id, chosen[0].start)
       close()
     } catch (e) {
@@ -209,7 +211,7 @@ export function Speech({ s, close, seek }: { s: Session; close: () => void; seek
             <p>
               {remove
                 ? '원본 트랙과 리플 동기화가 켜진 잠금 해제 트랙에서 선택한 대사를 삭제합니다. 뒤쪽 클립은 앞으로 이동합니다.'
-                : '문구와 시간을 확인하세요. 선택한 문장만 T1 트랙에 추가합니다.'}
+                : '문구와 시간을 확인하세요. 선택한 문장만 ' + target + ' 트랙에 추가합니다.'}
             </p>
             <div className="speech-filter">
               <input

@@ -1,3 +1,4 @@
+import type { TextLane } from './tracks.ts'
 import { clip, FPS, stop, type Clip } from './model.ts'
 function toFrame(time: string) {
   const m = time.match(/^(?:(\d{1,4}):)?(\d{2}):(\d{2})[,.](\d{3})$/)
@@ -18,7 +19,7 @@ function stamp(f: number, vtt: boolean) {
     pad(n % 1000, 3)
   )
 }
-export function parseCaptions(input: string) {
+export function parseCaptions(input: string, lane: TextLane = 'T1') {
   const normalized = input
     .replace(/^\uFEFF/, '')
     .replace(/\r\n?/g, '\n')
@@ -41,14 +42,14 @@ export function parseCaptions(input: string) {
       .replaceAll('&amp;', '&')
       .trim()
     if (!text || len < 1) throw Error('내용 또는 길이가 없는 자막 · ' + m[1])
-    spans.push({ ...clip(undefined, start), text, len })
+    spans.push({ ...clip(undefined, start, lane), text, len })
   }
   if (!spans.length) throw Error('자막을 찾을 수 없습니다.')
   return spans
 }
-export function serializeCaptions(clips: Clip[], format: 'vtt' | 'srt') {
+export function serializeCaptions(clips: Clip[], format: 'vtt' | 'srt', lane: TextLane = 'T1') {
   const vtt = format === 'vtt'
-  const cues = clips.filter((c) => !c.disabled && c.lane === 'T1').sort((a, b) => a.start - b.start)
+  const cues = clips.filter((c) => !c.disabled && c.lane === lane).sort((a, b) => a.start - b.start)
   if (!cues.length) throw Error('타임라인에 자막이 없습니다.')
   return (
     (vtt ? 'WEBVTT\n\n' : '\uFEFF') +

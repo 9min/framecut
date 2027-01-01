@@ -63,7 +63,10 @@ test('target list errors and invalid ranges never turn into an all-track edit', 
     assert.throws(() => edit(p, { type: 'lift', a, b }))
   assert.throws(() => edit(p, { type: 'lift', a: 50, b: 60, lanes: ['T1'] }), /편집할 클립/)
   assert.deepEqual(laneCuts(edit(locked, { type: 'lift', ...span }), 'A1'), [[0, 180, 0]])
-  assert.equal(operation.safeParse({ type: 'lift', ...span, lanes: ['T2'] }).success, false)
+  const other = { type: 'lift', ...span, lanes: ['T2'] }
+  assert.equal(operation.safeParse(other).success, true)
+  assert.throws(() => plan(p, [other]), /T2 트랙이 없습니다/)
+  assert.equal(operation.safeParse({ ...other, lanes: ['T9'] }).success, false)
 })
 test('Korean and tool edits use the same boundaries and lane selection', () => {
   const cut = parseCommands(p, '', 0, '1초부터 2초까지 v1 T1 들어내기')

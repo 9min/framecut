@@ -27,6 +27,11 @@ import {
   type audios,
   type Layout,
   type TrackEdit,
+  type CaptionTrackEdit,
+  sameKind,
+  isText,
+  rows,
+  switchCaptions,
   type SyncEdit,
   followers,
   defaultSync,
@@ -207,7 +212,7 @@ export function demo(peaks: number[]): Project {
     { frame: sunset.len - 20, x: 0, y: 0, scale: 108, angle: 0, opacity: 100, curve: 'smooth' },
     { frame: sunset.len - 1, x: 0, y: 0, scale: 108, angle: 0, opacity: 0, curve: 'smooth' },
   ]
-  for (const c of p.clips.filter((x) => x.lane === 'T1')) {
+  for (const c of p.clips.filter((x) => isText(x.lane))) {
     c.motion = [0, 10, c.len - 12, c.len - 1].map((frame, i) => ({
       frame,
       x: 0,
@@ -222,6 +227,7 @@ export function demo(peaks: number[]): Project {
 }
 export const actions = {
   track: '트랙 관리',
+  captionTrack: '자막 트랙',
   sync: '트랙 동기화',
   detachAudio: '오디오 분리',
   pairAudio: '영상과 오디오 연결',
@@ -279,6 +285,7 @@ export type Action =
   | AdjustmentEdit
   | CameraEdit
   | TrackEdit
+  | CaptionTrackEdit
   | SyncEdit
   | DetachEdit
   | PairEdit
@@ -347,7 +354,7 @@ function validateTimeline(p: Project) {
     )
     if (c.clock !== undefined) {
       const asset = assets.get(c.asset)
-      guard(c.clock && asset && asset.kind !== 'image' && c.lane !== 'T1', '속도 변경 대상을 확인하세요.')
+      guard(c.clock && asset && asset.kind !== 'image' && !isText(c.lane), '속도 변경 대상을 확인하세요.')
       checkClock(c, asset.frames)
     }
     if (c.rig !== undefined) {
@@ -373,7 +380,7 @@ function validateTimeline(p: Project) {
       guard(c.adjustment === undefined, '중첩 시퀀스와 조정 레이어는 별개의 클립입니다.')
       checkSequenceClip(p, c, targets)
     } else if (c.adjustment !== undefined) checkLayer(targets, c)
-    else if (c.lane !== 'T1') {
+    else if (!isText(c.lane)) {
       const src = assets.get(c.asset)
       guard(
         src &&
@@ -475,6 +482,8 @@ export function edit(p: Project, a: Action): Project {
     }
     case 'track':
       return validate(changeTracks(p, a))
+    case 'captionTrack':
+      return validate(switchCaptions(p, a))
     case 'pairAudio':
       q.clips = joinAudio(p, a)
       break
@@ -594,11 +603,7 @@ export function edit(p: Project, a: Action): Project {
       guard(!c.motion?.length || !axes.some((k) => k in a.patch), '모션 키프레임으로 값을 지정하세요.')
       if (a.patch.lane) {
         writable(a.patch.lane)
-        guard(
-          a.patch.lane === c.lane ||
-            (c.lane !== 'T1' && a.patch.lane !== 'T1' && isAudio(c.lane) === isAudio(a.patch.lane)),
-          '같은 종류의 트랙으로 이동하세요.',
-        )
+        guard(sameKind(c.lane, a.patch.lane), '같은 종류의 트랙으로 이동하세요.')
       }
       guard(
         !(
@@ -764,16 +769,13 @@ export function edit(p: Project, a: Action): Project {
       )
       const primary = a.type === 'ripple' ? a.primary : undefined
       if (primary !== undefined) {
-        guard(
-          !a.lanes && (primary === 'T1' || layout(p).order.includes(primary)),
-          '직접 편집할 트랙을 확인하세요.',
-        )
+        guard(!a.lanes && rows(layout(p)).includes(primary), '직접 편집할 트랙을 확인하세요.')
         writable(primary)
       }
       const selected = a.lanes && new Set(a.lanes)
       if (selected) {
         guard(selected.size > 0 && selected.size === a.lanes!.length, '대상 트랙을 중복 없이 선택하세요.')
-        const available = new Set<Lane>(['T1', ...layout(p).order])
+        const available = new Set(rows(layout(p)))
         for (const lane of selected) {
           guard(available.has(lane), lane + ' 트랙이 없습니다.')
           writable(lane)

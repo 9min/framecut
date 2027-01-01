@@ -1,4 +1,4 @@
-import { isAudio, isVideo, layout } from './tracks.ts'
+import { isAudio, isVideo, layout, isText, textRows } from './tracks.ts'
 import { ColorPipeline, clipShape } from './color-pipeline.ts'
 import { titlePaint } from './titles.ts'
 import { childProject } from './sequences.ts'
@@ -102,7 +102,7 @@ function paint(ctx: Context, c: Clip, bank: Bank, p: Project, sample?: Drawable 
   ctx.translate(w * (0.5 + c.x / 100), h * (0.5 + c.y / 100))
   ctx.rotate((c.angle * Math.PI) / 180)
   ctx.scale(c.scale / 100, c.scale / 100)
-  if (c.lane === 'T1') {
+  if (isText(c.lane)) {
     titlePaint(ctx, c, w, h)
   } else if (sample || c.adjustment) {
     if (corrected)
@@ -312,7 +312,8 @@ export async function* frames(
     .filter((c) => !c.disabled && !isAudio(c.lane) && !p.muted[c.lane] && stop(c) > first && c.start < end)
     .sort((a, b) => a.start - b.start)
   let cursor = 0
-  const order = [...layout(p).order.filter(isVideo).reverse(), 'T1']
+  const tracks = layout(p)
+  const order = [...tracks.order.filter(isVideo).reverse(), ...textRows(tracks).slice().reverse()]
   const visible = new Map<string, Clip>()
   const byId = new Map(p.assets.map((a) => [a.id, a]))
   async function sample(c: Clip, i: number, layer: Layer, handle = false): Promise<void> {
@@ -370,7 +371,7 @@ export async function* frames(
             pending.push(nested(c, i, l))
             continue
           }
-          if (c.lane !== 'T1') pending.push(sample(c, i, l))
+          if (!isText(c.lane)) pending.push(sample(c, i, l))
           if (!cuts.size) continue
           const pair = cuts.get(c)
           const s =

@@ -1,4 +1,4 @@
-import { isAudio, layout } from './tracks.ts'
+import { sameKind, layout, rows as allRows } from './tracks.ts'
 import type { Clip, Project } from './model.ts'
 
 type Targets = { ids: string[] }
@@ -75,7 +75,7 @@ export function batch(p: Project, a: BatchEdit) {
   }
   if (a.type === 'group' && clips.length < 2) throw Error('Shift를 누르고 클립을 두 개 이상 선택하세요.')
   if (a.type === 'ungroup' && !clips.some((c) => c.group)) throw Error('그룹으로 묶인 클립을 선택하세요.')
-  const rows = a.type === 'move' && a.rows ? layout(p).order : undefined
+  const rows = a.type === 'move' && a.rows ? allRows(layout(p)) : undefined
   const group = a.type === 'group' ? uid() : undefined
   return p.clips.map((c) => {
     if (!set.has(c.id)) return c
@@ -86,9 +86,8 @@ export function batch(p: Project, a: BatchEdit) {
         return { ...c, color: a.color === 'none' ? undefined : a.color }
       case 'move': {
         if (!rows || !a.rows) return { ...c, start: c.start + a.delta }
-        if (c.lane === 'T1') throw Error('자막은 T1에서만 이동할 수 있습니다.')
         const lane = rows[rows.indexOf(c.lane) + a.rows]
-        if (!lane || isAudio(lane) !== isAudio(c.lane)) throw Error('이동할 같은 종류의 트랙이 없습니다.')
+        if (!lane || !sameKind(lane, c.lane)) throw Error('이동할 같은 종류의 트랙이 없습니다.')
         if (p.locks[lane]) throw Error(lane + ' 트랙이 잠겨 있습니다.')
         return { ...c, start: c.start + a.delta, lane }
       }

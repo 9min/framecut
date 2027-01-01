@@ -45,7 +45,7 @@ import {
   type Lane,
   type Project,
 } from './model.ts'
-import { layout, isVideo, isAudio } from './tracks.ts'
+import { layout, isVideo, isAudio, isText, rows, textRows } from './tracks.ts'
 import { Icon, fill } from './ui.tsx'
 type Props = {
   editRegion: () => void
@@ -236,7 +236,7 @@ const DetailedClip = memo(function DetailedClip({
 }) {
   const width = c.len * scale,
     lane = actual.lane
-  const I = c.adjustment || c.sequence ? Layers2 : lane === 'T1' ? Type : isAudio(lane) ? Music2 : Film
+  const I = c.adjustment || c.sequence ? Layers2 : isText(lane) ? Type : isAudio(lane) ? Music2 : Film
   return (
     <div
       role="button"
@@ -373,7 +373,7 @@ export function Timeline({
   const drag = useRef<Drag | null>(null),
     latest = useRef<Clip | undefined>(undefined)
   const trackLayout = layout(p),
-    showing: Lane[] = ['T1', ...trackLayout.order]
+    showing = rows(trackLayout)
   const length = duration(p),
     base = Math.max(length || 900, 60)
   const column = viewport < 660 ? 80 : 130
@@ -564,7 +564,12 @@ export function Timeline({
       )
     else {
       g.start = c.start + Math.max(-d.min, delta)
-      if ((isVideo(c.lane) && isVideo(row)) || (isAudio(c.lane) && isAudio(row))) g.lane = row
+      if (
+        (isVideo(c.lane) && isVideo(row)) ||
+        (isAudio(c.lane) && isAudio(row)) ||
+        (isText(c.lane) && isText(row))
+      )
+        g.lane = row
     }
     setGuide(align)
     setGhost(g)
@@ -726,11 +731,16 @@ export function Timeline({
           className={'tracks ' + (razor ? 'razor' : '')}
           style={{
             width: full + column,
-            minHeight: Math.max(210, 83 + trackLayout.order.reduce((h, l) => h + (isAudio(l) ? 48 : 54), 0)),
+            minHeight: Math.max(
+              210,
+              83 +
+                (textRows(trackLayout).length - 1) * 38 +
+                trackLayout.order.reduce((h, l) => h + (isAudio(l) ? 48 : 54), 0),
+            ),
             gridTemplateRows:
               '34px ' +
               (showing.length > 3
-                ? 'minmax(38px,.7fr) ' +
+                ? 'minmax(38px,.7fr) '.repeat(textRows(trackLayout).length) +
                   trackLayout.order
                     .map((l) => (isAudio(l) ? 'minmax(48px,1fr)' : 'minmax(54px,1fr)'))
                     .join(' ')
@@ -769,14 +779,14 @@ export function Timeline({
             </div>
           </div>
           {showing.map((lane) => {
-            const I = lane === 'T1' ? Type : isAudio(lane) ? Music2 : Film
-            const name = lane === 'T1' ? '' : trackLayout.names[lane]
+            const I = isText(lane) ? Type : isAudio(lane) ? Music2 : Film
+            const name = trackLayout.names[lane]
             return (
               <div
                 className={
                   'lane ' +
                   lane +
-                  (isAudio(lane) ? ' sound-lane' : '') +
+                  (isAudio(lane) ? ' sound-lane' : isText(lane) ? ' text-lane' : '') +
                   (ghost?.lane === lane && drag.current?.clip.lane !== lane ? ' drag-target' : '')
                 }
                 key={lane}
@@ -784,7 +794,7 @@ export function Timeline({
               >
                 <div className="track-label">
                   <I size={16} />
-                  <b title={name || (lane === 'T1' ? '텍스트' : isAudio(lane) ? '오디오' : '영상')}>
+                  <b title={name || (isText(lane) ? '텍스트' : isAudio(lane) ? '오디오' : '영상')}>
                     {lane}
                     {name && <small>{name}</small>}
                   </b>

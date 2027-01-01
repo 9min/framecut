@@ -1,4 +1,4 @@
-import { isAudio as isAudioTrack, isVideo } from './tracks.ts'
+import { isAudio as isAudioTrack, isVideo, isText } from './tracks.ts'
 import type { Clip, Project } from './model.ts'
 import { axes, pose, type Point } from './motion.ts'
 import { visibleFade, setFade } from './fades.ts'
@@ -32,7 +32,7 @@ export function eligible(p: Project, c: Clip, field: Field) {
     case 'fades':
       return c.clock?.from !== 0 && !!p.assets.find((x) => x.id === c.asset)?.hasSound
     case 'title':
-      return c.lane === 'T1'
+      return isText(c.lane)
     default:
       return isVideo(c.lane)
   }

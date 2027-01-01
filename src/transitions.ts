@@ -1,4 +1,4 @@
-import { isAudio as isAudioTrack, isVideo } from './tracks.ts'
+import { isVideo } from './tracks.ts'
 import type { Clip, Project } from './model.ts'
 export const transitionKinds = ['dissolve', 'black', 'white', 'wipe', 'wipeRight'] as const
 export const transitionNames = {
@@ -16,7 +16,7 @@ export const neighbour = (p: Project, c: Clip) =>
 export function exitEdit(p: Project, c: Clip, a: TransitionEdit): Exit | undefined {
   if (a.kind === 'none') return
   const next = neighbour(p, c)
-  if (!next || isAudioTrack(c.lane) || c.lane === 'T1') throw Error('같은 영상 트랙에 두 클립을 붙여 주세요.')
+  if (!next || !isVideo(c.lane)) throw Error('같은 영상 트랙에 두 클립을 붙여 주세요.')
   const limit = Math.min(150, c.len, next.len)
   const frames = a.frames ?? Math.min(18, limit)
   if (!Number.isInteger(frames) || frames < 2 || frames > limit)
