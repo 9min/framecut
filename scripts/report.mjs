@@ -28,6 +28,7 @@ const labels = {
   gestures: '타임라인 조작',
   group: '그룹 편집',
   tracks: '트랙 순서·영상 합성',
+  'track-move': '수직 이동·시각 유지',
   detach: '연결 오디오 분리',
   normalize: '피크 정규화',
   attributes: '속성 붙여넣기',

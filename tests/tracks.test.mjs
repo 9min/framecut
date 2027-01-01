@@ -64,3 +64,26 @@ test('OTIO roundtrip keeps non-consecutive lanes, empty rows, labels and bottom-
   delete out.metadata.Framecut.tracks
   assert.deepEqual(importCuts(JSON.stringify(out), 'otio', p).tracks.order, ['V1', 'V6', 'A1', 'A4'])
 })
+
+test('vertical nudge moves the whole group in display order or leaves every member in place', () => {
+  let q = change(change(change(p, 'V2'), 'A2'), 'A2', 'up')
+  const ids = q.clips.map((c) => c.id)
+  q = edit(q, { type: 'group', ids })
+  const result = parseCommands(q, ids[0], 0, '위 트랙으로 이동').project
+  assert.deepEqual(
+    result.clips.map((c) => [c.lane, c.start]),
+    [
+      ['V2', 0],
+      ['A2', 0],
+    ],
+  )
+  const operation = { type: 'move', delta: 0, rows: -1, ids: [ids[0]] }
+  assert.throws(() => plan({ ...q, locks: { A2: true } }, [operation]), /잠겨/)
+  const occupied = edit(q, { type: 'add', clip: clip(v, 0, 'V2') })
+  assert.throws(() => plan(occupied, [operation]), /겹칩니다/)
+  assert.deepEqual(
+    q.clips.map((c) => c.lane),
+    ['V1', 'A1'],
+  )
+  assert.throws(() => plan(result, [operation]), /트랙/)
+})

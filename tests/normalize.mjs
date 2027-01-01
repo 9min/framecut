@@ -57,7 +57,7 @@ await project('normalize', async ({ page, click, btn, key, input, shot, folder }
     individual.every((x) => Math.abs(x + 2.5) < 0.02),
     JSON.stringify(individual),
   )
-  await click('클립 A.mp4')
+  assert.equal(await page.locator('.clip.selected').count(), 2)
   await click('편집 명령')
   await page.getByLabel('편집 지시').fill('피크 정규화 -1 dBFS')
   await click('변경 미리보기')

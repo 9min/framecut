@@ -82,6 +82,7 @@ export function parseCommands(
     const property = s.match(
       /^(?:(.+?)\s+)?(음량|크기|회전|채도|밝기|대비|불투명도)\s*([+-]?[\d.]+)\s*(?:dB|%|도|°)?$/i,
     )
+    const vertical = s.match(/^(?:선택(?:한)?(?: 클립)?\s*)?(위|아래)\s*트랙(?:으)?로\s*이동$/)
     const move = s.match(/^선택(?:한)?(?: 클립)?\s*([+-]?\d+)\s*(초|프레임)\s*이동$/)
     const speed = s.match(/^속도\s*(\d+)\s*%?(?:\s*(?:에서|→|~)\s*(\d+)\s*%?)?(?:\s*(역재생))?$/)
     const hold = s.match(/^(?:정지\s*(?:화면|프레임)|프레임 고정)\s*([\d.]+)\s*초$/)
@@ -202,6 +203,7 @@ export function parseCommands(
           }
     } else if (s === '앞 리플 트림' || s === '뒤 리플 트림')
       op = rippleTrim(q, selected, head, s.startsWith('앞') ? 'left' : 'right')
+    else if (vertical) op = { type: 'move', ids, delta: 0, rows: vertical[1] === '위' ? -1 : 1 }
     else if (move) op = { type: 'move', ids, delta: Number(move[1]) * (move[2] === '초' ? FPS : 1) }
     else if (s === '그룹' || s === '그룹 만들기') op = { type: 'group', ids }
     else if (s === '그룹 해제') op = { type: 'ungroup', ids }

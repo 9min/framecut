@@ -409,8 +409,12 @@ function App({ s }: { s: Session }) {
     if (!ids.length) return message('분할할 클립 안에 재생 헤드를 놓으세요.')
     act({ type: 'cutAll', ids, frame: s.state.head })
   }
-  function nudge(delta: number) {
-    if (s.picked.length) act({ type: 'move', ids: s.picked, delta })
+  function nudge(delta: number, rows = 0) {
+    if (s.picked.length && act({ type: 'move', ids: s.picked, delta, rows }) && rows) {
+      requestAnimationFrame(() =>
+        document.querySelector('.clip.selected')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }),
+      )
+    }
   }
   function addText(template?: string) {
     const span = range.a !== undefined && range.b !== undefined && range.b > range.a
@@ -778,8 +782,8 @@ function App({ s }: { s: Session }) {
           e.altKey ? nudge(e.shiftKey ? -10 : -1) : seek(s.state.head - (e.shiftKey ? 10 : 1)),
         ArrowRight: () =>
           e.altKey ? nudge(e.shiftKey ? 10 : 1) : seek(s.state.head + (e.shiftKey ? 10 : 1)),
-        ArrowUp: () => stepCut(-1),
-        ArrowDown: () => stepCut(1),
+        ArrowUp: () => (e.altKey ? nudge(0, -1) : stepCut(-1)),
+        ArrowDown: () => (e.altKey ? nudge(0, 1) : stepCut(1)),
         Home: () => seek(0),
         End: () => seek(total),
         KeyS: () => (e.shiftKey ? cutAll() : split()),
@@ -1268,6 +1272,7 @@ function App({ s }: { s: Session }) {
               '속성 붙여넣기': '⌘·Ctrl + Alt + V',
               '복사 · 잘라내기 · 붙여넣기': '⌘·Ctrl + C / X / V',
               '선택 이동': 'Alt + ← →',
+              '위·아래 트랙으로 이동': 'Alt + ↑ ↓',
               '클립 켜기 · 끄기': '⌘·Ctrl + U',
               '삭제 · 리플 삭제': 'Delete · Shift + Delete',
               '구간 시작 · 끝': 'I O',

@@ -159,6 +159,8 @@ type Drag = {
   clip: Clip
   mode: string
   x: number
+  y: number
+  groupIds: string[]
   dirty: boolean
 }
 export function Timeline({
@@ -343,20 +345,30 @@ export function Timeline({
       targets: [0, ...p.markers, ...rest.flatMap((x) => [x.start, stop(x)])],
       mode,
       x: e.clientX,
+      y: e.clientY,
+      groupIds,
       dirty: false,
     }
     e.currentTarget.setPointerCapture(e.pointerId)
   }
   function pointerMove(e: PointerEvent) {
     const d = drag.current
-    if (!d || (!d.dirty && Math.abs(e.clientX - d.x) < 3)) return
+    if (!d) return
+    const dx = e.clientX - d.x,
+      dy = e.clientY - d.y
+    if (!d.dirty && Math.abs(dx) < 3 && (d.mode !== 'move' || Math.abs(dy) < 4)) return
     d.dirty = true
     const c = d.clip,
       src = p.assets.find((a) => a.id === c.asset)
-    let delta = Math.round((e.clientX - d.x) / scale)
+    const row =
+      d.mode === 'move' && d.ids.size === 1
+        ? document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-lane]')?.getAttribute('data-lane')
+        : undefined
+    const vertical = d.mode === 'move' && (e.shiftKey || (Math.abs(dx) <= 6 && Math.abs(dy) >= 8))
+    let delta = vertical ? 0 : Math.round(dx / scale)
     const candidates = [...d.targets, current()]
     let align: number | undefined
-    if (snap && !e.altKey) {
+    if (snap && !e.altKey && !vertical) {
       const edges = d.mode === 'left' ? [c.start] : d.mode === 'right' ? [stop(c)] : [c.start, stop(c)]
       let min = 8 / scale
       const original = delta
@@ -384,12 +396,7 @@ export function Timeline({
       )
     else {
       g.start = c.start + Math.max(-d.min, delta)
-      const lane = document
-        .elementFromPoint(e.clientX, e.clientY)
-        ?.closest('[data-lane]')
-        ?.getAttribute('data-lane')
-      if (d.ids.size === 1 && ((isVideo(c.lane) && isVideo(lane)) || (isAudio(c.lane) && isAudio(lane))))
-        g.lane = lane
+      if ((isVideo(c.lane) && isVideo(row)) || (isAudio(c.lane) && isAudio(row))) g.lane = row
     }
     setGuide(align)
     setGhost(g)
@@ -406,11 +413,15 @@ export function Timeline({
       g = latest.current
     clear()
     if (!d) return
+    if (d.dirty && g && g.lane === d.clip.lane && g.start === d.clip.start && g.len === d.clip.len) return
     if (d.dirty && g && d.mode === 'move' && d.ids.size > 1) {
       if (g.start !== d.clip.start) act({ type: 'move', ids: [...d.ids], delta: g.start - d.clip.start })
     } else if (d.dirty && g)
       act({ type: 'change', id: g.id, patch: { start: g.start, len: g.len, offset: g.offset, lane: g.lane } })
-    else if (d.mode === 'move' && !playing) seek(clamp(frame(e.clientX), d.clip.start, stop(d.clip) - 1))
+    else if (d.mode === 'move') {
+      if (d.ids.size > d.groupIds.length) pick(d.groupIds)
+      if (!playing) seek(clamp(frame(e.clientX), d.clip.start, stop(d.clip) - 1))
+    }
   }
   useEffect(() => {
     const listener = (e: KeyboardEvent) => {

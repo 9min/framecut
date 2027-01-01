@@ -1,0 +1,45 @@
+import { project } from './edit-kit.mjs'
+import assert from 'node:assert/strict'
+await project('track-move', async ({ page, click, btn, key, total, shot }) => {
+  await total(20)
+  await click('트랙 관리')
+  await click('영상 트랙 추가')
+  await click('영상 트랙 추가')
+  await click('닫기')
+  const clips = (lane) => page.locator('.' + lane + ' .clip')
+  const starts = (lane) =>
+    clips(lane).evaluateAll((rows) => rows.map((r) => +r.dataset.start).sort((a, b) => a - b))
+  const drag = async (from, to, offset = 0) => {
+    const box = await clips(from).first().boundingBox()
+    const row = await page.locator('.' + to + ' .lane-area').boundingBox()
+    const x = box.x + box.width * 0.5
+    await page.mouse.move(x, box.y + box.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(x + offset, row.y + row.height / 2, { steps: 7 })
+    await page.mouse.up()
+  }
+  await drag('V1', 'V2')
+  assert.deepEqual(await starts('V2'), [0], '세로 이동 실패')
+  await drag('V2', 'V3', 4)
+  assert.deepEqual(await starts('V3'), [0])
+  await key('Alt+ArrowDown')
+  assert.deepEqual(await starts('V2'), [0])
+  await click('V1 잠금')
+  await key('Alt+ArrowDown')
+  assert.deepEqual(await starts('V2'), [0])
+  await click('V1 잠금')
+  await key('Alt+ArrowDown')
+  assert.deepEqual(await starts('V1'), [0, 300])
+  await key('Meta+a')
+  await key('Alt+ArrowUp')
+  assert.deepEqual(await starts('V2'), [0, 300])
+  await shot()
+  await key('Meta+z')
+  assert.deepEqual(await starts('V1'), [0, 300])
+  await key('Meta+Shift+z')
+  await btn('클립 B.mp4').click()
+  assert.equal(await page.locator('.clip.selected').count(), 1)
+  await key('Alt+ArrowUp')
+  assert.deepEqual(await starts('V3'), [300])
+  return { top: await starts('V3'), middle: await starts('V2'), sameStart: true }
+})

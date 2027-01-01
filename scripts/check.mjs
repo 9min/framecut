@@ -22,6 +22,7 @@ const jobs = group.length
       'gestures',
       'group',
       'tracks',
+      'track-move',
       'detach',
       'normalize',
       'attributes',
