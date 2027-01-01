@@ -405,8 +405,10 @@ export class Monitor {
           return
         }
         if (
-          !armed &&
-          !fading &&
+          // A microphone handoff never moves the picture clock. Keep normal
+          // display pacing on both sides of the audio fade.
+          !armed?.queue.ownsVideo &&
+          !fading?.queue.ownsVideo &&
           (!loop || rate === 60) &&
           (previousDisplay !== undefined || rate === 60) &&
           ac.state === 'running'

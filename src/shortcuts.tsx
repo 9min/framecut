@@ -88,6 +88,8 @@ const map: Record<string, Entry[]> = {
     ['멀티캠 편집', 'Shift+M', 'multicam'],
     ['멀티캠 오디오', 'Shift+U', 'mic'],
     ['카메라 선택', '1|2|3|4'],
+    ['마이크 미리 듣기', 'Alt+1|Alt+2|Alt+3|Alt+4'],
+    ['마이크 미리 듣기 끄기', 'Alt+0'],
     ['현재 컷 교체', 'Shift+1|Shift+2|Shift+3|Shift+4'],
     ['이전 · 다음 전환점', '↑|↓'],
     ['전환점 1프레임 이동', '[|]'],

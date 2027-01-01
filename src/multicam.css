@@ -466,3 +466,49 @@ dialog:has(.camera-room) {
   color: var(--mint);
   background: #344a48;
 }
+.cam-listen {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 10px;
+  font-size: 12px;
+  padding: 3px;
+  background: #16191d;
+  border-radius: 7px;
+}
+.cam-listen span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #c2c8cf;
+  margin: 0 6px;
+}
+.cam-listen button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 25px;
+  padding: 0 7px;
+  border-radius: 4px;
+  color: #ced4de;
+}
+.cam-listen button:hover:not(:disabled) {
+  background: #353940;
+}
+.cam-listen button[aria-pressed='true']:not(:disabled) {
+  color: #092921;
+  background: var(--mint);
+  font-weight: 650;
+}
+@media (max-width: 820px) {
+  .cam-transport {
+    flex-wrap: wrap;
+  }
+  .cam-listen {
+    margin-left: auto;
+  }
+  .cam-transport input {
+    min-width: 84px;
+  }
+}

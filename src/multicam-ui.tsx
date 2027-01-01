@@ -9,6 +9,8 @@ import {
   Redo2,
   X,
   AudioLines,
+  Headphones,
+  VolumeX,
   Scissors,
   SkipBack,
   SkipForward,
@@ -18,6 +20,7 @@ import { alignCamera } from './analyze.ts'
 import type { CameraAlignment } from './sync-drift.ts'
 import { Modal, Icon, NumberBox, fill } from './ui.tsx'
 import { clamp, tc, type Project, type Clip } from './model.ts'
+import { listenGrid, listenOptions } from './camera-listen.ts'
 import { Monitor } from './playback.ts'
 import type { Bank } from './media.ts'
 import {
@@ -101,6 +104,15 @@ export function Multicam({
   )
   const stacked = angles.length === 2 && !available.length
   const grid = useMemo(() => cameraGrid(p, first, end, angles, stacked), [p, first, end, angles, stacked])
+  const options = useMemo(() => listenOptions(p, first, end, angles), [p, first, end, angles])
+  const [mic, setMic] = useState(first.followAudio ? -1 : 1)
+  const solo = mic > 0 && !options[mic - 1]?.span ? (options[0]?.span ? 1 : 0) : mic
+  const previewCuts = solo === -1 ? cuts : undefined
+  const sound = useMemo(
+    () => listenGrid(grid, first, end, angles, solo, previewCuts),
+    [grid, first, end, angles, solo, previewCuts],
+  )
+  const listening = useRef<Project | undefined>(undefined)
   const current = drag?.index ?? cutIndex(cuts, position)
   const camera = cuts[current].camera
   const incoming = useMemo(() => p.clips.find((x) => x.exit?.target === first.id)?.exit?.frames, [p, first])
@@ -145,10 +157,15 @@ export function Multicam({
   }, [cuts, drag])
   useEffect(() => {
     setError('')
-    if (playing) void monitor.play(grid, position >= end - 1 ? first.start : position, end)
+    listening.current = sound
+    if (playing) void monitor.play(sound, position >= end - 1 ? first.start : position, end)
     else monitor.seek(grid, position)
     return () => monitor.halt()
   }, [monitor, grid, playing, playing ? 0 : position])
+  useEffect(() => {
+    // A pending selection during startup is picked up on the first frame.
+    if (playing && listening.current !== sound && monitor.revise(sound)) listening.current = sound
+  }, [monitor, playing, sound, position])
   useEffect(
     () => () => {
       void monitor.audio?.close()
@@ -313,6 +330,20 @@ export function Multicam({
       }
       const tag = (e.target as HTMLElement)?.tagName
       if (
+        e.altKey &&
+        !e.shiftKey &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        (tag !== 'INPUT' || (e.target as HTMLInputElement).type === 'range') &&
+        tag !== 'SELECT' &&
+        /^Digit[0-4]$/.test(e.code)
+      ) {
+        const number = Number(e.code.slice(5))
+        if (!number || options[number - 1]?.span) setMic(number)
+        e.preventDefault()
+        return
+      }
+      if (
         e.altKey ||
         tag === 'SELECT' ||
         (tag === 'INPUT' && (e.target as HTMLInputElement).type === 'number')
@@ -437,6 +468,42 @@ export function Multicam({
             onChange={(e) => seek(+e.target.value)}
           />
           <span>{tc(end)}</span>
+          <div className="cam-listen" role="group" aria-label="멀티캠 마이크 미리 듣기">
+            <span title="원음만 비교합니다. 타임라인 오디오 설정은 유지됩니다.">
+              <Headphones size={14} />
+              미리 듣기
+            </span>
+            {options.map(({ asset, span, number }) => (
+              <button
+                type="button"
+                key={asset.id}
+                aria-label={number + '번 마이크 미리 듣기'}
+                aria-pressed={number === solo}
+                disabled={!span}
+                title={asset.name + (span ? ' · Alt+' + number : ' · 녹음 없음')}
+                onClick={() => setMic(number)}
+              >
+                {number}
+              </button>
+            ))}
+            <button
+              type="button"
+              aria-pressed={solo === -1}
+              title="선택한 화면에 맞춰 마이크를 전환합니다. 적용 후 설정은 Shift+U에서 바꾸세요."
+              onClick={() => setMic(-1)}
+            >
+              컷 따라
+            </button>
+            <button
+              type="button"
+              aria-label="마이크 미리 듣기 끄기"
+              aria-pressed={solo === 0}
+              title="미리 듣기 끄기 · Alt+0"
+              onClick={() => setMic(0)}
+            >
+              <VolumeX size={14} />
+            </button>
+          </div>
           {cuts.length > 40 && (
             <small>
               막대 {from + 1}–{until}컷
@@ -535,7 +602,7 @@ export function Multicam({
                   <small>
                     <AudioLines size={14} />
                     {first.followAudio
-                      ? '여기선 1번 청취 · 적용 후 화면에 따라 전환'
+                      ? '적용 후 화면에 따라 전환'
                       : asset(0)?.hasSound
                         ? '기준 소리 유지'
                         : '기준 영상 무음'}
@@ -717,7 +784,9 @@ export function Multicam({
           </p>
         )}
         <div className="cam-footer">
-          <span>Space 재생 · ↑ ↓ 컷 이동 · [ ] 전환점 조절 · Shift+숫자 컷 교체</span>
+          <span>
+            Space 재생 · ↑ ↓ 컷 이동 · [ ] 전환점 조절 · Alt+숫자 마이크 비교 · 타임라인 소리 설정 유지
+          </span>
           <button className="secondary" onClick={close}>
             취소
           </button>

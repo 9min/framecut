@@ -56,7 +56,8 @@ try {
   const dialog = page.getByRole('dialog', { name: '키보드 단축키' })
   const tab = (name) => dialog.getByRole('button', { name, exact: true }).click()
   await tab('멀티캠')
-  assert.equal(await results.count(), 10)
+  assert.equal(await results.count(), 12)
+  await results.getByText('마이크 미리 듣기', { exact: true }).waitFor()
   await page.evaluate(() =>
     Promise.all(
       document

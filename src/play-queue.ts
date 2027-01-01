@@ -52,6 +52,9 @@ class PictureStream {
 // Each sound revision schedules independently against the same output clock.
 export class PlayQueue {
   private video?: PictureStream
+  get ownsVideo() {
+    return this.video !== undefined
+  }
   get pictures() {
     return this.video!.pictures
   }
