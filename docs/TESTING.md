@@ -83,6 +83,7 @@ node scripts/verify_release.mjs local
 | 확인할 작업 | 실행 명령 |
 | --- | --- |
 | 정적 빌드 첫 화면과 편집기 갱신 후 React 캐시 재사용 | `npm run build && RUN=static npm run test:browser -- startup runtime-cache panels production` |
+| 9,000컷과 135,000개 마커의 전송 범위, 메모 제외 및 모의 요청 최종 승인 | `RUN=agent-scope npm run test:browser -- agent-context agent agent-stream` |
 | MCP 연결 창과 외부 도구의 첫 전송 실패·재시도, 대기 중 취소·프로젝트 교체 시 연결 해제 | `npm run build && RUN=connect npm run test:browser -- connection mcp host` |
 | 다중 트랙 빈 구간 닫기, 실행 취소, MP4 프레임과 WAV 샘플 비교 | `RUN=spaces npm run test:browser -- gaps zone navigation mcp` |
 | 트랙별 이진 탐색, 마커 이동, 컷과 선택 항목에서 IN·OUT 지정 | `RUN=nav npm run test:browser -- navigation dense-timeline mcp` |

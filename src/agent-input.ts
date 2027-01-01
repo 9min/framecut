@@ -20,6 +20,15 @@ export const agentInput = z.strictObject({
   project: z.object({
     range: z.object({ a: scalar, b: scalar }).optional(),
     projectId: z.string(),
+    partial: z
+      .strictObject({
+        mode: z.enum(['selected', 'range', 'nearby', 'frame']),
+        window: z.strictObject({ a: scalar, b: scalar }).optional(),
+        clips: scalar.int().nonnegative(),
+        assets: scalar.int().nonnegative(),
+        markers: scalar.int().nonnegative(),
+      })
+      .optional(),
     title: z.string(),
     fps: z.literal(30),
     ratio: z.string(),

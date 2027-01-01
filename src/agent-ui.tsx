@@ -6,10 +6,19 @@ import './agent-stream.css'
 import type { Session } from './store.ts'
 import type { ChatTurn } from './agent-input.ts'
 import type { Project } from './model.ts'
+import type { Detail, prepareAgent } from './agent-context.ts'
+const detailLabels = {
+  auto: '자동',
+  all: '프로젝트 전체',
+  selected: '선택한 컷',
+  range: 'IN·OUT 구간',
+  nearby: '재생 위치 앞뒤 10초',
+  frame: '재생 위치 한 프레임',
+} as const
 type Provider = 'codex' | 'claude'
 const names = { codex: 'Codex', claude: 'Claude' }
 type Connection = { port: number; secret: string; enabled: Provider[] }
-type Pending = {
+type Pending = ReturnType<typeof prepareAgent> & {
   json: string
   includeNotes: boolean
   selectedIds: string[]
@@ -45,14 +54,17 @@ export function AgentUI({
   const [code, setCode] = useState('')
   const [connection, setConnection] = useState<Connection>()
   const [provider, setProvider] = useState<Provider>('codex')
+  const [detail, sendScope] = useState<Detail>('auto')
   const [prompt, setPrompt] = useState('')
   const [threads, setThreads] = useState<Record<Provider, ChatTurn[]>>({ codex: [], claude: [] })
   const [includeNotes, setIncludeNotes] = useState(false)
   const [includeHistory, setIncludeHistory] = useState(true)
   const [request, setRequest] = useState<Pending>()
   const turns = threads[provider]
+  const consent = useRef<HTMLDivElement>(null)
   const feed = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
+    if (request) consent.current?.scrollIntoView({ block: 'nearest' })
     const el = feed.current
     const body = el?.closest('.assistant-body')
     if (!el || !body) return
@@ -191,33 +203,29 @@ export function AgentUI({
     pause()
     setError('')
     const { revision, project, head, selection } = s.state
-    const [{ summarize }, { agentInput }] = await Promise.all([
-      import('./commands.ts'),
-      import('./agent-input.ts'),
-    ])
-    const data = agentInput.safeParse({
-      prompt,
-      history: includeHistory && turns.length ? turns : undefined,
-      project: { ...summarize(project, includeNotes), head, selection, selectedIds: s.picked, range },
-    })
-    if (!data.success) {
-      setError('편집 정보와 지시를 확인하세요.')
+    const selectedIds = [...s.picked]
+    try {
+      const { prepareAgent } = await import('./agent-context.ts').catch(() => {
+        throw Error('전송 정보 도구를 불러오지 못했습니다. 다시 시도하세요.')
+      })
+      const ready = prepareAgent(
+        {
+          project,
+          prompt,
+          history: includeHistory && turns.length ? turns : undefined,
+          includeNotes,
+          range,
+          head,
+          selection,
+          selectedIds,
+        },
+        detail,
+      )
+      setRequest({ ...ready, includeNotes, revision, head, selection, range, selectedIds })
+    } catch (e) {
+      setError((e as Error).message)
       return
     }
-    const json = JSON.stringify(data.data)
-    if (json.length > 120000) {
-      setError('보낼 편집 정보가 너무 큽니다. 작은 프로젝트로 시도하세요.')
-      return
-    }
-    setRequest({
-      includeNotes,
-      revision,
-      head,
-      selection,
-      json,
-      range,
-      selectedIds: [...data.data.project.selectedIds!],
-    })
     setIncludeNotes(false)
   }
   return (
@@ -267,6 +275,7 @@ export function AgentUI({
                 setIncludeNotes(false)
                 setRequest(undefined)
                 setError('')
+                sendScope('auto')
                 setThreads({ codex: [], claude: [] })
                 setPrompt('')
               }}
@@ -279,6 +288,20 @@ export function AgentUI({
               <b>
                 <ShieldCheck size={15} /> {names[provider]}에 보낼 정보
               </b>
+              <div className="agent-range-summary">
+                <strong>
+                  {detail === 'auto' && request.mode !== 'all' ? '자동 선택 · ' : ''}
+                  {detailLabels[request.mode]}
+                </strong>
+                <span>
+                  컷 {request.summary.clips}개 · 원본 {request.summary.assets}개 · 마커{' '}
+                  {request.summary.markers}개
+                  {request.includeNotes ? ' · 메모 ' + request.summary.notes + '개' : ''}
+                </span>
+                {request.mode !== 'all' && (
+                  <span>전송 범위만 줄입니다. 편집 제안은 전체 시퀀스에 영향을 줄 수 있습니다.</span>
+                )}
+              </div>
               <p>
                 제목, 파일명, 원본 규격과 크기, 컷과 자막, 재생 위치, 선택한 구간과 클립 정보
                 {request.includeNotes ? '와 검토 메모 및 답글' : ''}, 지시
@@ -290,7 +313,7 @@ export function AgentUI({
                 <pre>{JSON.stringify(JSON.parse(request.json), null, 2)}</pre>
               </details>
               {!busy && (
-                <>
+                <div ref={consent} className="agent-consent">
                   <button className="primary" onClick={() => void call(provider)}>
                     전송하고 제안 받기
                     <ArrowUp size={15} />
@@ -304,7 +327,7 @@ export function AgentUI({
                   >
                     지시 수정
                   </button>
-                </>
+                </div>
               )}
             </>
           ) : (
@@ -348,6 +371,27 @@ export function AgentUI({
                 <p>
                   편집을 요청하고 이어서 대화하세요. 이 패널에서 모델별로 최근 여섯 번의 대화만 기억합니다.
                 </p>
+              )}
+              <label className="agent-detail">
+                전송 범위
+                <select
+                  aria-label="AI 전송 범위"
+                  value={detail}
+                  onChange={(e) => sendScope(e.target.value as Detail)}
+                >
+                  {(Object.keys(detailLabels) as Detail[]).map((mode) => (
+                    <option
+                      key={mode}
+                      value={mode}
+                      disabled={(mode === 'range' && !range) || (mode === 'selected' && !s.picked.length)}
+                    >
+                      {detailLabels[mode]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {detail === 'auto' && (
+                <small>전체 정보가 12만 자를 넘으면 선택한 컷이나 재생 위치 주변으로 줄입니다.</small>
               )}
               {!!s.state.project.notes?.length && (
                 <div className="turn-options">

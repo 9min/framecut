@@ -54,3 +54,55 @@
   line-height: 1.45;
   color: #aeb8bb;
 }
+
+.agent-detail {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+}
+.agent-detail select {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid #3e454a;
+  border-radius: 6px;
+  background: #20252b;
+  color: #edf3f2;
+  height: 32px;
+  padding: 0 8px;
+  font: inherit;
+}
+.agent-ui .agent-detail + small,
+.agent-range-summary span {
+  font-size: 11px;
+  line-height: 1.55;
+  color: #b6bfc9;
+}
+.agent-range-summary {
+  display: grid;
+  gap: 4px;
+  border-radius: 8px;
+  border: 1px solid #30534b;
+  background: #172c27;
+  color: var(--mint);
+  padding: 10px 11px;
+  font-size: 12px;
+}
+.agent-range-summary span + span {
+  color: #ffcc8b;
+}
+
+.agent-consent {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  scroll-margin-block: 12px;
+}
+.agent-consent .primary {
+  flex: 1;
+  white-space: nowrap;
+}
+.agent-consent button {
+  font-size: 12px;
+}

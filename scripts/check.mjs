@@ -20,6 +20,7 @@ const jobs = group.length
       'host',
       'agent',
       'agent-stream',
+      'agent-context',
       'takes',
       'ingest',
       'probe',
