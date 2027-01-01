@@ -25,3 +25,17 @@ RUN=local npm run report
 python3 scripts/package_release.py local
 node scripts/verify_release.mjs local
 ```
+
+## 개별 회귀 검사
+
+`npm run fixtures`를 마친 뒤 필요한 묶음에 새 `RUN` 이름을 지정합니다.
+
+| 확인할 작업 | 실행 명령 |
+| --- | --- |
+| 트랙 추가·세로 이동·원본 포함 백업과 OTIO | `RUN=tracks npm run test:browser -- tracks track-move exchange` |
+| 게인, 페이드, 정규화, 덕킹과 내장 음향 분리 | `RUN=sound npm run test:browser -- detach normalize volume duck mixer fades` |
+| 재생 중 선택·분할·취소와 네 화면 탐색 | `RUN=playback npm run test:browser -- live live-cuts layers` |
+
+OpenTimelineIO와 CMX 3600 어댑터가 설치된 Python 환경에서는 `python3 scripts/verify_exchange.py .loop/evidence/tracks`로 독립 검사를 실행할 수 있습니다. 540프레임의 OTIO와 EDL, 세 영상과 연결된 오디오가 있는 300프레임 OTIO의 순서·이름·소스 참조를 비교합니다.
+
+`npm run report`의 오디오 그래프는 10개 신호를 측정한 값입니다. 덕킹 전 탭이 입력 기준선입니다. 테스트 신호를 들을 때 낮은 음량에서 시작하세요. ZIP 검사에서도 그래프 탭과 오디오 파일, 청취 위치 유지를 확인합니다.

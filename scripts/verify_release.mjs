@@ -30,6 +30,22 @@ try {
   await page.goto(pathToFileURL(join(root, 'performance.html')).href)
   const suite = JSON.parse(readFileSync(join(root, 'suite.json'), 'utf-8'))
   assert.equal(await page.locator('.tests .ok').count(), suite.length)
+  if (suite.some((t) => t.name === 'duck')) {
+    const audio = page.locator('#sample')
+    for (const [i, file] of ['volume.mp4', 'bed.wav', 'duck.wav'].entries()) {
+      const option = page.locator('[data-audio]').nth(i)
+      await option.click()
+      assert.equal(await option.getAttribute('aria-pressed'), 'true')
+      assert.equal(await audio.getAttribute('src'), file)
+      await page.waitForFunction(() => document.getElementById('sample')?.readyState >= 1)
+      assert.equal(await page.locator('#sound-plot circle').count(), 10)
+      if (i === 0)
+        await audio.evaluate((el) => {
+          el.currentTime = 1.25
+        })
+      else assert.ok(Math.abs((await audio.evaluate((el) => el.currentTime)) - 1.25) < 0.05)
+    }
+  }
   const full = JSON.parse(readFileSync(join(root, 'full.json'), 'utf-8'))
   assert.equal(full.results.length, 3)
   for (const [index, result] of full.results.entries()) {

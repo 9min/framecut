@@ -63,6 +63,28 @@ const labels = {
   production: '배포 빌드 출력',
 }
 const longest = results.map((r) => Math.max(...r.gaps))
+const optional = (name) => (existsSync(folder + name + '.json') ? read(name) : null)
+const cuts = optional('live-cuts'),
+  layers = optional('layers')
+const envelope = optional('volume')?.summary,
+  duck = optional('duck')?.summary,
+  norm = optional('normalize')?.summary,
+  detach = optional('detach')?.summary
+const audioSection =
+  envelope && duck && norm && detach
+    ? `<section id="audio-results">
+<h2>음량 변화와 덕킹</h2>
+<p>10초의 테스트 신호를 1초마다 측정했습니다. 선 위의 점은 각 시점에서 기준 신호와 비교한 음량입니다.</p>
+<article>
+<nav><button data-audio="0">음량 키프레임</button><button data-audio="1">덕킹 전</button><button data-audio="2">덕킹 후</button></nav>
+<svg viewBox="0 0 800 152" class="chart" id="sound-plot" preserveAspectRatio="none" role="img" aria-label="시간별 음량 변화"></svg>
+<p id="sound-label" aria-live="polite"></p>
+<audio id="sample" aria-label="음량 변화 청취" controls preload="none" style="height:36px;width:100%"></audio>
+<small>합성 신호입니다. 작은 볼륨에서 시작하세요. 덕킹 전후는 기준 트랙을 끄고 200Hz 신호만 비교했습니다.</small>
+</article>
+<p>상대 음량 유지 결과는 ${norm.relative.map(n).join(' · ')} dBFS, 클립별 피크는 ${norm.individual.map(n).join(' · ')} dBFS입니다. 분리 전후 WAV의 ${detach.matchedWavBytes.toLocaleString('ko-KR')}바이트가 일치했습니다.</p>
+</section>`
+    : ''
 const html = `<!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Framecut · 로컬 검증 결과</title>
 <style>
@@ -98,7 +120,10 @@ nav{display:flex;gap:8px;flex-wrap:wrap}button{cursor:pointer;background:#24262d
 <div class="table-wrap"><table><thead><tr><th>실행</th><th>누락</th><th>최대 간격</th><th>탐색 p50</th><th>p95</th><th>p99</th></tr></thead>
 ${results.map((r) => '<tr><td>' + r.n + '회차</td><td>' + r.missed + '장</td><td>' + n(r.maxGap) + 'ms</td><td>' + n(r.seek.p50) + 'ms</td><td>' + n(r.seek.p95) + 'ms</td><td>' + n(r.seek.p99) + 'ms</td></tr>').join('')}</table></div></article>
 <p>수치는 브라우저에서 캔버스에 그리기를 요청한 시점 기준입니다. 모니터에 실제 표시된 시각과 스피커로 들린 소리의 지연은 계측하지 않았습니다.</p></section>
+${audioSection}
 <section><h2>편집과 출력</h2>
+${cuts ? '<p>재생 중 분할·취소 ' + cuts.steps + '회에 걸린 시간은 p95 ' + n(cuts.p95) + 'ms입니다. 캔버스 제출 누락 ' + cuts.missed + '장, 오디오 예약 지연 ' + cuts.underruns + '회입니다.</p>' : ''}
+${layers ? '<p>1080p 영상 4개를 한 화면에 배치한 뒤 ' + layers.seeks + '회 탐색했습니다. p95 ' + n(layers.p95) + 'ms, 원본 프레임 번호 불일치 ' + layers.failures.length + '건입니다.</p>' : ''}
 ${live ? '<p>재생 중 클립을 ' + live.count + '회 선택했습니다. 마우스를 누른 시점부터 선택 상태를 다음 애니메이션 프레임에서 확인하기까지 p95 ' + n(live.p95) + 'ms, 제출 누락 ' + live.missed + '장, 오디오 예약 지연 ' + live.underruns + '회입니다.</p>' : ''}
 <p>한 시간, 1,000개 클립에서 확대 조작 p95 ${n(large.p95)}ms. 재생을 멈춘 상태에서 분할과 실행 취소 100회 후 다음 화면 갱신까지 p95 ${n(gestures.p95)}ms.</p>
 <p>18초 영상에서 자막은 ${check.caption[0]}~${check.caption[1]}프레임에 표시됐습니다. AAC를 독립 디코딩한 신호와 플래시의 최대 오차는 ${Math.max(...check.clickOffsetMs.map(Math.abs))}ms입니다.</p>
@@ -117,6 +142,33 @@ document.querySelector('#plot').innerHTML='<path stroke="#784746" d="M0 '+y(100)
 document.querySelector('#summary').textContent='0~60초 동안의 프레임 제출 간격입니다. 붉은 선은 100ms 기준이며 가장 긴 간격은 약 '+at.toFixed(2)+'초 지점의 '+max.toFixed(1)+'ms입니다.'
 }
 buttons.forEach((b,i)=>b.onclick=()=>show(i));show(0)
+if(document.querySelector('#audio-results')){
+ const audio=document.querySelector('#sample')
+ const choices=document.querySelectorAll('[data-audio]')
+ const values=${JSON.stringify([envelope?.aacGain, duck?.levels.map(() => 0), duck?.levels])}
+ const files=['volume.mp4','bed.wav','duck.wav']
+ const notes=['AAC 디코딩 후 측정한 10개 신호','변화량 0dB의 입력 기준선','기준 트랙을 끄고 WAV로 측정한 10개 신호']
+ let selected=-1
+ function listen(i){
+   if(i===selected)return
+   selected=i
+   const t=audio.currentTime,playing=!audio.paused
+   choices.forEach((btn,k)=>btn.setAttribute('aria-pressed',String(k===i)))
+   audio.src=files[i]
+   audio.preload='metadata'
+   audio.currentTime=Math.min(t,9.99)
+   if(playing)audio.play().catch(()=>{})
+   const y=v=>10-9*v
+   const points=values[i].map((v,k)=>[40+80*k,y(v)])
+   document.getElementById('sound-plot').innerHTML=[0,-6,-12].map(v=>'<path d="M32 '+y(v)+'H800" stroke="#3d454e"/><text x="2" y="'+(y(v)+5)+'" fill="#acb2be" font-size="13">'+v+'</text>').join('')+'<polyline points="'+points.map(p=>p.join(',')).join(' ')+'" stroke="#61d4b4" stroke-width="2" fill="none"/>'+points.map(([x,h],k)=>'<circle r="4" cx="'+x+'" cy="'+h+'" fill="#9ff3d8"><title>'+values[i][k].toFixed(2)+' dB</title></circle><text x="'+(x-10)+'" y="148" fill="#939fae" font-size="12">'+(k+.5)+'s</text>').join('')+'<path id="needle" stroke="#ff927c" d="M0 0V130"/>'
+   document.getElementById('sound-label').textContent=notes[i]+' · 최저 '+Math.min(...values[i]).toFixed(2)+' dB'
+   indicate()
+ }
+ function indicate(){document.querySelector('#needle')?.setAttribute('transform','translate('+Math.min(800,80*audio.currentTime)+' 0)')}
+ audio.ontimeupdate=indicate
+ choices.forEach((btn,i)=>btn.onclick=()=>listen(i))
+ listen(0)
+}
 </script></body></html>`
 writeFileSync(folder + 'performance.html', html)
 console.log(folder + 'performance.html')
