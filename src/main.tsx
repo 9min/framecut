@@ -225,12 +225,11 @@ function App({ s }: { s: Session }) {
     follow.current(f)
   }
   engine.onError = message
-  engine.onEnd = () => {
-    if (repeat && s.state.head >= (range.b || total)) {
-      const f = range.a || 0
-      void engine.play(project, f, range.b || total)
-    } else setPlaying(false)
-  }
+  engine.onEnd = () => setPlaying(false)
+  useEffect(() => {
+    // A change to the repeat controls also replaces an already-running stream.
+    if (engine.running) startPlayback(s.state.project)
+  }, [repeat, repeat ? range.a : undefined, repeat ? range.b : undefined])
   useEffect(() => {
     if (modal !== 'project' && projects.length) setProjects([])
   }, [modal, projects.length])
@@ -264,15 +263,21 @@ function App({ s }: { s: Session }) {
       pause()
       return
     }
-    const end = repeat && range.b ? Math.min(range.b, total) : total
-    let f = s.state.head
-    if (f >= end || (repeat && f < (range.a || 0))) f = repeat ? range.a || 0 : 0
-    if (f >= end) {
+    startPlayback(project)
+  }
+  function startPlayback(doc: Project) {
+    const limit = duration(doc)
+    const end = repeat && range.b !== undefined ? Math.min(range.b, limit) : limit
+    const start = repeat ? (range.a ?? 0) : 0
+    if (start >= end) {
+      pause()
       message('재생 구간을 확인하세요.')
       return
     }
+    const current = s.state.head
+    const f = current >= end || current < start ? start : current
     setPlaying(true)
-    void engine.play(project, f, end)
+    void engine.play(doc, f, end, repeat ? start : undefined)
   }
   function select(sel: string) {
     s.setView(s.state.head, sel)
@@ -281,7 +286,8 @@ function App({ s }: { s: Session }) {
   function continuePlayback(before: Project, next: Project) {
     if (!engine.running) return false
     if (samePlayback(before, next)) return true
-    if (before.id !== next.id || before.assets !== next.assets || before.ratio !== next.ratio || repeat)
+    if (before.id !== next.id || before.assets !== next.assets || before.ratio !== next.ratio) return false
+    if (repeat && (range.b === undefined ? duration(before) !== duration(next) : range.b > duration(next)))
       return false
     return engine.revise(next)
   }
@@ -1318,14 +1324,7 @@ function App({ s }: { s: Session }) {
           playing={playing}
           act={(a) => {
             const resume = engine.running
-            if (act(a) && resume && !engine.running) {
-              setPlaying(true)
-              void engine.play(
-                s.state.project,
-                s.state.head,
-                repeat && region ? region.b : duration(s.state.project),
-              )
-            }
+            if (act(a) && resume && !engine.running) startPlayback(s.state.project)
           }}
           close={() => setModal('')}
         />

@@ -1,8 +1,9 @@
-import { FPS, SR, SPF, type Project } from './model.ts'
+import { FPS, SR, SPF, type Project, type Range } from './model.ts'
+import { repeatedFrames, repeatedSound } from './repeat.ts'
 import { audioPlan } from './audio-plan.ts'
 import { frames, mix, type Bank, type Frame } from './media.ts'
 
-type Packet = { samples: Float32Array; timestamp: number }
+type Packet = { samples: Float32Array; timestamp: number; cycle?: number }
 export type Meter = (l: number, r: number, reset?: boolean) => void
 type ScheduleStats = { underruns: number }
 
@@ -13,9 +14,10 @@ export class PlayQueue {
   readonly levels = new Map<number, [number, number]>()
   readonly bus: GainNode
   private readonly source: ReturnType<typeof frames>
-  private readonly sound?: ReturnType<typeof mix>
+  private readonly sound?: AsyncGenerator<Packet, void, unknown>
   private readonly players = new Set<AudioBufferSourceNode>()
   private primed?: Packet
+  private repeatedLevels?: { start: number; len: number }
   private scheduled = -Infinity
   private scheduling = false
   private filling = false
@@ -31,10 +33,15 @@ export class PlayQueue {
     readonly end: number,
     private meters: Set<Meter>,
     private report: (error: unknown) => void,
+    repeat: Range | undefined,
+    canvas: HTMLCanvasElement | null,
   ) {
-    this.source = frames(project, bank, from, end)
-    const plan = audioPlan(project, from, end)
-    if (plan.count) this.sound = mix(project, bank, from, end, plan)
+    this.source = repeat
+      ? repeatedFrames(project, bank, from, repeat, canvas)
+      : frames(project, bank, from, end)
+    const plan = audioPlan(project, repeat?.a ?? from, repeat?.b ?? end)
+    if (plan.count)
+      this.sound = repeat ? repeatedSound(project, bank, from, repeat) : mix(project, bank, from, end, plan)
     this.bus = ac.createGain()
     this.bus.connect(ac.destination)
   }
@@ -107,7 +114,7 @@ export class PlayQueue {
         const when = epoch + s.timestamp,
           late = Math.max(0, ac.currentTime - when)
         if (late > 0.001) stats.underruns++
-        if (late < buf.duration) {
+        if (s.cycle || late < buf.duration) {
           const player = ac.createBufferSource()
           player.buffer = buf
           player.connect(this.bus)
@@ -116,7 +123,13 @@ export class PlayQueue {
             this.players.delete(player)
             player.disconnect()
           }
-          player.start(Math.max(ac.currentTime, when), late)
+          if (s.cycle) {
+            player.loop = true
+            this.repeatedLevels = { start: Math.round(s.timestamp * FPS), len: s.cycle }
+            this.exhausted = true
+          }
+          player.start(Math.max(ac.currentTime, when), s.cycle ? late % buf.duration : late)
+          if (s.cycle) break
         }
         this.scheduled = when + buf.duration
       }
@@ -126,6 +139,12 @@ export class PlayQueue {
   }
   showLevels(last: number) {
     if (!this.levels.size) return
+    const repeat = this.repeatedLevels
+    if (repeat && last >= repeat.start) {
+      const level = this.levels.get(repeat.start + ((last - repeat.start) % repeat.len))
+      if (level) for (const meter of this.meters) meter(level[0], level[1])
+      return
+    }
     let l = 0,
       r = 0
     for (const [idx, pair] of this.levels) {

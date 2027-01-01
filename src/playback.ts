@@ -1,4 +1,5 @@
 import { type Project, FPS, duration, samePlayback, stop } from './model.ts'
+import { position } from './repeat.ts'
 import { PlayQueue, type Meter } from './play-queue.ts'
 import { Bank, frames, type Frame } from './media.ts'
 export class Monitor {
@@ -24,6 +25,7 @@ export class Monitor {
     else this.halt()
   }
   stats = {
+    cycles: 0,
     handoffs: 0,
     switchMs: [] as number[],
     canceled: 0,
@@ -36,13 +38,13 @@ export class Monitor {
     seekMs: [] as number[],
     frames: [] as number[],
   }
-  draw(frame: Frame) {
+  draw(frame: Frame, timeline = frame.index) {
     try {
       const ctx = this.canvas?.getContext('2d', { alpha: false })
       if (ctx) {
         frame.draw(ctx)
-        this.canvas!.dataset.frame = String(frame.index)
-        this.onReady(frame.index)
+        this.canvas!.dataset.frame = String(timeline)
+        this.onReady(timeline)
       }
     } finally {
       frame.close()
@@ -93,15 +95,20 @@ export class Monitor {
   revise(p: Project, end = duration(p)) {
     return this.change?.(p, end) ?? false
   }
-  async play(p: Project, from: number, end = duration(p)) {
+  async play(p: Project, from: number, end = duration(p), restart?: number) {
     this.halt()
     if (from >= end) return
+    const loop =
+      restart !== undefined && restart >= 0 && restart <= from && restart < end
+        ? { a: restart, b: end }
+        : undefined
     const seq = this.seq
     const live = () => this.seq === seq
     this.running = true
     for (const meter of this.meters) meter(0, 0, true)
     const ac = (this.audio ??= new AudioContext())
     const stats = (this.stats = {
+      cycles: 0,
       drawn: 0,
       missed: 0,
       starved: 0,
@@ -121,7 +128,7 @@ export class Monitor {
       this.onEnd()
     }
     const create = (project: Project, a: number, b: number) =>
-      new PlayQueue(ac, this.bank, project, a, b, this.meters, fail)
+      new PlayQueue(ac, this.bank, project, a, loop ? Infinity : b, this.meters, fail, loop, this.canvas)
     let active = create(p, from, end)
     let preparing: PlayQueue | undefined
     let armed: { queue: PlayQueue; at: number; requested: number } | undefined
@@ -149,14 +156,15 @@ export class Monitor {
         let boundary = nextFrame(lead)
         if (
           lead < 0.085 &&
-          project.clips.some(
-            (c) =>
-              c.asset &&
-              !c.disabled &&
-              !project.muted[c.lane] &&
-              c.start < boundary + 6 &&
-              stop(c) > boundary,
-          )
+          (loop ||
+            project.clips.some(
+              (c) =>
+                c.asset &&
+                !c.disabled &&
+                !project.muted[c.lane] &&
+                c.start < boundary + 6 &&
+                stop(c) > boundary,
+            ))
         ) {
           lead = 0.085
           boundary = nextFrame(lead)
@@ -164,9 +172,9 @@ export class Monitor {
         if (boundary >= Math.min(active.end, limit)) {
           // A change too near the end to pre-roll cannot play the old tail.
           this.halt()
-          this.onTick(Math.min(limit, Math.max(last, 0)))
+          this.onTick(Math.min(limit, position(Math.max(last, from), loop)))
           this.onEnd()
-          this.seek(project, Math.min(limit, Math.max(last, 0)))
+          this.seek(project, Math.min(limit, position(Math.max(last, from), loop)))
           return
         }
         const candidate = (preparing = create(project, boundary, limit))
@@ -181,7 +189,7 @@ export class Monitor {
               if (lead >= 1.2) {
                 this.halt()
                 this.onEnd()
-                this.seek(project, Math.min(limit, Math.max(last, 0)))
+                this.seek(project, Math.min(limit, position(Math.max(last, from), loop)))
                 return
               }
               stats.retries++
@@ -200,6 +208,10 @@ export class Monitor {
           })
       }
       this.change = (project, limit) => {
+        if (loop) {
+          if (limit < loop.b) return false
+          limit = Infinity
+        }
         if (!live() || nextFrame(0.033) >= Math.min(active.end, limit)) return false
         const requested = performance.now()
         // Before the handoff reaches the audio thread, a burst of edits
@@ -267,9 +279,11 @@ export class Monitor {
               if (stats.frames.length < 18000) stats.frames.push(now - prev)
             }
             prev = now
-            this.draw(frame)
+            const timeline = position(last, loop)
+            if (loop) stats.cycles = Math.floor((last - loop.a) / (loop.b - loop.a))
+            this.draw(frame, timeline)
             active.showLevels(last)
-            this.onTick(last)
+            this.onTick(timeline)
           } else if (q.length === 0) stats.starved++
         }
         active.pump(epoch, stats)
