@@ -1,3 +1,4 @@
+import { snapOffset } from './snap.ts'
 import { members } from './selection.ts'
 import { Link2, Unlink2, ChevronsRight } from 'lucide-react'
 import { transitionNames } from './transitions.ts'
@@ -152,6 +153,109 @@ function strip(a: Asset, c: Clip, width: number, low: number, high: number) {
     )
   })
 }
+// Selection changes should only rebuild the clips whose state actually changed.
+// These stable handlers read the latest zoom, snapping and playhead on each gesture.
+const DetailedClip = memo(function DetailedClip({
+  c,
+  actual,
+  a,
+  original,
+  peaks,
+  scale,
+  low,
+  high,
+  isSelected,
+  muted,
+  moving,
+  isGhost,
+  events,
+}: {
+  c: Clip
+  actual: Clip
+  a?: Asset
+  original?: Asset
+  peaks?: number[] | Uint8Array
+  scale: number
+  low: number
+  high: number
+  isSelected: boolean
+  muted: boolean
+  moving: boolean
+  isGhost: boolean
+  events: React.RefObject<Handlers>
+}) {
+  const width = c.len * scale,
+    lane = actual.lane
+  const I = lane === 'T1' ? Type : isAudio(lane) ? Music2 : Film
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      title={a?.name || c.text}
+      aria-label={'클립 ' + (a?.name || c.text)}
+      aria-pressed={isSelected}
+      data-label={c.color}
+      data-clip={c.id}
+      data-start={c.start}
+      className={
+        'clip ' +
+        (isSelected ? 'selected ' : '') +
+        (muted || c.disabled ? 'muted ' : '') +
+        (moving || isGhost ? 'dragging' : '')
+      }
+      style={{ left: c.start * scale, width: Math.max(2, width) }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          events.current.select(c.id)
+          events.current.seek(c.start)
+        }
+      }}
+      onPointerDown={(e) => events.current.begin(e, actual, 'move')}
+      onPointerMove={(e) => events.current.pointerMove(e)}
+      onPointerUp={(e) => events.current.finish(e)}
+      onPointerCancel={() => events.current.clear()}
+    >
+      <span className="clip-title">
+        {c.group ? <Link2 size={12} /> : <I size={12} />}
+        {c.clock && <strong>{rateLabel(c.clock)}</strong>} {a?.name || c.text}
+        {isGhost && (
+          <b>
+            {c.lane} · {tc(c.start)} · {c.len}f
+          </b>
+        )}
+      </span>
+      {!isAudio(lane) && a?.strip && (
+        <div className="strip">{strip(a, c, width, low - c.start * scale, high - c.start * scale)}</div>
+      )}
+      {original && peaks && <Wave asset={original} c={c} width={width} peaks={peaks} />}
+      {c.exit && (
+        <i
+          className="clip-transition"
+          aria-label={transitionNames[c.exit.kind] + ' ' + c.exit.frames + '프레임'}
+          style={{ width: Math.min(width, Math.max(10, c.exit.frames * scale * 0.5)) }}
+        />
+      )}
+      {c.motion?.map(
+        (k) =>
+          k.frame >= c.offset &&
+          k.frame < c.offset + c.len && (
+            <i
+              className="timeline-key"
+              key={k.frame}
+              style={{ left: clamp((k.frame - c.offset) * scale, 6, width - 6) }}
+            />
+          ),
+      )}
+      {['left', 'right'].map((side) => (
+        <div
+          key={side}
+          className={'trim ' + side}
+          onPointerDown={(e) => events.current.begin(e, actual, side)}
+        />
+      ))}
+    </div>
+  )
+})
 type Drag = {
   ids: Set<string>
   min: number
@@ -197,6 +301,7 @@ export function Timeline({
   const activeIds = useMemo(() => new Set(picked), [picked])
   const [forward, setForward] = useState(false)
   const waveforms = useWaveforms(p.assets, files)
+  const byAsset = useMemo(() => new Map(p.assets.map((a) => [a.id, a])), [p.assets])
   const scroll = useRef<HTMLDivElement>(null),
     [viewport, setViewport] = useState(900)
   const [razor, setRazor] = useState(false)
@@ -336,13 +441,11 @@ export function Timeline({
       return
     }
     if (p.locks[clip.lane]) return
-    const rest = p.clips.filter((x) => !ids.has(x.id))
-    const min = Math.min(...p.clips.filter((c) => ids.has(c.id)).map((c) => c.start))
     drag.current = {
       clip,
       ids,
-      min,
-      targets: [0, ...p.markers, ...rest.flatMap((x) => [x.start, stop(x)])],
+      min: clip.start,
+      targets: [],
       mode,
       x: e.clientX,
       y: e.clientY,
@@ -357,30 +460,31 @@ export function Timeline({
     const dx = e.clientX - d.x,
       dy = e.clientY - d.y
     if (!d.dirty && Math.abs(dx) < 3 && (d.mode !== 'move' || Math.abs(dy) < 4)) return
-    d.dirty = true
+    if (!d.dirty) {
+      d.dirty = true
+      d.targets.push(0, ...p.markers)
+      for (const c of p.clips) {
+        if (d.ids.has(c.id)) d.min = Math.min(c.start, d.min)
+        else d.targets.push(c.start, stop(c))
+      }
+      d.targets.sort((a, b) => a - b)
+    }
     const c = d.clip,
-      src = p.assets.find((a) => a.id === c.asset)
+      src = byAsset.get(c.asset)
     const row =
       d.mode === 'move' && d.ids.size === 1
         ? document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-lane]')?.getAttribute('data-lane')
         : undefined
     const vertical = d.mode === 'move' && (e.shiftKey || (Math.abs(dx) <= 6 && Math.abs(dy) >= 8))
     let delta = vertical ? 0 : Math.round(dx / scale)
-    const candidates = [...d.targets, current()]
     let align: number | undefined
     if (snap && !e.altKey && !vertical) {
       const edges = d.mode === 'left' ? [c.start] : d.mode === 'right' ? [stop(c)] : [c.start, stop(c)]
-      let min = 8 / scale
-      const original = delta
-      for (const x of candidates)
-        for (const edge of edges) {
-          const dist = Math.abs(x - edge - original)
-          if (dist < min) {
-            align = x
-            delta = x - edge
-            min = dist
-          }
-        }
+      const hit = snapOffset(d.targets, edges, delta, current(), 8 / scale)
+      if (hit) {
+        align = hit.frame
+        delta = hit.delta
+      }
     }
     let g = { ...c }
     if (d.mode === 'left') {
@@ -666,7 +770,7 @@ export function Timeline({
                             ? { ...actual, start: actual.start + ghost.start - drag.current.clip.start }
                             : actual
                       if (actual.lane !== lane) return null
-                      const a = p.assets.find((a) => a.id === (c.visual?.id || c.asset)),
+                      const a = byAsset.get(c.visual?.id || c.asset),
                         width = c.len * scale
                       if (width < 28)
                         return (
@@ -681,79 +785,25 @@ export function Timeline({
                             events={events}
                           />
                         )
-                      const original = c.visual ? p.assets.find((x) => x.id === c.asset) : a
+                      const original = c.visual ? byAsset.get(c.asset) : a
                       const peaks = original?.peaks || waveforms.get(c.asset)
-                      const isSelected = activeIds.has(c.id)
                       return (
-                        <div
-                          role="button"
-                          tabIndex={0}
+                        <DetailedClip
                           key={c.id}
-                          title={a?.name || c.text}
-                          aria-label={'클립 ' + (a?.name || c.text)}
-                          aria-pressed={isSelected}
-                          data-label={c.color}
-                          data-clip={c.id}
-                          data-start={c.start}
-                          className={
-                            'clip ' +
-                            (isSelected ? 'selected ' : '') +
-                            (p.muted[lane] || c.disabled ? 'muted ' : '') +
-                            (moving || ghost?.id === c.id ? 'dragging' : '')
-                          }
-                          style={{ left: c.start * scale, width: Math.max(2, width) }}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                              select(c.id)
-                              seek(c.start)
-                            }
-                          }}
-                          onPointerDown={(e) => begin(e, actual, 'move')}
-                          onPointerMove={pointerMove}
-                          onPointerUp={finish}
-                          onPointerCancel={clear}
-                        >
-                          <span className="clip-title">
-                            {c.group ? <Link2 size={12} /> : <I size={12} />}
-                            {c.clock && <strong>{rateLabel(c.clock)}</strong>} {a?.name || c.text}
-                            {ghost?.id === c.id && (
-                              <b>
-                                {c.lane} · {tc(c.start)} · {c.len}f
-                              </b>
-                            )}
-                          </span>
-                          {!isAudio(lane) && a?.strip && (
-                            <div className="strip">
-                              {strip(a, c, width, low - c.start * scale, high - c.start * scale)}
-                            </div>
-                          )}
-                          {original && peaks && <Wave asset={original} c={c} width={width} peaks={peaks} />}
-                          {c.exit && (
-                            <i
-                              className="clip-transition"
-                              aria-label={transitionNames[c.exit.kind] + ' ' + c.exit.frames + '프레임'}
-                              style={{ width: Math.min(width, Math.max(10, c.exit.frames * scale * 0.5)) }}
-                            />
-                          )}
-                          {c.motion?.map(
-                            (k) =>
-                              k.frame >= c.offset &&
-                              k.frame < c.offset + c.len && (
-                                <i
-                                  className="timeline-key"
-                                  key={k.frame}
-                                  style={{ left: clamp((k.frame - c.offset) * scale, 6, width - 6) }}
-                                />
-                              ),
-                          )}
-                          {['left', 'right'].map((side) => (
-                            <div
-                              key={side}
-                              className={'trim ' + side}
-                              onPointerDown={(e) => begin(e, actual, side)}
-                            />
-                          ))}
-                        </div>
+                          c={c}
+                          actual={actual}
+                          a={a}
+                          original={original}
+                          peaks={peaks}
+                          scale={scale}
+                          low={low}
+                          high={high}
+                          isSelected={activeIds.has(c.id)}
+                          muted={!!p.muted[lane]}
+                          moving={!!moving}
+                          isGhost={ghost?.id === c.id}
+                          events={events}
+                        />
                       )
                     })}
                   </div>

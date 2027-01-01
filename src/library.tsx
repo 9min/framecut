@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   AudioLines,
   Clapperboard,
@@ -16,17 +16,7 @@ import {
 } from 'lucide-react'
 import { type Clip, type Asset, type Project, short, tc } from './model.ts'
 import { Icon } from './ui.tsx'
-export function Library({
-  project,
-  importFile,
-  insert,
-  addText,
-  inspect,
-  speech,
-  importText,
-  exportText,
-  jump,
-}: {
+type LibraryProps = {
   speech: () => void
   importText: (f: File) => Promise<void>
   exportText: (fmt: 'srt' | 'vtt') => void
@@ -36,7 +26,40 @@ export function Library({
   insert: (a: Asset) => void
   addText: (s?: string) => void
   inspect: (a: Asset) => void
-}) {
+}
+// The asset browser is independent of selection and playhead position.
+// Keep callbacks current without re-rendering all posters during playback.
+export function Library(props: LibraryProps) {
+  const ref = useRef(props)
+  useLayoutEffect(() => {
+    ref.current = props
+  }, [props])
+  const actions = useMemo<Omit<LibraryProps, 'project'>>(
+    () => ({
+      speech: () => ref.current.speech(),
+      importText: (file) => ref.current.importText(file),
+      exportText: (format) => ref.current.exportText(format),
+      jump: (clip) => ref.current.jump(clip),
+      importFile: () => ref.current.importFile(),
+      insert: (asset) => ref.current.insert(asset),
+      addText: (text) => ref.current.addText(text),
+      inspect: (asset) => ref.current.inspect(asset),
+    }),
+    [],
+  )
+  return <Browser project={props.project} {...actions} />
+}
+const Browser = memo(function Browser({
+  project,
+  importFile,
+  insert,
+  addText,
+  inspect,
+  speech,
+  importText,
+  exportText,
+  jump,
+}: LibraryProps) {
   const [query, setQuery] = useState(''),
     [tab, setTab] = useState('미디어'),
     [list, setList] = useState(false)
@@ -217,4 +240,4 @@ export function Library({
       )}
     </aside>
   )
-}
+})

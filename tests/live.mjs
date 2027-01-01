@@ -14,12 +14,35 @@ try {
   await page.evaluate(async () => {
     await document.fonts.ready
     window.pressSamples = []
+    window.selectionCommits = []
+    window.slowPaints = []
+    if (PerformanceObserver.supportedEntryTypes.includes('long-animation-frame')) {
+      new PerformanceObserver((entries) => {
+        for (const e of entries.getEntries()) {
+          if (window.slowPaints.length === 40) return
+          const scriptMs = e.scripts.reduce((sum, x) => sum + x.duration, 0)
+          window.slowPaints.push({
+            ms: e.duration,
+            scriptMs,
+            ui: e.firstUIEventTimestamp > 0,
+            styleMs: e.styleAndLayoutStart ? e.startTime + e.duration - e.styleAndLayoutStart : 0,
+          })
+        }
+      }).observe({ type: 'long-animation-frame' })
+    }
     window.addEventListener(
       'pointerdown',
       (e) => {
         const node = e.target.closest('.clip')
         if (!node) return
         const t = performance.now()
+        const observer = new MutationObserver(() => {
+          if (node.classList.contains('selected')) {
+            window.selectionCommits.push(performance.now() - t)
+            observer.disconnect()
+          }
+        })
+        observer.observe(node, { attributes: true, attributeFilter: ['class'] })
         const check = () => {
           if (node.classList.contains('selected')) window.pressSamples.push(performance.now() - t)
           else if (performance.now() - t < 1000) requestAnimationFrame(check)
@@ -45,9 +68,12 @@ try {
     if (!(await pause.count())) break
   }
   const report = await page.evaluate(() => {
-    const { drawn, missed, underruns, maxGap } = window.__fcStats()
+    const { drawn, missed, underruns, maxGap, starved } = window.__fcStats()
     return {
       count: window.pressSamples.length,
+      starved,
+      commitP95: window.selectionCommits.toSorted((a, b) => a - b)[94],
+      slowPaints: window.slowPaints,
       drawn,
       missed,
       underruns,
@@ -59,7 +85,7 @@ try {
   })
   report.running = !!(await pause.count())
   writeFileSync(folder + '/live.json', JSON.stringify(report, null, 2))
-  console.log('live selection', { ...report, samples: undefined })
+  console.log('live selection', { ...report, samples: undefined, slowPaints: report.slowPaints.length })
   assert.equal(report.running, true, 'selecting clips interrupted playback')
   assert.equal(report.count, 100)
   assert.ok(report.drawn > 160 && report.p95 < 80 && report.frame > 160 && report.frame < 600)
