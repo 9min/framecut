@@ -93,6 +93,12 @@ try {
   await btn(p, '클립 D O L O M I T I').waitFor({ timeout: 18000 })
   await p.waitForSelector('.saved[title="저장됨"]')
   await p.reload()
+  counts.restored = await p.evaluate(async () => {
+    const { restore } = await import('/src/store.ts')
+    const { seams } = await import('/src/transitions.ts')
+    const { project } = await restore()
+    return [...seams(project, 0, 900).values()].filter((x) => x.after).length
+  })
   await btn(p, '재생 위치').click()
   const loc = p.getByLabel('재생 위치', { exact: true })
   await loc.fill('2.4')
@@ -118,6 +124,27 @@ try {
       movie,
     ]),
   ).streams
+  const dip = execFileSync('ffmpeg', [
+    '-v',
+    'error',
+    '-ss',
+    '14.933333',
+    '-i',
+    movie,
+    '-frames:v',
+    '1',
+    '-vf',
+    'scale=32:18',
+    '-pix_fmt',
+    'gray',
+    '-f',
+    'rawvideo',
+    '-',
+  ])
+  counts.dipMean = dip.reduce((sum, x) => sum + x, 0) / dip.length
+  writeFileSync(folder + '/crossings.json', JSON.stringify(counts, null, 2))
+  assert.equal(counts.restored, counts.crossings, 'broken transition targets after restore')
+  assert.ok(counts.dipMean > 225, 'white dip missing at frame 448')
   assert.equal(+streams[0].nb_frames, 900)
   assert.equal(+streams[0].width, 1920)
   assert.equal(+streams[0].height, 1080)

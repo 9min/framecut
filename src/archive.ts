@@ -1,3 +1,4 @@
+import { reconnectExits } from './transitions.ts'
 import { id, validate, type Project } from './model.ts'
 import { inspect, type Sources } from './media.ts'
 const signature = 'FRAMECUT1'
@@ -68,13 +69,17 @@ export async function unpack(file: File) {
     pos += a.size
   }
   if (pos !== file.size) throw Error('백업 파일 크기가 일치하지 않습니다.')
+  const clipIds = new Map(p.clips.map((c) => [c.id, id()]))
+  if (clipIds.size !== p.clips.length || p.clips.some((c) => typeof c.id !== 'string' || !c.id))
+    throw Error('백업의 클립 ID를 확인하세요.')
   p.clips = p.clips.map((c) => ({
     ...c,
-    id: id(),
+    id: clipIds.get(c.id)!,
+    exit: c.exit ? { ...c.exit, target: clipIds.get(c.exit.target) ?? c.exit.target } : undefined,
     asset: ids.get(c.asset) ?? '',
     visual: c.visual ? { ...c.visual, id: ids.get(c.visual.id) ?? '' } : undefined,
   }))
-  return { project: validate(p), files }
+  return { project: reconnectExits(validate(p)), files }
 }
 export function download(blob: Blob, name: string) {
   const u = URL.createObjectURL(blob)

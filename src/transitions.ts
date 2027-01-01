@@ -36,6 +36,20 @@ export function validateExit(c: Clip) {
   )
     throw Error('영상 전환 정보를 확인하세요.')
 }
+// Early v1 imports gave clips new IDs but left archived transition targets
+// unchanged. Only repair dangling IDs at an exact same-lane edit point.
+export function reconnectExits(p: Project) {
+  if (!p.clips.some((c) => c.exit)) return p
+  const known = new Set(p.clips.map((c) => c.id))
+  const start = new Map(p.clips.map((c) => [c.lane + ':' + c.start, c]))
+  const clips = p.clips.map((c) => {
+    if (!c.exit || known.has(c.exit.target)) return c
+    const right = start.get(c.lane + ':' + (c.start + c.len))
+    if (!right || c.exit.frames > Math.min(c.len, right.len)) return c
+    return { ...c, exit: { ...c.exit, target: right.id } }
+  })
+  return { ...p, clips }
+}
 export function normalizeExits(p: Project) {
   if (!p.clips.some((x) => x.exit)) return
   const index = new Map(p.clips.map((c) => [c.id, c]))

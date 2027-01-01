@@ -1,3 +1,4 @@
+import { reconnectExits } from './transitions.ts'
 import { selected } from './selection.ts'
 import { openDB } from 'idb'
 import { type Project, validate, demo, duration, edit, type Action } from './model.ts'
@@ -33,12 +34,14 @@ export async function restore() {
   const d = await db
   const s: Snapshot | undefined = await d.get('data', 'active')
   if (!s) return { ...initial(), files: {} as Sources }
-  return { ...s, files: await getFiles(s) }
+  return { ...s, files: await getFiles(s), project: reconnectExits(s.project) }
 }
 export async function savedProjects() {
   const d = await db
   const values: Snapshot[] = await d.getAll('data', IDBKeyRange.bound('project:', 'project:\uffff'))
-  return values.sort((a, b) => b.revision - a.revision)
+  return values
+    .map((s) => ({ ...s, project: reconnectExits(s.project) }))
+    .sort((a, b) => b.revision - a.revision)
 }
 export async function save(snapshot: Snapshot, files: Sources, baseRevision = snapshot.revision - 1) {
   const d = await db

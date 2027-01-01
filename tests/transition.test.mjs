@@ -21,3 +21,19 @@ test('transitions attach only to an adjacent pair, survive split and duplicate',
   assert.throws(() => plan(q, [{ type: 'transition', id: q.clips[5].id, kind: 'black' }]))
   assert.throws(() => plan({ ...q, locks: { V1: true } }, [{ type: 'transition', id: a.id, kind: 'black' }]))
 })
+
+test('repair only missing legacy transition IDs across exactly adjacent clips on the same track', async () => {
+  const { reconnectExits } = await import('../src/transitions.ts')
+  const p = demo([])
+  const [a, b] = p.clips
+  a.exit = { target: 'old-id', kind: 'dissolve', frames: 20 }
+  const repaired = reconnectExits(p)
+  assert.equal(repaired.clips[0].exit.target, b.id)
+  assert.equal(a.exit.target, 'old-id')
+  assert.equal(seams(repaired, 0, 900).size, 2)
+  b.start++
+  assert.equal(seams(reconnectExits(p), 0, 900).size, 0)
+  b.start--
+  b.lane = 'V2'
+  assert.equal(seams(reconnectExits(p), 0, 900).size, 0)
+})
