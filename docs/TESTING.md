@@ -12,10 +12,15 @@ RUN=local npm run check
 # FRAMECUT_TEST_WHISPER=1 RUN=local npm run check
 RUN=local npm run bench:smoke
 RUN=local npm run bench:full
+RUN=local npm run bench:preview
 RUN=local npm run report
 ```
 
 테스트 산출물은 `.loop/evidence` 아래에 저장됩니다. 위 명령을 마치면 `.loop/evidence/local/performance.html`에서 결과를 볼 수 있습니다. 특정 과제만 다시 실행하려면 `npm run test:browser -- commands mcp agent`처럼 이름을 지정하세요. 전체 결과를 보존하려면 매번 다른 RUN 이름을 사용하세요. 성능 결과를 비교할 때는 다른 테스트를 동시에 실행하지 마세요. `bench:full`은 전용 개발 서버에서 2개의 1080p 영상과 오디오, 자막을 60초씩 3회 합성합니다. 캔버스에 프레임을 제출한 시점을 측정합니다. 실제 디스플레이 표시와 스피커 출력은 별도 계측이 필요합니다.
+
+### 배포 빌드에서 재생하기
+
+`bench:preview`는 `npm run build`로 만든 정적 파일을 로컬 5194번 포트에서 엽니다. 테스트 원본 A와 B로 60초 백업을 만들고 복원합니다. 개발 서버와 같은 12개 구간, 두 영상 트랙, 음향과 자막을 사용합니다. 세 번의 재생마다 새 창에서 50곳을 탐색합니다. 재생을 끝낸 뒤 **재생 상태**의 실제 표시와 탐색 결과를 `preview.json`에 기록합니다. 프레임 간격은 화면 표시 단위인 0.1ms로 읽습니다. 미리보기와 개발 서버의 결과는 보고서에서 분리합니다.
 
 ## 회차별 성능 비교
 
@@ -26,6 +31,17 @@ BASE_RUN=before RUN=after npm run report
 ```
 
 보고서와 `comparison.json`에 세 번의 탐색 p95·p99 중앙값, 최장 제출 간격, 재생 직후 JS 힙 중앙값, 제출 누락률과 음향·영상 대기열 상태가 표시됩니다. CPU, RAM, 운영체제, Chrome 버전, 시험 종류와 모드가 다르면 비교를 보류합니다. 해당 조건이 같아도 백그라운드 작업의 영향을 받을 수 있습니다. 지연 또는 메모리가 10% 이상 늘거나 제출 누락률이 0.2%p 이상 증가하면 두 빌드를 번갈아 다시 측정합니다. 오디오 예약 지연과 영상 대기열 고갈 증가, 회차별 허용 범위 초과도 따로 표시합니다.
+
+### 같은 환경에서 두 커밋 번갈아 재측정하기
+
+한 번의 비교에서 지연이 커졌다면 신뢰하는 Framecut의 이전 커밋 해시를 `BASE_REF`에 넣습니다. 현재 작업은 먼저 커밋합니다. 두 커밋에 같은 의존성과 테스트를 쓸 수 있어야 합니다. 다음 예시는 이전 커밋 `35217e1`과 현재 HEAD를 비교합니다. `RUN`은 지금 전체 검사를 마친 폴더 이름입니다.
+
+```sh
+BASE_REF=35217e1 RUN=local npm run bench:recheck
+BASE_RUN=local-base BENCH_RUN=local-current RUN=local npm run report
+```
+
+현재 작업 폴더를 유지한 채 각 버전의 소스를 따로 추출해 이전 → 현재 → 현재 → 이전 → 이전 → 현재 순서로 실행합니다. 각 실행은 새 Chrome에서 50회 탐색 후 60초 재생을 마쳐야 합니다. 이어서 다른 창에서 재생 중 100회 클립 선택을 측정합니다. 보고서의 세 차트는 현재 버전에서 측정한 값입니다. 이전·현재의 원본은 `local-base/full.json`과 `local-current/full.json`에 기록하며 각 실행과 커밋, 순서와 변화량은 `local/recheck*.json`으로 남깁니다. 다른 지연 측정이나 빌드를 동시에 실행하지 마세요.
 
 ### 메모리 확인
 
@@ -61,6 +77,7 @@ node scripts/verify_release.mjs local
 | 2배속과 음높이 보정, 통합 음량과 트루 피크 | `RUN=mix npm run test:browser -- pitch loudness` |
 | 8트랙·4,096클립 게인과 처리 대상 검색 | `RUN=plan npm run test:browser -- audio-plan` |
 | 게인, 페이드, 정규화, 덕킹과 내장 음향 분리 | `RUN=sound npm run test:browser -- detach normalize volume duck mixer fades` |
+| 프레임 누락 경고·첫 누락 위치·미리보기 축소 | `RUN=alerts npm run test:browser -- health` |
 | 재생 중 선택·분할·취소와 네 화면 탐색 | `RUN=playback npm run test:browser -- live live-cuts layers` |
 
 OpenTimelineIO와 CMX 3600 어댑터가 설치된 Python 환경에서는 `python3 scripts/verify_exchange.py .loop/evidence/tracks`로 독립 검사를 실행할 수 있습니다. 540프레임의 OTIO와 EDL, 세 영상과 연결된 오디오가 있는 300프레임 OTIO의 순서·이름·소스 참조를 비교합니다.

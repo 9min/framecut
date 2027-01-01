@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { audioReview, reviewStyle, reviewScript } from './audio-review.mjs'
-import { compare } from './compare.mjs'
+import { compare, summarize } from './compare.mjs'
 const run = process.env.RUN || '020'
 const benchRun = process.env.BENCH_RUN || run
 const fullFile = benchRun === run ? 'full.json' : '../' + benchRun + '/full.json'
@@ -59,6 +59,7 @@ const labels = {
   'live-cuts': '재생 중 분할·취소',
   'live-edit': '재생 중 삭제·트림과 실제 음향',
   loop: '반복 경계의 프레임과 샘플 간격',
+  health: '프레임 누락 경고와 첫 누락 위치 이동',
   layers: '4분할 화면과 원본 프레임',
   engine: '디스크 출력',
   proxy: '4K 프록시',
@@ -104,6 +105,35 @@ ${pitch ? '<p>' + pitch.input + 'Hz 신호를 2배속으로 재생하면 ' + n(p
 <p>상대 음량 유지 결과는 ${norm.relative.map(n).join(' · ')} dBFS, 클립별 피크는 ${norm.individual.map(n).join(' · ')} dBFS입니다. 분리 전후 WAV의 ${detach.matchedWavBytes.toLocaleString('ko-KR')}바이트가 일치했습니다.</p>
 </section>`
     : ''
+const production = optional('preview')
+let productionSection = ''
+if (production) {
+  const totals = summarize(production)
+  const rows = production.results
+    .map(
+      (t, i) =>
+        '<tr><td>' +
+        (i + 1) +
+        '회차</td><td>' +
+        t.drawn +
+        '장</td><td>' +
+        t.missed +
+        '장</td><td>' +
+        n(t.maxGap) +
+        'ms</td><td>' +
+        t.underruns +
+        '회</td><td>' +
+        n(t.seek.p95) +
+        'ms</td></tr>',
+    )
+    .join('')
+  productionSection = `<section id="static-result">
+  <h2>배포 빌드에서 재생</h2>
+  <p>편집기에서 60초 프로젝트를 복원하고 미리보기 해상도를 1080p로 설정했습니다. 같은 50곳을 탐색한 뒤 재생 상태 창에서 결과를 읽었습니다.</p>
+  <div class="table-wrap"><table><thead><tr><th>실행</th><th>제출</th><th>누락</th><th>최대 간격</th><th>오디오 지연</th><th>탐색 p95</th></tr></thead><tbody>${rows}</tbody></table></div>
+  <p>${esc(production.cpu)} · Chrome ${esc(production.chrome)} 헤드리스 · 탐색 p95 중앙값 ${n(totals.seek95)}ms · 영상 대기열 고갈 ${totals.starved}회</p>
+  <a href="preview.json">배포 빌드 원자료</a></section>`
+}
 const baseline = process.env.BASE_RUN
 let comparison = ''
 if (baseline) {
@@ -126,7 +156,7 @@ if (baseline) {
   ${
     change.comparable
       ? `<div class="table-wrap"><table><thead><tr><th>지표</th><th>이전</th><th>이번</th><th>변화</th><th>확인</th></tr></thead><tbody>${rows}</tbody></table></div>
-  <p>같은 측정 환경에서 각 3회 실행했습니다. 지연이나 메모리가 10% 이상 늘거나 제출 누락률이 0.2%p 이상 오르면 재측정을 표시합니다. 오디오 예약 지연과 영상 대기열 고갈도 따로 확인합니다. JS 힙은 재생 직후의 표본이며 브라우저 전체 메모리는 별도입니다.</p>`
+  <p>${first.commit && bench.commit ? '코드 ' + esc(first.commit.slice(0, 7)) + '와 ' + esc(bench.commit.slice(0, 7)) + '을 비교했습니다. ' : ''}같은 측정 환경에서 각 3회 실행했습니다. 지연이나 메모리가 10% 이상 늘거나 제출 누락률이 0.2%p 이상 오르면 재측정을 표시합니다. 오디오 예약 지연과 영상 대기열 고갈도 따로 확인합니다. JS 힙은 재생 직후의 표본이며 브라우저 전체 메모리는 별도입니다.</p>`
       : `<p class="alert">실행 조건이 달라 비교를 보류합니다. 다른 항목은 ${esc(change.mismatches.join(', '))}입니다.</p>`
   }
   <a href="comparison.json">비교 원자료</a></section>`
@@ -179,7 +209,7 @@ ${reviewStyle}
 <article><strong style="color:#acb9df">원본 p95　${n(proxy.before.p95)}ms</strong>　<em>프록시 p95　${n(proxy.after.p95)}ms</em>
 <figure><small>${max}ms</small><div class="bars">${pairs.map(([a, b], i) => '<b title="' + (i + 1) + '회　' + n(a) + 'ms → ' + n(b) + 'ms"><i style="height:' + (a / max) * 100 + '%"></i><i style="height:' + (b / max) * 100 + '%"></i></b>').join('')}</div><small>0ms　·　왼쪽부터 탐색 순서 1~25</small></figure>
 <p>긴 변 960px 프록시를 만드는 데 ${n(proxy.generate)}ms가 걸렸습니다. 전환 전후 1080p 내보내기 파일의 디코딩 결과가 ${proxy.exportWithProxy === proxy.exportWithoutProxy ? '일치합니다.' : '다릅니다.'}</p></article></section>
-<section><h2>두 영상 동시 재생</h2>
+<section><h2>개발 서버에서 두 영상 동시 재생</h2>
 <p>1080p30 영상 두 개, 오디오 두 개, 자막, 12컷을 60초씩 세 번 재생했습니다. 탐색은 매회 재생 전에 50번 진행했습니다. 연속 재생 수치는 ${esc(benchRun)}회차에서 측정했습니다.</p>
 <article><nav>${results.map((r, i) => '<button data-run="' + i + '">' + r.n + '회차</button>').join('')}</nav>
 <svg class="chart" id="plot" viewBox="0 0 800 150" preserveAspectRatio="none" aria-label="재생 시간에 따른 캔버스 제출 간격"></svg>
@@ -188,6 +218,7 @@ ${reviewStyle}
 ${results.map((r) => '<tr><td>' + r.n + '회차</td><td>' + r.missed + '장</td><td>' + n(r.maxGap) + 'ms</td><td>' + n(r.seek.p50) + 'ms</td><td>' + n(r.seek.p95) + 'ms</td><td>' + n(r.seek.p99) + 'ms</td></tr>').join('')}</table></div></article>
 <p>수치는 브라우저에서 캔버스에 그리기를 요청한 시점 기준입니다. 모니터에 실제 표시된 시각과 스피커로 들린 소리의 지연은 계측하지 않았습니다.</p></section>
 ${comparison}
+${productionSection}
 ${zoneSection}
 ${audioSection}
 ${audioReview(folder, pitch, loudness)}

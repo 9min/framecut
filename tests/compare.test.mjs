@@ -44,6 +44,21 @@ test('repeat signal uses medians, counts and percentage points', () => {
   low.results[0].drawn--
   assert.deepEqual(compare(a, low).review, [])
 })
+test('a paired comparison checks each 100-selection sample and reports the median increase', () => {
+  const a = sample(),
+    b = sample()
+  for (const r of a.results) r.selection = { count: 100, p95: 20 }
+  b.results[0].selection = { count: 100, p95: 22 }
+  assert.throws(() => compare(a, b), /100회/)
+  b.results[1].selection = { count: 100, p95: 19 }
+  b.results[2].selection = { count: 100, p95: 23 }
+  assert.deepEqual(compare(a, b).review, ['selection'])
+  const historical = compare(sample(), b).rows.find((r) => r.key === 'selection')
+  assert.equal(historical.before, null)
+  assert.equal(historical.change, null)
+  b.results[2].selection.count = 99
+  assert.throws(() => compare(a, b), /100회/)
+})
 test('one trial over budget is visible even when the median is faster', () => {
   const a = sample(),
     b = sample()

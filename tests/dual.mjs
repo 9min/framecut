@@ -1,5 +1,5 @@
 export async function dualTimeline(page) {
-  await page.goto('http://127.0.0.1:5180')
+  await page.goto(process.env.FRAMECUT_RECHECK === '1' ? 'http://127.0.0.1:5194' : 'http://127.0.0.1:5180')
   await page.waitForSelector('canvas[data-frame]')
   await page.setInputFiles('input[type=file][multiple]', ['.loop/media/A.mp4', '.loop/media/B.mp4'])
   await page.locator('[aria-label="클립 B.mp4"]').waitFor()

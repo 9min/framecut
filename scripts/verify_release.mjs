@@ -85,6 +85,17 @@ try {
     }
     await page.locator('#listen').screenshot({ path: join(root, 'listen.png') })
   }
+  const previewRows = page.locator('#static-result tbody tr')
+  if (await page.locator('#static-result').count()) {
+    const data = JSON.parse(readFileSync(join(files, 'report', 'preview.json'), 'utf-8'))
+    assert.equal(data.results.length, 3)
+    assert.equal(await previewRows.count(), 3)
+    for (const [i, r] of data.results.entries()) {
+      const row = previewRows.nth(i).locator('td')
+      assert.equal(await row.nth(1).innerText(), r.drawn + '장')
+      assert.equal(await row.nth(5).innerText(), r.seek.p95.toFixed(1) + 'ms')
+    }
+  }
   if (await page.locator('#comparison').count()) {
     const delta = JSON.parse(readFileSync(join(root, 'comparison.json'), 'utf-8'))
     assert.equal(await page.locator('#comparison tbody tr').count(), delta.rows.length)
@@ -165,6 +176,16 @@ try {
   await press('일시 정지')
   const frame = Number(await page.locator('.stage canvas').getAttribute('data-frame'))
   assert.ok(frame >= 35)
+  if (suite.some((t) => t.name === 'health')) {
+    await press('재생 상태')
+    const report = page.locator('#playback-report')
+    await report.waitFor()
+    const readCount = async (key) =>
+      Number((await report.locator('[data-stat="' + key + '"]').innerText()).replaceAll(',', ''))
+    assert.equal((await readCount('drawn')) + (await readCount('missed')), frame + 1)
+    await page.keyboard.press('Escape')
+    await report.waitFor({ state: 'hidden' })
+  }
   assert.deepEqual(remote, [])
   assert.deepEqual(errors, [])
   const result = {

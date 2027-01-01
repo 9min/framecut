@@ -2,28 +2,34 @@ import { chromium } from 'playwright'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { cpus, totalmem, release } from 'node:os'
 import assert from 'node:assert/strict'
-const whole = process.argv.includes('--full')
+const trial = process.argv.includes('--single-trial')
+const packaged = process.argv.includes('--preview')
+const whole = packaged || process.argv.includes('--full')
 const run = process.env.RUN || '002'
 const folder = '.loop/evidence/' + run
 mkdirSync(folder, { recursive: true })
-const { createServer } = await import('vite')
-const server = await createServer({
-  cacheDir: 'node_modules/.bench-vite',
-  server: { hmr: false, watch: null, host: '127.0.0.1', port: 5194, strictPort: true },
-  optimizeDeps: {
-    noDiscovery: true,
-    include: [
-      'react',
-      'react-dom/client',
-      'react/jsx-runtime',
-      'react/jsx-dev-runtime',
-      'idb',
-      'lucide-react',
-      'mediabunny',
-    ],
-  },
-})
-await server.listen()
+const { createServer, preview } = await import('vite')
+const driver = packaged ? await import('./preview-fixture.mjs') : null
+const fixture = await driver?.sequenceBackup()
+const server = packaged
+  ? await preview({ preview: { host: '127.0.0.1', port: 5194, strictPort: true } })
+  : await createServer({
+      cacheDir: 'node_modules/.bench-vite',
+      server: { hmr: false, watch: null, host: '127.0.0.1', port: 5194, strictPort: true },
+      optimizeDeps: {
+        noDiscovery: true,
+        include: [
+          'react',
+          'react-dom/client',
+          'react/jsx-runtime',
+          'react/jsx-dev-runtime',
+          'idb',
+          'lucide-react',
+          'mediabunny',
+        ],
+      },
+    })
+if (!packaged) await server.listen()
 const b = await chromium.launch({ channel: 'chrome', headless: true })
 const stats = {
   type: whole ? '2×1080p30 · 60s' : 'travel demo · 7s',
@@ -31,17 +37,21 @@ const stats = {
   ram: totalmem(),
   platform: release(),
   chrome: b.version(),
-  mode: 'headless, foreground, canvas submission estimate',
+  mode: packaged
+    ? 'static build, headless, foreground, editor playback panel'
+    : 'headless, foreground, canvas submission estimate',
   results: [],
 }
 const pct = (arr, p) => [...arr].sort((a, b) => a - b)[Math.ceil(arr.length * p) - 1]
 try {
-  for (let n = 0; n < 3; n++) {
+  for (let n = 0; n < (trial ? 1 : 3); n++) {
     const page = await b.newPage({ viewport: { width: 1440, height: 900 } })
-    page.on('pageerror', (e) => console.error(e))
+    const errors = []
+    page.on('pageerror', (e) => errors.push(e.message))
     await page.goto('http://127.0.0.1:5194')
     await page.locator('canvas[data-frame]').waitFor()
-    if (whole) {
+    if (packaged) await driver.loadSequence(page, fixture)
+    else if (whole) {
       await page.setInputFiles('input[type=file][multiple]', ['.loop/media/A.mp4', '.loop/media/B.mp4'])
       await page.locator('[aria-label="클립 B.mp4"]').waitFor()
       await page.waitForSelector('.saved[title="저장됨"]')
@@ -49,16 +59,8 @@ try {
         const { restore, save } = await import('/src/store.ts')
         const { clip } = await import('/src/model.ts')
         const { project: p, revision } = await restore()
-        const [a, b] = p.assets.slice(-2)
-        p.clips = []
-        for (let i = 0; i < 12; i++) {
-          const f = i * 150
-          p.clips.push(
-            { ...clip(i % 2 ? a : b, f), len: 150, offset: (i * 7) % 150 },
-            { ...clip(i % 2 ? b : a, f, 'V2'), len: 150, scale: 30, x: 25, y: 25, gain: -9 },
-          )
-        }
-        p.clips.push({ ...clip(undefined, 0), text: '브라우저 편집 시험', len: 1800 })
+        const { fillSequence } = await import('/tests/bench-sequence.mjs')
+        fillSequence(p, clip)
         await save({ project: p, revision: revision + 1, selection: p.clips[0].id, head: 0 }, {})
       })
       await page.reload()
@@ -107,11 +109,14 @@ try {
       await page.waitForTimeout(7100)
       await page.getByRole('button', { name: '일시 정지', exact: true }).click()
     }
-    const values = await page.evaluate(() => ({
-      stats: window.__fcStats(),
-      hardware: navigator.hardwareConcurrency,
-      jsHeap: performance.memory?.usedJSHeapSize,
-    }))
+    const values = packaged
+      ? await driver.readPlayback(page, folder + '/preview-' + (n + 1) + '.png')
+      : await page.evaluate(() => ({
+          stats: window.__fcStats(),
+          hardware: navigator.hardwareConcurrency,
+          jsHeap: performance.memory?.usedJSHeapSize,
+        }))
+    assert.deepEqual(errors, [])
     const { frames: gaps, drawn, missed, maxGap, starved, underruns } = values.stats
     const entry = {
       n: n + 1,
@@ -129,14 +134,17 @@ try {
         p95: pct(measure, 0.95),
         p99: pct(measure, 0.99),
       },
-      drawGaps: { p50: pct(gaps, 0.5), p95: pct(gaps, 0.95), p99: pct(gaps, 0.99) },
+      drawGaps: gaps && { p50: pct(gaps, 0.5), p95: pct(gaps, 0.95), p99: pct(gaps, 0.99) },
       measure,
       gaps,
     }
     console.log(JSON.stringify({ ...entry, gaps: undefined, measure: undefined }))
     assert.ok(drawn > 100)
     stats.results.push(entry)
-    writeFileSync(folder + '/' + (whole ? 'full' : 'smoke') + '.json', JSON.stringify(stats, null, 2))
+    writeFileSync(
+      folder + '/' + (trial ? 'trial' : packaged ? 'preview' : whole ? 'full' : 'smoke') + '.json',
+      JSON.stringify(stats, null, 2),
+    )
     await page.close()
   }
   if (whole) {
@@ -148,12 +156,19 @@ try {
       audio: r.underruns === 0,
       seek: r.seek.n === 50 && r.seek.p95 <= 120,
     }))
-    writeFileSync(folder + '/checks.json', JSON.stringify(checks, null, 2))
+    writeFileSync(
+      folder + (trial ? '/trial-checks.json' : packaged ? '/preview-checks.json' : '/checks.json'),
+      JSON.stringify(checks, null, 2),
+    )
     for (const { trial, ...tests } of checks)
       for (const [name, ok] of Object.entries(tests))
         assert.ok(ok, 'trial ' + trial + ' missed ' + name + ' budget')
   }
+  if (trial && !packaged && process.env.FRAMECUT_RECHECK === '1') {
+    await b.close()
+    await import('./live.mjs')
+  }
 } finally {
-  await b.close()
+  if (b.isConnected()) await b.close()
   await server.close()
 }

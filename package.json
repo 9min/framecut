@@ -11,6 +11,8 @@
     "test:e2e": "node tests/m1.mjs",
     "bench:smoke": "node tests/bench.mjs",
     "bench:full": "node tests/bench.mjs --full",
+    "bench:preview": "node tests/bench.mjs --preview",
+    "bench:recheck": "node tests/recheck.mjs",
     "mcp": "node scripts/mcp.mjs",
     "lint": "oxlint --deny-warnings src tests scripts",
     "test:mcp": "node tests/mcp.mjs",

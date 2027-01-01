@@ -1,7 +1,7 @@
 // Compare only identical machines and workloads. Missing trials, smoke tests
 // and incompatible browsers must never produce a green comparison.
 const environment = ['type', 'cpu', 'ram', 'platform', 'chrome', 'mode']
-function summarize(bench) {
+export function summarize(bench) {
   const runs = bench.results
   if (!Array.isArray(runs) || runs.length !== 3) throw Error('60초 재생 3회를 모두 측정하세요.')
   let submitted = 0,
@@ -25,7 +25,17 @@ function summarize(bench) {
   const heap = runs.every((r) => Number.isFinite(r.jsHeap) && r.jsHeap > 0)
     ? median((r) => r.jsHeap) / 2 ** 20
     : null
+  const selected = runs.filter((r) => r.selection !== undefined)
+  if (
+    selected.length &&
+    (selected.length !== runs.length ||
+      !selected.every(
+        (r) => r.selection?.count === 100 && Number.isFinite(r.selection.p95) && r.selection.p95 >= 0,
+      ))
+  )
+    throw Error('세 회차 모두 100회 선택 결과가 필요합니다.')
   return {
+    selection: selected.length ? median((r) => r.selection.p95) : null,
     seek95: median((r) => r.seek.p95),
     seek99: median((r) => r.seek.p99),
     heap,
@@ -44,6 +54,9 @@ export function compare(before, after) {
   for (const [key, label, unit] of [
     ['seek95', '탐색 p95 중앙값', 'ms'],
     ['seek99', '탐색 p99 중앙값', 'ms'],
+    ...(previous.selection !== null || current.selection !== null
+      ? [['selection', '재생 중 선택 p95 중앙값', 'ms']]
+      : []),
     ['gap', '가장 긴 제출 간격', 'ms'],
     ['heap', '재생 직후 JS 힙 중앙값', 'MiB'],
     ['missed', '캔버스 제출 누락률', '%'],
@@ -59,6 +72,7 @@ export function compare(before, after) {
       available &&
       (unit === '%' ? change >= 0.2 - 1e-9 : unit === '회' ? b > a : a === 0 ? b > 0 : change >= 10 - 1e-9)
     const overBudget =
+      (key === 'selection' && b !== null && after.results.some((r) => r.selection.p95 >= 80)) ||
       (key === 'gap' && b >= 100) ||
       (key === 'late' && b > 0) ||
       (key === 'missed' && after.results.some((r) => r.missed / 1800 > 0.005)) ||
