@@ -98,6 +98,7 @@ const jobs = group.length
       'layers',
       'proxy',
       'proxy-batch',
+      'proxy-rate',
       'proxy-multicam',
       'proxy-warm',
       'motion',

@@ -1,9 +1,10 @@
 import { useState, useSyncExternalStore } from 'react'
-import { Check, Gauge, HardDrive, Film, AlertCircle } from 'lucide-react'
+import { Check, Gauge, HardDrive, Film, AlertCircle, Trash2 } from 'lucide-react'
 import { Modal } from './ui.tsx'
 import { FPS, short } from './model.ts'
 import type { ProxyBatch } from './proxy-batch.ts'
 import type { useProxies } from './proxy.tsx'
+import { proxyBitrate, proxyRate } from './proxy-format.ts'
 import './proxy-manager.css'
 
 const mb = (n: number) => (n / 1024 / 1024).toLocaleString('ko-KR', { maximumFractionDigits: 1 }) + ' MB'
@@ -27,7 +28,8 @@ function Meter({ batch }: { batch: ProxyBatch }) {
 }
 
 export function ProxyManager({ manager, close }: { manager: Manager; close: () => void }) {
-  const { assets, ready, batch, start, cancel } = manager
+  const { assets, ready, batch, start, cancel, remove } = manager
+  const [rate, setRate] = useState(manager.rate)
   const [excluded, change] = useState(() => new Set<string>())
   const active = useSyncExternalStore(batch.subscribe, batch.stage)
   const { assets: jobs, completed, errors, running } = batch.read()
@@ -37,7 +39,7 @@ export function ProxyManager({ manager, close }: { manager: Manager; close: () =
   const high = pending.filter((a) => Math.max(a.width, a.height) >= 3840)
   const todo = new Set(running ? jobs.map((a) => a.id) : selected.map((a) => a.id))
   const stored = assets.reduce((sum, a) => sum + (ready[a.id]?.size || 0), 0)
-  const approx = ((selected.reduce((sum, a) => sum + a.frames, 0) / FPS) * 2300000) / 8
+  const approx = ((selected.reduce((sum, a) => sum + a.frames, 0) / FPS) * proxyBitrate(rate)) / 8
   const all = selected.length === pending.length
   const writable = !!navigator.storage?.getDirectory
   const failures = assets.filter((a) => errors[a.id] && !ready[a.id])
@@ -49,13 +51,29 @@ export function ProxyManager({ manager, close }: { manager: Manager; close: () =
         </p>
         <div className="proxy-summary">
           <HardDrive size={15} />
-          <b>{running ? 'H.264 · 긴 변 960px' : '사용 중 ' + mb(stored)}</b>
+          <b>{running ? 'H.264 · 960px · ' + rate + ' fps' : '사용 중 ' + mb(stored)}</b>
           <span>
             준비됨 {assets.length - pending.length} / {assets.length}
           </span>
         </div>
         {assets.length ? (
           <>
+            {!!pending.length && !running && (
+              <div className="proxy-rate" role="group" aria-label="프록시 프레임 속도">
+                <span>새 프록시</span>
+                {([30, 60] as const).map((n) => (
+                  <button
+                    key={n}
+                    aria-label={'프록시 ' + n + 'fps'}
+                    aria-pressed={rate === n}
+                    onClick={() => setRate(n)}
+                  >
+                    {n} fps
+                  </button>
+                ))}
+                <small>{rate === 60 ? '빠른 동작 확인' : '저장 공간 절약'}</small>
+              </div>
+            )}
             <div className="proxy-choose">
               <button
                 disabled={running || !pending.length}
@@ -83,51 +101,60 @@ export function ProxyManager({ manager, close }: { manager: Manager; close: () =
                   marked = todo.has(a.id)
                 const failed = !finished && errors[a.id]
                 return (
-                  <label
-                    key={a.id}
-                    data-ready={finished}
-                    data-busy={a.id === active}
-                    title={failed || a.name}
-                  >
-                    <input
-                      type="checkbox"
-                      aria-label={a.name + ' 프록시'}
-                      disabled={finished || running || !writable}
-                      checked={!finished && marked}
-                      onChange={(e) => {
-                        const next = new Set(excluded)
-                        if (e.target.checked) next.delete(a.id)
-                        else next.add(a.id)
-                        change(next)
-                      }}
-                    />
-                    {a.poster ? <img alt="" src={a.poster} /> : <Film size={20} />}
-                    <span>
-                      <b>{a.name}</b>
-                      <small>
-                        {a.width} × {a.height} · {short(a.frames)}
-                      </small>
-                    </span>
-                    <em>
-                      {finished ? (
-                        <>
-                          <Check size={14} />
-                          준비됨
-                        </>
-                      ) : failed ? (
-                        <>
-                          <AlertCircle size={14} />
-                          실패
-                        </>
-                      ) : a.id === active ? (
-                        '변환 중'
-                      ) : running && marked ? (
-                        '대기 중'
-                      ) : (
-                        '원본'
-                      )}
-                    </em>
-                  </label>
+                  <div key={a.id} className="proxy-row">
+                    <label data-ready={finished} data-busy={a.id === active} title={failed || a.name}>
+                      <input
+                        type="checkbox"
+                        aria-label={a.name + ' 프록시'}
+                        disabled={finished || running || !writable}
+                        checked={!finished && marked}
+                        onChange={(e) => {
+                          const next = new Set(excluded)
+                          if (e.target.checked) next.delete(a.id)
+                          else next.add(a.id)
+                          change(next)
+                        }}
+                      />
+                      {a.poster ? <img alt="" src={a.poster} /> : <Film size={20} />}
+                      <span>
+                        <b>{a.name}</b>
+                        <small>
+                          {a.width} × {a.height} · {short(a.frames)}
+                        </small>
+                      </span>
+                      <em>
+                        {finished ? (
+                          <>
+                            <Check size={14} />
+                            {ready[a.id] ? proxyRate(ready[a.id]) : rate} fps
+                          </>
+                        ) : failed ? (
+                          <>
+                            <AlertCircle size={14} />
+                            실패
+                          </>
+                        ) : a.id === active ? (
+                          '변환 중'
+                        ) : running && marked ? (
+                          '대기 중'
+                        ) : (
+                          '원본'
+                        )}
+                      </em>
+                    </label>
+                    {ready[a.id] && (
+                      <button
+                        type="button"
+                        disabled={running}
+                        className="icon"
+                        title="프록시 삭제 · 원본 유지"
+                        aria-label={a.name + ' 프록시 삭제'}
+                        onClick={() => void remove(a)}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    )}
+                  </div>
                 )
               })}
             </div>
@@ -175,7 +202,7 @@ export function ProxyManager({ manager, close }: { manager: Manager; close: () =
                 <button
                   className="primary"
                   disabled={!selected.length || !writable}
-                  onClick={() => void start(selected)}
+                  onClick={() => void start(selected, rate)}
                 >
                   <Gauge size={16} />
                   {selected.length}개 프록시 만들기

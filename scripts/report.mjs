@@ -21,6 +21,7 @@ const total = (key) => results.reduce((s, r) => s + r[key], 0)
 const pairs = proxy.before.samples.map((ms, i) => [ms, proxy.after.samples[i]])
 const max = Math.ceil(Math.max(...pairs.flat()) / 50) * 50
 const labels = {
+  'proxy-rate': '30·60fps 프록시의 원본 번호 450장과 복원·삭제',
   'preview-rate': '60fps 미리보기와 짧은 원본 및 중첩 반복',
   'camera-audio': '카메라별 독립 음향 · 주 음원과 두 지점 보정 및 WAV·AAC 시점 검증',
   'soft-mask': '페더와 반전 · 영상과 조정 레이어 경계 및 60프레임 대조',

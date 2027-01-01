@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Activity, TriangleAlert, X } from 'lucide-react'
 import { tc } from './model.ts'
+import { proxyRate } from './proxy-format.ts'
 import type { useProxies } from './proxy.tsx'
 import type { Monitor, PreviewRate } from './playback.ts'
 import './playback-health.css'
@@ -133,7 +134,10 @@ export function PlaybackHealth({
           </div>
           <p>
             변경하면 재생이 멈춥니다. 편집은 30fps로 유지됩니다.
-            {rate === 60 && ' 60fps 영상은 원본으로 확인하세요. 프록시는 30fps입니다.'}
+            {rate === 60 &&
+              proxies.enabled &&
+              proxies.assets.some((a) => proxies.ready[a.id] && proxyRate(proxies.ready[a.id]) === 30) &&
+              ' 30fps 프록시가 있습니다. 원본으로 전환하면 더 많은 화면을 볼 수 있습니다.'}
           </p>
           {reading ? (
             <>

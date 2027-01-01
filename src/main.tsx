@@ -298,6 +298,7 @@ function App({ s }: { s: Session }) {
       engine.seek(s.state.project, s.state.head)
     },
     message,
+    previewRate,
   )
   const item = p.clips.find((c) => c.id === selection)
   function message(m: unknown) {

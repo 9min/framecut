@@ -101,6 +101,7 @@ node scripts/verify_release.mjs local
 | 2배속과 음높이 보정, 통합 음량과 트루 피크 | `RUN=mix npm run test:browser -- pitch loudness` |
 | 8트랙·4,096클립 게인과 처리 대상 검색 | `RUN=plan npm run test:browser -- audio-plan` |
 | 게인, 페이드, 정규화, 덕킹과 내장 음향 분리 | `RUN=sound npm run test:browser -- detach normalize volume duck mixer fades` |
+| 30·60fps 프록시 생성·복원·삭제, 450장 FFmpeg 대조와 디코더 해상도 확인 | `RUN=proxies npm run test:browser -- proxy-rate proxy-batch proxy-warm proxy` |
 | 60fps 원본 화면 번호, 30fps 전환, 한 프레임 중첩 구간 반복과 실시간 전환 | `RUN=sixty npm run test:browser -- preview-rate health mcp` |
 | 프레임 누락 경고·첫 누락 위치·미리보기 축소 | `RUN=alerts npm run test:browser -- health` |
 | 재생 중 선택·분할·취소와 네 화면 탐색 | `RUN=playback npm run test:browser -- live live-cuts layers` |

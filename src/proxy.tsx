@@ -3,8 +3,8 @@ import { ProxyBatch } from './proxy-batch.ts'
 import { Gauge } from 'lucide-react'
 import { Bank } from './media.ts'
 import type { Asset } from './model.ts'
-import type { Monitor } from './playback.ts'
-const filename = (a: Asset) => a.id + '.mp4'
+import type { Monitor, PreviewRate } from './playback.ts'
+import { findProxy, proxyName, proxyRate } from './proxy-format.ts'
 const eligible = (a: Asset) => a.kind === 'video' && Math.max(a.width, a.height) > 960
 const directory = async (create = true) =>
   (await navigator.storage.getDirectory()).getDirectoryHandle('framecut-proxy-v1', { create })
@@ -14,12 +14,8 @@ async function list(assets: Asset[]) {
   const dir = await directory(false)
   const found = await Promise.all(
     candidates.map(async (a) => {
-      try {
-        const f = await (await dir.getFileHandle(filename(a))).getFile()
-        return f.size ? ([a.id, f] as const) : undefined
-      } catch {
-        return
-      }
+      const file = await findProxy(dir, a.id)
+      return file && ([a.id, file] as const)
     }),
   )
   return Object.fromEntries(found.filter((x) => x !== undefined))
@@ -33,11 +29,12 @@ export function preloadProxies(assets: Asset[]) {
 async function encode(
   asset: Asset,
   original: Blob | undefined,
+  rate: PreviewRate,
   signal: AbortSignal,
   report: (value: number) => void,
 ) {
   signal.throwIfAborted()
-  const handle = await (await directory()).getFileHandle(filename(asset), { create: true })
+  const handle = await (await directory()).getFileHandle(proxyName(asset.id, rate), { create: true })
   signal.throwIfAborted()
   const worker = new Worker(new URL('./proxy.worker.ts', import.meta.url), { type: 'module' })
   let stop: (() => void) | undefined
@@ -51,7 +48,12 @@ async function encode(
         else if (data.done) resolve()
         else report(data.progress)
       }
-      worker.postMessage({ asset: { ...asset, poster: '', strip: '', peaks: undefined }, original, handle })
+      worker.postMessage({
+        asset: { ...asset, poster: '', strip: '', peaks: undefined },
+        original,
+        handle,
+        rate,
+      })
     })
   } finally {
     worker.terminate()
@@ -75,7 +77,9 @@ export function useProxies(
   assets: Asset[],
   refresh: () => void,
   notice: (s: string) => void,
+  previewRate: PreviewRate,
 ) {
+  const jobRate = useRef(previewRate)
   const [enabled, enable] = useState(true)
   const [batch] = useState(() => new ProxyBatch())
   const activeId = useSyncExternalStore(batch.subscribe, batch.stage)
@@ -156,13 +160,14 @@ export function useProxies(
     batch.cancel()
     finish()
   }
-  async function start(selected: Asset[]) {
+  async function start(selected: Asset[], rate = previewRate) {
     if (batch.stage()) return
     const wanted = selected.filter((a) => eligible(a) && !cache.current.files[a.id])
     if (!wanted.length) return
     warn('')
+    jobRate.current = rate
     const state = await batch.run(wanted, (asset, signal, report) =>
-      encode(asset, engine.bank.files[asset.id], signal, report),
+      encode(asset, engine.bank.files[asset.id], rate, signal, report),
     )
     if (!state) return
     finish()
@@ -178,8 +183,10 @@ export function useProxies(
     )
   }
   async function remove(asset: Asset) {
+    const file = cache.current.files[asset.id]
+    if (!file || batch.stage()) return
     try {
-      await (await directory()).removeEntry(filename(asset))
+      await (await directory()).removeEntry(proxyName(asset.id, proxyRate(file)))
       bump((n) => n + 1)
     } catch (e) {
       warn('프록시 삭제 실패 · ' + String(e))
@@ -187,7 +194,16 @@ export function useProxies(
   }
   const active = assets.some((a) => cache.current.files[a.id])
   return {
-    manager: { batch, ready: cache.current.files, assets: eligibleAssets, start, cancel },
+    manager: {
+      batch,
+      ready: cache.current.files,
+      assets: eligibleAssets,
+      start,
+      cancel,
+      remove,
+      enabled,
+      rate: activeId ? jobRate.current : previewRate,
+    },
     control: activeId ? (
       <button
         className="toggle-proxy using"
@@ -219,7 +235,15 @@ export function useProxies(
         <div className="proxy-options">
           <div>
             <b>편집용 프록시</b>
-            <span>긴 변 960px · 원본으로 출력</span>
+            <span>
+              960px ·{' '}
+              {cache.current.files[a.id]
+                ? proxyRate(cache.current.files[a.id])
+                : activeId
+                  ? jobRate.current
+                  : previewRate}
+              fps · 원본으로 출력
+            </span>
           </div>
           {cache.current.files[a.id] ? (
             <button disabled={!!activeId} onClick={() => void remove(a)}>

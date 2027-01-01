@@ -69,7 +69,10 @@ await project(
     await click('화면 조작 실행')
     await panel.getByText('준비됨 2 / 3').waitFor()
     await btn('1개 프록시 만들기').waitFor()
-    assert.equal(await page.getByLabel('UHD-A.mp4 프록시').isDisabled(), true)
+    assert.equal(
+      await page.getByRole('checkbox', { name: 'UHD-A.mp4 프록시', exact: true }).isDisabled(),
+      true,
+    )
     await click('편집기로 돌아가기')
     await click('프록시 사용 중')
     await btn('원본 사용 중').waitFor()
