@@ -12,6 +12,7 @@ import {
   ChevronRight,
 } from 'lucide-react'
 import { tc, type Project, type Action } from './model.ts'
+import { recordingPair } from './recording.ts'
 import { AudioPairPanel } from './pair-ui.tsx'
 import { members } from './selection.ts'
 import { Icon } from './ui.tsx'
@@ -26,6 +27,7 @@ export const colors = {
 }
 export function SelectionPanel({
   normalize,
+  syncRecording,
   nest,
   p,
   ids,
@@ -36,6 +38,7 @@ export function SelectionPanel({
   duplicate,
 }: {
   p: Project
+  syncRecording: () => void
   normalize: () => void
   nest: () => void
   ids: string[]
@@ -62,6 +65,14 @@ export function SelectionPanel({
       <div className="scroll">
         <fieldset disabled={locked}>
           {locked && <p className="warning">잠긴 트랙이 포함되어 있습니다.</p>}
+          {recordingPair(p, clips) && (
+            <section>
+              <button className="secondary wide" onClick={syncRecording}>
+                <AudioLines size={15} />
+                외부 녹음 정렬
+              </button>
+            </section>
+          )}
           {clips.length === 2 && <AudioPairPanel first={clips[0]} other={clips[1]} p={p} act={act} />}
           <section className="batch-actions">
             <button className="secondary" onClick={nest}>

@@ -29,6 +29,7 @@ import { Versions } from './versions.tsx'
 import { openings } from './vertical.ts'
 import { Smartphone } from 'lucide-react'
 import { Multicam } from './multicam-ui.tsx'
+import { RecordingDialog } from './recording-ui.tsx'
 import { NestDialog, SequenceBack } from './sequences-ui.tsx'
 import { mediaIds } from './sequences.ts'
 import { cameraRun } from './multicam.ts'
@@ -1329,6 +1330,7 @@ function App({ s }: { s: Session }) {
             />
           ) : s.picked.length > 1 ? (
             <SelectionPanel
+              syncRecording={() => open('recording')}
               nest={() => open('nest')}
               normalize={() => open('normalize')}
               p={project}
@@ -1399,6 +1401,17 @@ function App({ s }: { s: Session }) {
           }}
         />
       </div>
+      {modal === 'recording' && (
+        <RecordingDialog
+          key={revision}
+          p={project}
+          ids={s.picked}
+          head={head}
+          files={s.files}
+          act={act}
+          close={() => setModal('')}
+        />
+      )}
       {modal === 'nest' && <NestDialog p={project} ids={s.picked} act={act} close={() => setModal('')} />}
       {modal === 'pasteAttributes' && clipboard.current && clipboard.current.project === project.id && (
         <AttributeDialog

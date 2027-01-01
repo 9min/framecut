@@ -21,6 +21,7 @@ const jobs = group.length
       'multicam',
       'multicam-grid',
       'sync-audio',
+      'recording',
       'captions',
       'gestures',
       'group',

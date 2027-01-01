@@ -107,7 +107,7 @@ self.onmessage = async ({
     project: Project
     files: Sources
     request:
-      | Exclude<Analysis, { type: 'cameraSync' }>
+      | Exclude<Analysis, { type: 'cameraSync' | 'audioSync' }>
       | SyncRequest
       | { type: 'loudness'; range: Range }
       | { type: 'output'; file: Blob; frames: number }

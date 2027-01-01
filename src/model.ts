@@ -6,6 +6,7 @@ import {
   type Focus,
   type SequenceEdit,
 } from './sequences.ts'
+import { alignRecording, type RecordingEdit } from './recording.ts'
 import { addAdjustment, checkLayer, type AdjustmentEdit } from './adjustment.ts'
 import { checkAngles, cutCameras, type CameraEdit, type Angle } from './multicam.ts'
 import { checkVolume, volumeEdit, type VolumePoint, type VolumeEdit } from './volume.ts'
@@ -265,12 +266,14 @@ export const actions = {
   take: '영상 테이크 교체',
   multicam: '멀티캠 편집',
   adjustment: '조정 레이어 추가',
+  syncRecording: '외부 녹음 정렬',
   nest: '시퀀스 중첩',
   openSequence: '시퀀스 열기',
   closeSequence: '상위 시퀀스로',
   placeSequence: '시퀀스 배치',
 }
 export type Action =
+  | RecordingEdit
   | SequenceEdit
   | AdjustmentEdit
   | CameraEdit
@@ -626,6 +629,9 @@ export function edit(p: Project, a: Action): Project {
       update(c, { offset: c.offset + a.delta })
       break
     }
+    case 'syncRecording':
+      q.clips = alignRecording(p, a)
+      break
     case 'nest':
     case 'openSequence':
     case 'closeSequence':

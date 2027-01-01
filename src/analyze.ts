@@ -1,3 +1,4 @@
+import { recordingPair } from './recording.ts'
 import { cameraRun } from './multicam.ts'
 import { syncWindow, type Alignment, type SyncRequest } from './sync-audio.ts'
 import { mediaIds } from './sequences.ts'
@@ -10,7 +11,7 @@ import type { Reading } from './loudness.ts'
 import type { Sources } from './media.ts'
 import type { Op, Analysis } from './commands.ts'
 
-export function analysisRequest(text: string): Analysis | undefined {
+export function analysisRequest(text: string): Exclude<Analysis, { type: 'audioSync' }> | undefined {
   if (text.trim().includes('\n')) return
   const line = text.trim()
   const sync = line.match(
@@ -59,6 +60,7 @@ export function alignSources(
   anchor: number,
   signal: AbortSignal,
   progress?: (n: number) => void,
+  trace = false,
 ) {
   const assets = [master, target].map((id) => {
     const src = p.assets.find((a) => a.id === id)
@@ -74,7 +76,7 @@ export function alignSources(
   return runAnalysis<Alignment>(
     { ...blank(), assets },
     src,
-    { type: 'waveSync', range: { a, b: a + len }, guess },
+    { type: 'waveSync', range: { a, b: a + len }, guess, trace },
     signal,
     progress,
   )
@@ -100,6 +102,31 @@ export function analyze(
     if (!c || c.disabled || p.locks[c.lane]) throw Error('잠기지 않은 트랙에서 사용할 클립을 선택하세요.')
     return { ...c, exit: undefined }
   })
+  if (request.type === 'audioSync') {
+    const { audioId, fit, muteCamera, link, frame } = request
+    const pair = recordingPair(
+      p,
+      p.clips.filter((c) => c.id === clips[0].id || c.id === audioId),
+    )
+    if (!pair || pair.video.id !== clips[0].id) throw Error('서로 다른 원본의 영상과 외부 녹음을 선택하세요.')
+    const { video, audio, guess } = pair
+    if (frame !== undefined && (frame < video.start || frame >= stop(video)))
+      throw Error('분석 위치를 선택한 영상 안에 두세요.')
+    return alignSources(
+      p,
+      files,
+      video.asset,
+      audio.asset,
+      guess,
+      { a: video.offset, b: video.offset + video.len },
+      video.offset + (frame ?? video.start) - video.start,
+      signal,
+      progress,
+    ).then((alignment) => ({
+      alignment,
+      ops: [{ type: 'syncRecording', id: video.id, audioId, fit, muteCamera, link, delta: alignment.delta }],
+    }))
+  }
   if (request.type === 'cameraSync') {
     const { first, end, angles, cuts } = cameraRun(p, clips[0])
     const angle = angles[request.camera - 1]
@@ -212,7 +239,7 @@ function runAnalysis<T>(
   project: Project,
   src: Sources,
   request:
-    | Exclude<Analysis, { type: 'cameraSync' }>
+    | Exclude<Analysis, { type: 'cameraSync' | 'audioSync' }>
     | SyncRequest
     | { type: 'loudness'; range: Range }
     | { type: 'output'; file: Blob; frames: number },

@@ -26,6 +26,7 @@ const labels = {
   host: '외부 MCP 도구',
   agent: 'AI 모의 통신',
   takes: 'A/B 채택',
+  recording: '외부 녹음 자동 정렬과 음량 보존',
   'sync-audio': '카메라 음량 변화 비교와 프레임 자동 정렬',
   'multicam-grid': '네 카메라의 프레임 동기화',
   multicam: '멀티캠 전환과 싱크·원음 보존',

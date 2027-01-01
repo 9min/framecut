@@ -4,8 +4,9 @@ import { mix, type Bank } from './media.ts'
 const parts = 4
 export const syncWindow = 30 * FPS
 export const reach = 20 * FPS
-export type Alignment = { delta: number; score: number; separation: number; overlap: number }
-export type SyncRequest = { type: 'waveSync'; range: Range; guess: number }
+export type Trace = { a: Float32Array; b: Float32Array; base: number; parts: number }
+export type Alignment = { trace?: Trace; delta: number; score: number; separation: number; overlap: number }
+export type SyncRequest = { trace?: boolean; type: 'waveSync'; range: Range; guess: number }
 
 export function correlate(a: Float32Array, b: Float32Array, base: number, guess: number): Alignment {
   const required = Math.max(2 * FPS * parts, Math.ceil(0.42 * Math.min(a.length, b.length)))
@@ -88,7 +89,7 @@ async function envelope(
 export async function estimate(
   p: Project,
   bank: Bank,
-  { range, guess }: SyncRequest,
+  { range, guess, trace }: SyncRequest,
   report: (n: number) => void,
 ) {
   const [ref, other] = p.assets
@@ -97,5 +98,8 @@ export async function estimate(
   if (end - start < 2 * FPS) throw Error('보조 원본의 싱크와 길이를 확인하세요.')
   const a = await envelope(p, ref, bank, range.a, range.b, (n) => report(n * 0.35))
   const b = await envelope(p, other, bank, start, end, (n) => report(0.35 + n * 0.55))
-  return correlate(a, b, start - range.a, guess)
+  const base = start - range.a
+  const result = correlate(a, b, base, guess)
+  if (trace) result.trace = { a, b, base, parts }
+  return result
 }

@@ -5,6 +5,7 @@ import type { Op } from './commands.ts'
 import type { Session } from './store.ts'
 import { loudnessGain, measurement, unit } from './loudness.ts'
 import { analyze as detect, analysisRequest, measureMaster } from './analyze.ts'
+import { recordingPair } from './recording.ts'
 import { peakClips, summary as peakSummary } from './normalize.ts'
 import { AgentUI } from './agent-ui.tsx'
 import { Icon } from './ui.tsx'
@@ -112,6 +113,29 @@ export function Assistant({
             unit(change.peak) +
             ' dBTP' +
             (change.limited ? ' · 피크 또는 게인 한도 우선' : ''),
+        })
+        return
+      }
+      if (!audio && !scene && /^(?:외부\s*)?녹음\s*(?:자동\s*)?(?:싱크|정렬|동기화)$/.test(text.trim())) {
+        const pair = recordingPair(
+          p,
+          p.clips.filter((c) => s.picked.includes(c.id)),
+        )
+        if (!pair) throw Error('영상과 외부 녹음을 하나씩 선택하세요.')
+        const { ops, alignment } = await detect(
+          p,
+          pair.video.id,
+          s.files,
+          { type: 'audioSync', audioId: pair.audio.id },
+          controller.signal,
+          setProgress,
+        )
+        if (revision !== s.state.revision) throw Error('프로젝트가 바뀌었습니다. 다시 분석하세요.')
+        const { plan } = await import('./commands.ts')
+        setProposal({
+          ...plan(p, ops),
+          revision,
+          message: '외부 녹음 정렬 · 음량 변화 상관도 ' + alignment?.score.toFixed(2),
         })
         return
       }

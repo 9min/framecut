@@ -1,0 +1,70 @@
+dialog:has(.sync-record) {
+  width: min(560px, 94vw);
+}
+.sync-record > svg {
+  width: 100%;
+  background: #101215;
+  border-radius: 6px;
+  margin: 9px 0;
+}
+.record-tags,
+.record-controls,
+.record-target,
+.sync-record label,
+.sync-record footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.record-tags,
+.record-target {
+  justify-content: space-between;
+}
+.record-tags span {
+  color: var(--mint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.record-tags span + span {
+  color: #9ec4ff;
+}
+.record-controls {
+  font-size: 12px;
+  color: #b1b5be;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.record-controls > span {
+  margin-right: auto;
+}
+.record-controls .number {
+  width: auto;
+}
+.record-controls .number input {
+  width: 64px;
+}
+.record-target {
+  border-radius: 5px;
+  background: #292d34;
+  padding: 10px;
+  margin: 12px 0;
+  font-variant-numeric: tabular-nums;
+}
+.record-target span {
+  color: #e7c98e;
+}
+.sync-record label {
+  padding: 4px 0;
+  cursor: pointer;
+}
+.sync-record label:has(input:disabled) {
+  color: var(--dim);
+}
+.sync-record input {
+  accent-color: var(--mint);
+}
+.sync-record footer {
+  justify-content: end;
+  margin-top: 16px;
+}
