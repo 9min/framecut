@@ -2,6 +2,7 @@ import { duckEnvelope } from './duck.ts'
 import { isAudio } from './tracks.ts'
 import { samplePeak, reading, peakPlan, possible } from './normalize.ts'
 import { Bank, mix, frames, type Sources } from './media.ts'
+import { checkOutput } from './output-level.ts'
 import { LoudnessMeter } from './loudness.ts'
 import { audioPlan } from './audio-plan.ts'
 import { stop, SPF, type Project, type Range } from './model.ts'
@@ -101,12 +102,23 @@ async function scenes(project: Project, bank: Bank, request: Extract<Analysis, {
 self.onmessage = async ({
   data,
 }: {
-  data: { project: Project; files: Sources; request: Analysis | { type: 'loudness'; range: Range } }
+  data: {
+    project: Project
+    files: Sources
+    request: Analysis | { type: 'loudness'; range: Range } | { type: 'output'; file: Blob; frames: number }
+  }
 }) => {
   const bank = new Bank()
   bank.files = data.files
   const { project, request } = data
   try {
+    if (request.type === 'output') {
+      const result = await checkOutput(request.file, request.frames, (progress) =>
+        self.postMessage({ progress }),
+      )
+      self.postMessage(result)
+      return
+    }
     if (request.type === 'loudness') {
       const { a, b } = request.range
       const meter = new LoudnessMeter()

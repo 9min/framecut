@@ -45,6 +45,7 @@ const labels = {
   pitch: '음높이 유지·램프·분할',
   'audio-plan': '오디오 클립 검색과 믹싱 순서',
   loudness: '마스터 통합 음량과 트루 피크',
+  postflight: '출력 후 MP4·WAV 음량과 피크 검수',
   transition: '컷 전환',
   analysis: '장면·무음 분석',
   mixer: '믹서·WAV·PNG',
@@ -80,6 +81,7 @@ const repeat = optional('loop')?.summary,
   revised = optional('live-edit')?.summary?.stats,
   cuts = optional('live-cuts'),
   layers = optional('layers')
+const postflight = optional('postflight')?.summary
 const loudness = optional('loudness')?.summary,
   schedule = optional('audio-plan'),
   pitch = optional('pitch')?.summary,
@@ -100,6 +102,7 @@ const audioSection =
 <small>합성 신호입니다. 작은 볼륨에서 시작하세요. 덕킹 전후는 기준 트랙을 끄고 200Hz 신호만 비교했습니다.</small>
 </article>
 ${loudness ? '<p>마스터 게인 ' + n(loudness.gain) + 'dB 적용 후 통합 음량 ' + n(loudness.after.integrated) + ' LUFS, 트루 피크 ' + n(loudness.after.peak) + ' dBTP를 확인했습니다. 출력 WAV를 FFmpeg로 측정한 값은 ' + n(loudness.output.integrated) + ' LUFS, ' + n(loudness.output.peak) + ' dBTP입니다.</p>' : ''}
+${postflight ? '<p>출력 후 검수에서 같은 5초 구간을 비교했습니다. ' + postflight.results.map((r) => esc(r.format.toUpperCase()) + ' ' + n(r.integrated) + ' LUFS / ' + n(r.peak) + ' dBTP (FFmpeg ' + n(r.ff.integrated) + ' LUFS / ' + n(r.ff.peak) + ' dBTP)').join(' · ') + '</p>' : ''}
 ${schedule ? '<p>30분 · ' + schedule.tracks + '개 트랙 · ' + schedule.clips.toLocaleString('ko-KR') + '개 클립에서 오디오 처리 대상과 게인을 찾는 데 걸린 시간은 7회 중앙값 ' + n(schedule.before) + ' → ' + n(schedule.after) + 'ms였습니다. ' + schedule.hits.toLocaleString('ko-KR') + '개 항목의 순서와 좌우 게인이 일치합니다. 디코딩과 실제 믹싱 시간은 제외합니다.</p>' : ''}
 ${pitch ? '<p>' + pitch.input + 'Hz 신호를 2배속으로 재생하면 ' + n(pitch.normal.frequencies[0]) + 'Hz, 음높이를 유지한 2배속 역재생은 ' + n(pitch.result.frequencies[0]) + 'Hz입니다. 50~150% 램프의 AAC 신호는 ' + n(Math.min(...pitch.ramp.frequencies)) + '~' + n(Math.max(...pitch.ramp.frequencies)) + 'Hz입니다. ' + pitch.matchedSplit + '프레임에서 분할한 뒤에도 WAV가 일치했습니다.</p>' : ''}
 <p>상대 음량 유지 결과는 ${norm.relative.map(n).join(' · ')} dBFS, 클립별 피크는 ${norm.individual.map(n).join(' · ')} dBFS입니다. 분리 전후 WAV의 ${detach.matchedWavBytes.toLocaleString('ko-KR')}바이트가 일치했습니다.</p>

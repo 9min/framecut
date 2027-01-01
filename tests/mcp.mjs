@@ -255,21 +255,41 @@ try {
   assert.equal(back.frames, 600)
   const again = await confirm('history_redo', { projectId, revision: back.revision, requestId: 'test-3' })
   assert.equal(again.frames, 540)
+  await invoke(
+    'editor_transport',
+    {
+      projectId,
+      revision: again.revision,
+      control: { type: 'prepare_export', size: 1080, useRange: false, format: 'png', checkAudio: true },
+    },
+    true,
+  )
   const delivery = await invoke('editor_transport', {
     projectId,
     revision: again.revision,
-    control: { type: 'prepare_export', size: 1080, useRange: false },
+    control: { type: 'prepare_export', size: 1080, useRange: false, checkAudio: true },
   })
   assert.ok(delivery.awaitingSave)
+  assert.ok(await page.getByLabel('출력 후 음량 검수').isChecked())
   const d = page.waitForEvent('download', { timeout: 35000 })
   await btn('MP4로 저장').click()
   await (await d).saveAs(folder + '/mcp.mp4')
   writeFileSync(folder + '/mcp.json', execFileSync('node', ['scripts/verify.mjs', folder + '/mcp.mp4']))
+  await page.locator('[data-output="peak"]').waitFor()
+  const checked = (await invoke('editor_context')).viewer.outputAudio
+  assert.ok(
+    checked.hasAudio && Number.isFinite(checked.truePeak) && Number.isFinite(checked.before.integrated),
+  )
+  assert.equal(checked.frames, 540)
+  assert.equal(checked.format, 'mp4')
+  assert.equal(checked.name, undefined)
+  await btn('편집기로 돌아가기').click()
   await btn('A.mp4 미리보기').click()
   await page.getByLabel('대상 트랙').selectOption('A1')
   await btn('트랙 끝에 추가').click()
   await page.locator('.A1 .clip').waitFor()
   const updated = await invoke('editor_context')
+  assert.equal(updated.viewer.outputAudio, undefined)
   const target = updated.clips.find((c) => c.lane === 'A1')
   const syncId = updated.clips.find((c) => c.lane === 'V1' && c.asset === target.asset && c.start === 0).id
   const pair = await invoke('edit_preview', {

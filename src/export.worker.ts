@@ -11,6 +11,7 @@ import {
 } from 'mediabunny'
 import { deliver, type Format } from './delivery.ts'
 import { duration, FPS, SR, fitAspect, type Project, type Range } from './model.ts'
+import { LoudnessMeter } from './loudness.ts'
 import { audioPlan } from './audio-plan.ts'
 import { Bank, frames, mix, type Sources } from './media.ts'
 
@@ -19,6 +20,7 @@ self.onmessage = async ({
 }: {
   data: {
     format?: Format
+    checkAudio?: boolean
     p: Project
     files: Sources
     size: number
@@ -34,8 +36,9 @@ self.onmessage = async ({
     const { a, b } = data.span ?? { a: 0, b: duration(p) }
     if (!Number.isInteger(a) || !Number.isInteger(b) || a < 0 || b > duration(p) || b <= a)
       throw Error('내보낼 구간을 확인하세요.')
+    const meter = data.checkAudio && data.format !== 'png' ? new LoudnessMeter() : undefined
     if (data.format === 'wav' || data.format === 'png') {
-      await deliver(data.format, p, bank, a, b, width, height, handle)
+      await deliver(data.format, p, bank, a, b, width, height, handle, meter)
       return
     }
     const count = b - a,
@@ -74,6 +77,7 @@ self.onmessage = async ({
         if (audio && outputFrame % 6 === 0) {
           const chunk = (await sound.next()).value
           if (!chunk) throw Error('오디오 구간이 비어 있습니다.')
+          meter?.push(chunk.samples)
           const sample = new AudioSample({
             timestamp: outputFrame / FPS,
             format: 'f32',
@@ -95,9 +99,10 @@ self.onmessage = async ({
     video.close()
     audio?.close()
     await out.finalize()
+    const before = hasAudio ? meter?.finish({ a, b }) : undefined
     if (target instanceof BufferTarget)
-      self.postMessage({ buffer: target.buffer }, { transfer: [target.buffer!] })
-    else self.postMessage({ saved: true })
+      self.postMessage({ buffer: target.buffer, before }, { transfer: [target.buffer!] })
+    else self.postMessage({ saved: true, before })
   } catch (e) {
     self.postMessage({ error: e instanceof Error ? e.message : String(e) })
   } finally {

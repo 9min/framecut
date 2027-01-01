@@ -1,0 +1,114 @@
+.check-export {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  padding: 12px 0 0;
+  cursor: pointer;
+  color: #e3e5eb;
+}
+.check-export input {
+  accent-color: var(--mint);
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+.check-export small {
+  margin-left: auto;
+  color: #aeb5c2;
+}
+dialog:has(.delivery-review) {
+  width: min(468px, 94vw);
+}
+.delivery-review {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.delivery-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  color: #dfe5ef;
+  padding: 8px 0 12px;
+  border-block-end: 1px solid #363940;
+  margin-bottom: 12px;
+}
+.delivery-info strong {
+  font-size: 13px;
+  min-width: 0;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.delivery-info small,
+.delivery-review .loud-cue small {
+  font-size: 12px;
+  color: #b9c1ce;
+}
+.delivery-info small {
+  margin-left: auto;
+}
+.delivery-review .loud-values {
+  margin-bottom: 12px;
+}
+.delivery-review .hot {
+  color: #ffb078;
+}
+.before-output,
+.delivery-limit {
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-bottom: 13px;
+}
+.before-output {
+  color: #c1c5cd;
+  padding: 8px 10px;
+  background: #181a1e;
+  border-radius: 6px;
+}
+.delivery-limit .number {
+  width: 145px;
+  max-width: 100%;
+}
+.delivery-limit strong:not(.hot) {
+  color: var(--mint);
+}
+.delivery-review .wide + .wide {
+  margin-top: 8px;
+}
+.delivery-review .loud-cue {
+  margin: 5px 0 9px;
+}
+.delivery-review .loud-cue button {
+  color: var(--mint);
+}
+.delivery-review audio {
+  height: 38px;
+  color-scheme: dark;
+}
+.delivery-review p {
+  font-size: 12px;
+  word-break: keep-all;
+}
+.delivery-review progress {
+  width: 100%;
+  margin-top: 12px;
+  accent-color: var(--mint);
+}
+@media (max-width: 420px) {
+  .delivery-review .loud-values {
+    gap: 4px;
+  }
+  .delivery-review .loud-values div + div {
+    padding-left: 7px;
+  }
+  .delivery-review .loud-cue button {
+    margin-left: 0;
+  }
+}

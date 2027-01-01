@@ -1,3 +1,4 @@
+import type { LoudnessMeter } from './loudness.ts'
 import { frames, mix, type Bank } from './media.ts'
 import { SR, SPF, type Project } from './model.ts'
 export const formats = { mp4: 'video/mp4', wav: 'audio/wav', png: 'image/png' }
@@ -31,6 +32,7 @@ export async function deliver(
   w: number,
   h: number,
   handle?: FileSystemFileHandle,
+  meter?: LoudnessMeter,
 ) {
   const target = await handle?.createWritable()
   try {
@@ -58,6 +60,7 @@ export async function deliver(
       else out!.set(header)
       let pos = 44
       for await (const { samples } of mix(p, bank, a, b)) {
+        meter?.push(samples)
         const pcm = new Uint8Array(samples.length * 3)
         for (let i = 0; i < samples.length; i++) {
           const v = Math.min(8388607, Math.max(-8388608, Math.round(samples[i] * 8388608)))
@@ -73,10 +76,11 @@ export async function deliver(
       if (pos !== bytes) throw Error('오디오 샘플 수가 일치하지 않습니다.')
       buffer = out?.buffer
     }
+    const before = meter?.finish({ a, b })
     if (target) {
       await target.close()
-      self.postMessage({ saved: true })
-    } else self.postMessage({ buffer }, { transfer: [buffer!] })
+      self.postMessage({ saved: true, before })
+    } else self.postMessage({ buffer, before }, { transfer: [buffer!] })
   } catch (e) {
     await target?.abort().catch(() => {})
     throw e

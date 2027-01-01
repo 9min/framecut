@@ -15,7 +15,7 @@ type Props = {
   apply: (gain: number) => void
 }
 
-function History({ r, target, seek }: { r: Reading; target: number; seek: (frame: number) => void }) {
+export function History({ r, target, seek }: { r: Reading; target?: number; seek: (frame: number) => void }) {
   const [index, point] = useState<number>()
   const n = r.history.length
   const locate = (el: HTMLElement, x: number) => {
@@ -51,7 +51,7 @@ function History({ r, target, seek }: { r: Reading; target: number; seek: (frame
           const h = v === null ? 0 : Math.min(52, Math.max(0, 52 + v))
           return <rect key={i} x={(540 * i) / n} width={Math.max(1, 540 / n - 1)} y={52 - h} height={h} />
         })}
-        <path d={'M0 ' + -target + 'h540'} />
+        {target !== undefined && <path d={'M0 ' + -target + 'h540'} />}
         {index !== undefined && (
           <line x1={(540 * (index + 0.5)) / n} x2={(540 * (index + 0.5)) / n} y1={0} y2={52} stroke="white" />
         )}

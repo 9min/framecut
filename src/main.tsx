@@ -1,3 +1,4 @@
+import { DeliveryReview, type Receipt, type Result as ReviewResult } from './delivery-review.tsx'
 import { PlaybackHealth, playbackReport } from './playback-health.tsx'
 import { DuckPanel } from './duck-ui.tsx'
 import { PeakPanel } from './normalize-ui.tsx'
@@ -181,6 +182,9 @@ function App({ s }: { s: Session }) {
     setRight(true)
   }
   const [format, setFormat] = useState<Format>('mp4')
+  const [checkAudio, setCheckAudio] = useState(false)
+  const [receipt, setReceipt] = useState<Receipt>()
+  const [review, setReview] = useState<{ id: string; revision: number; result: ReviewResult }>()
   const [quality, setQuality] = useState(720),
     [left, setLeft] = useState(innerWidth > 950),
     [right, setRight] = useState(innerWidth > 950)
@@ -603,20 +607,41 @@ function App({ s }: { s: Session }) {
         return
       }
       if (data.buffer || data.saved) {
-        if (data.buffer) download(new Blob([data.buffer], { type: formats[format] }), exportName)
+        const file = data.buffer ? new Blob([data.buffer], { type: formats[format] }) : undefined
+        if (file) download(file, exportName)
         cancel()
-        setModal('')
-        message(format.toUpperCase() + ' 내보내기를 마쳤습니다.')
+        setReview(undefined)
+        const source = file ?? handle
+        if (checkAudio && format !== 'png' && source) {
+          setReceipt({
+            source,
+            projectId: project.id,
+            revision,
+            name: handle?.name ?? exportName,
+            before: data.before,
+            format,
+            start: span?.a ?? 0,
+            frames: exportFrames,
+          })
+          setModal('review')
+        } else {
+          setModal('')
+          message(format.toUpperCase() + ' 내보내기를 마쳤습니다.')
+        }
       } else setProgress(data.progress)
     }
     const sourceIds = new Set(project.clips.flatMap((c) => [c.asset, c.visual?.id]))
     const files = Object.fromEntries(Object.entries(s.files).filter(([key]) => sourceIds.has(key)))
-    w.postMessage({ p: project, files, size, handle, span, format })
+    w.postMessage({ p: project, files, size, handle, span, format, checkAudio })
   }
   function open(m: string) {
     pause()
     setModal(m)
-    if (m === 'export') setFormat('mp4')
+    if (m === 'export') {
+      setToast('')
+      setFormat('mp4')
+      setCheckAudio(false)
+    }
     setRegionOnly(false)
     if (m === 'project') void s.saved().then(savedProjects).then(setProjects).catch(message)
   }
@@ -758,7 +783,10 @@ function App({ s }: { s: Session }) {
         return { awaitingSelection: true }
       case 'prepare_export':
         if (!total || (control.useRange && !region)) throw Error('내보내기 구간을 먼저 설정하세요.')
+        if (control.format === 'png' && control.checkAudio)
+          throw Error('음량 검수는 MP4와 WAV에서만 사용할 수 있습니다.')
         open('export')
+        setCheckAudio(!!control.checkAudio)
         setFormat(control.format ?? 'mp4')
         setRegionOnly(control.useRange)
         setSize(control.size)
@@ -1002,6 +1030,8 @@ function App({ s }: { s: Session }) {
               repeat,
               quality,
               exportProgress: progress,
+              outputAudio:
+                review?.id === project.id && review.revision === revision ? review.result : undefined,
             }),
           }}
           seek={seek}
@@ -1528,6 +1558,17 @@ function App({ s }: { s: Session }) {
           add={(span, lane) => insert(sample, lane, undefined, span)}
         />
       )}
+      {modal === 'review' && receipt && (
+        <DeliveryReview
+          receipt={receipt}
+          record={(result) => setReview({ result, id: receipt.projectId, revision: receipt.revision })}
+          seek={receipt.projectId === project.id && receipt.revision === revision ? seek : undefined}
+          close={() => {
+            setReceipt(undefined)
+            setModal('')
+          }}
+        />
+      )}
       {modal === 'export' && (
         <Modal
           title="영상 내보내기"
@@ -1621,6 +1662,18 @@ function App({ s }: { s: Session }) {
               )
             )}
           </div>
+          {format !== 'png' && (
+            <label className="check-export">
+              <input
+                type="checkbox"
+                checked={checkAudio}
+                disabled={progress !== undefined}
+                onChange={(e) => setCheckAudio(e.target.checked)}
+              />
+              <span>출력 후 음량 검수</span>
+              <small>LUFS · 트루 피크</small>
+            </label>
+          )}
           {format !== 'png' && ((format === 'mp4' && size === 2160) || exportFrames > 30 * 300) && (
             <p className="export-hint">
               긴 영상은 디스크에 바로 쓰면 메모리를 아낄 수 있습니다. 4K 지원 여부는 기기의 인코더에 따라

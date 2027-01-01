@@ -1,7 +1,8 @@
 import { controlClips, type DuckResult } from './duck.ts'
 import type { Channel } from './tracks.ts'
 import type { PeakResult } from './normalize.ts'
-import { duration, stop, type Project, type Range } from './model.ts'
+import type { OutputLevel } from './output-level.ts'
+import { blank, duration, stop, type Project, type Range } from './model.ts'
 import type { Reading } from './loudness.ts'
 import type { Sources } from './media.ts'
 import type { Op, Analysis } from './commands.ts'
@@ -132,10 +133,19 @@ export function measureMaster(
   )
 }
 
+export function measureOutput(
+  file: Blob,
+  frames: number,
+  signal: AbortSignal,
+  progress?: (v: number) => void,
+) {
+  return runAnalysis<OutputLevel>(blank(), {}, { type: 'output', file, frames }, signal, progress)
+}
+
 function runAnalysis<T>(
   project: Project,
   src: Sources,
-  request: Analysis | { type: 'loudness'; range: Range },
+  request: Analysis | { type: 'loudness'; range: Range } | { type: 'output'; file: Blob; frames: number },
   signal: AbortSignal,
   progress?: (n: number) => void,
 ) {
