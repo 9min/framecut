@@ -120,6 +120,7 @@ const jobs = group.length
       'polygon',
       'adjustment',
       'sequence',
+      'sequence-source',
       'sequence-nav',
       'sequence-uses',
       'path-preview',

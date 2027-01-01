@@ -50,8 +50,22 @@
   cursor: pointer;
   font-size: 12px;
 }
+.seq-bin-row {
+  display: flex;
+  gap: 3px;
+}
+.seq-bin-row button.seq-view {
+  flex: none;
+  gap: 4px;
+  font-size: 11.5px;
+  color: #8ff9da;
+}
+.seq-bin .seq-append {
+  flex: 1;
+  min-width: 0;
+}
 .seq-bin button {
-  width: 100%;
+  width: auto;
   background: #222d3b;
   color: #bfd3ff;
   padding: 7px 9px;

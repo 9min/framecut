@@ -6,12 +6,20 @@ import { flat } from './mixer.ts'
 export type Timeline = Pick<Project, 'clips' | 'tracks' | 'mixer' | 'locks' | 'muted' | 'markers' | 'notes'>
 export type Sequence = Timeline & { id: string; name: string; frames: number }
 export type Focus = { root: Timeline; path: { via: string; seq: string }[] }
+export type PlaceSequence = {
+  type: 'placeSequence'
+  sequence: string
+  frame: number
+  lane: (typeof videos)[number]
+  range?: { a: number; b: number }
+  mode?: 'add' | 'insert' | 'overwrite'
+}
 export type SequenceEdit =
   | { type: 'nest'; ids: string[]; name?: string }
   | { type: 'independentSequence'; id: string; name?: string }
   | { type: 'openSequence'; id: string }
   | { type: 'closeSequence'; depth?: number }
-  | { type: 'placeSequence'; sequence: string; frame: number; lane: (typeof videos)[number] }
+  | PlaceSequence
 
 function timeline({ clips, tracks, mixer, locks, muted, markers, notes }: Timeline): Timeline {
   return { clips, tracks, mixer, locks, muted, markers, notes }
@@ -217,7 +225,27 @@ export function sequenceView(before: Project, after: Project, head: number) {
   }
   return { head, selection: '' }
 }
-export function sequenceEdit(p: Project, a: SequenceEdit): Project {
+export function sequencePlacement(p: Project, a: PlaceSequence) {
+  const items = p.sequences ?? []
+  const path = p.focus?.path ?? []
+  const s = items.find((x) => x.id === a.sequence)
+  if (!s || !isVideo(a.lane) || p.locks[a.lane] || !layout(p).order.includes(a.lane))
+    throw Error('사용할 시퀀스와 잠기지 않은 영상 트랙을 확인하세요.')
+  if (path.some((x) => x.seq === s.id)) throw Error('현재 시퀀스나 상위 시퀀스를 넣으면 순환합니다.')
+  const { a: from, b: to } = a.range === undefined ? { a: 0, b: s.frames } : a.range
+  if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to <= from || to > s.frames)
+    throw Error('시퀀스 범위 안에서 한 프레임 이상 선택하세요.')
+  if (
+    !Number.isInteger(a.frame) ||
+    a.frame < 0 ||
+    (a.mode !== undefined && !['add', 'insert', 'overwrite'].includes(a.mode))
+  )
+    throw Error('시퀀스 배치 방법과 위치를 확인하세요.')
+  const incoming = { ...instance(s, a.frame, a.lane), offset: from, len: to - from }
+  return { type: 'place' as const, mode: a.mode ?? 'add', clip: incoming }
+}
+
+export function sequenceEdit(p: Project, a: Exclude<SequenceEdit, PlaceSequence>): Project {
   if (a.type === 'independentSequence') return independent(p, a)
   const items = definitions(p)
   const path = p.focus?.path ?? []
@@ -246,12 +274,6 @@ export function sequenceEdit(p: Project, a: SequenceEdit): Project {
       sequences: items,
       focus: next.length ? { root: p.focus.root, path: next } : undefined,
     }
-  }
-  if (a.type === 'placeSequence') {
-    const s = items.find((x) => x.id === a.sequence)
-    if (!s || p.locks[a.lane] || !layout(p).order.includes(a.lane))
-      throw Error('사용할 시퀀스와 잠기지 않은 영상 트랙을 확인하세요.')
-    return { ...p, clips: [...p.clips, instance(s, a.frame, a.lane)] }
   }
   const name = a.name?.trim() ?? '시퀀스 ' + String(items.length + 1).padStart(2, '0')
   const selected = members(p, a.ids)

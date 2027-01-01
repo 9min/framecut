@@ -1,0 +1,220 @@
+dialog:has(.seq-source) {
+  width: min(930px, 96vw);
+}
+.seq-source {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 275px;
+  gap: 22px;
+  font-size: 13px;
+  word-break: keep-all;
+}
+.seq-source > section {
+  padding: 0;
+  min-width: 0;
+}
+.seq-source > aside {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-left: 1px solid var(--line);
+  padding-left: 20px;
+}
+.seq-source-info,
+.seq-source-time,
+.seq-source-edges,
+.seq-source footer,
+.seq-location,
+.seq-boundaries {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.seq-source-info {
+  min-height: 25px;
+}
+.seq-source-info strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.seq-source small {
+  color: #afbac6;
+  line-height: 1.55;
+  font-size: 12px;
+}
+.seq-source-info time {
+  margin-left: auto;
+  color: #9be6d5;
+}
+.seq-source-picture {
+  margin-top: 8px;
+  position: relative;
+  border-radius: 5px;
+  background: #0c0d10;
+  overflow: hidden;
+}
+.seq-source canvas {
+  display: block;
+  width: 100%;
+  height: clamp(200px, 35vh, 380px);
+  object-fit: contain;
+}
+.seq-source-picture p {
+  position: absolute;
+  left: 8px;
+  bottom: 0;
+  background: #251718;
+  color: #ffb5a3;
+  padding: 5px;
+}
+.seq-source-time {
+  justify-content: center;
+  margin: 6px 0;
+  position: relative;
+}
+.seq-source-time time,
+.seq-source-edges button[title] {
+  color: #8fe8d2;
+  font:
+    12px ui-monospace,
+    monospace;
+}
+.seq-source-time time {
+  position: absolute;
+  left: 0;
+}
+.seq-source-time small {
+  position: absolute;
+  right: 0;
+}
+.seq-source-slider {
+  height: 26px;
+  position: relative;
+  margin: 0 6px;
+}
+.seq-source-slider:before,
+.seq-source-slider i {
+  content: '';
+  position: absolute;
+  top: 5px;
+  height: 16px;
+  border-radius: 2px;
+}
+.seq-source-slider:before {
+  left: 0;
+  right: 0;
+  background: repeating-linear-gradient(90deg, #48505b 0 1px, #15171a 1px 11px);
+}
+.seq-source-slider i {
+  background: #47edbc44;
+  border-left: 2px solid var(--mint);
+  border-right: 2px solid var(--mint);
+}
+.seq-source-slider input[type='range'] {
+  position: absolute;
+  inset: 0 -6px;
+  width: calc(100% + 12px);
+  height: 26px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  accent-color: white;
+  appearance: none;
+}
+.seq-source-slider input::-webkit-slider-thumb {
+  appearance: none;
+  width: 5px;
+  height: 23px;
+  border-radius: 2px;
+  background: #fff;
+  box-shadow: 0 0 1px 1px #000;
+}
+.seq-source-edges {
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+.seq-source-edges .secondary {
+  gap: 5px;
+  min-height: 27px;
+  padding: 4px 8px;
+}
+.seq-source-edges kbd {
+  color: #9be6d5;
+}
+.seq-source-edges span {
+  flex: 1;
+}
+.seq-source-edges button:has(svg) {
+  margin-left: 5px;
+}
+.seq-location select,
+.seq-boundaries .number {
+  min-width: 0;
+  flex: 1;
+  background: #15171b;
+  border: 1px solid #363943;
+  border-radius: 5px;
+  min-height: 32px;
+  padding: 4px 8px;
+}
+.seq-boundaries .number input {
+  min-width: 0;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.seq-location select:first-child {
+  flex: 2;
+}
+.seq-source .seq-source-info:not(:first-child) {
+  padding-top: 14px;
+  margin-top: 6px;
+  border-top: 1px solid var(--line);
+}
+.seq-modes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+.seq-modes button {
+  transition: none;
+  display: grid;
+  place-items: center;
+  gap: 7px;
+  font-size: 12px;
+  padding: 9px 2px;
+  border-radius: 6px;
+  background: #292c33;
+  border: 1px solid transparent;
+}
+.seq-modes button[aria-pressed='true'] {
+  background: #1e3935;
+  border-color: #367769;
+  color: #99f5db;
+}
+.seq-source-change {
+  font-size: 12px;
+  line-height: 1.5;
+  min-height: 36px;
+  color: #b8c6d7;
+}
+.seq-source-change[role='alert'] {
+  color: #ffb59e;
+}
+.seq-source footer {
+  margin-top: auto;
+  justify-content: end;
+}
+@media (max-width: 770px) {
+  .seq-source {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .seq-source > aside {
+    border: 0;
+    padding-left: 0;
+  }
+  .seq-source canvas {
+    height: 27vh;
+  }
+}

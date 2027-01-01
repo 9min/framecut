@@ -35,6 +35,7 @@ import {
   MaskTracker,
   PolygonPanel,
   SequencePath,
+  SequenceSource,
   SequenceUses,
   RecordingDialog,
   DeliveryReview,
@@ -462,7 +463,10 @@ function App({ s }: { s: Session }) {
         setAssist(false)
       }
       if (a.type === 'nest' || a.type === 'placeSequence') {
-        const created = next.clips.at(-1)!
+        const created =
+          a.type === 'placeSequence'
+            ? next.clips.find((c) => c.sequence === a.sequence && c.start === a.frame && c.lane === a.lane)!
+            : next.clips.at(-1)!
         sel = created.id
         if (!at(created, s.state.head)) f = created.start
         setAssist(false)
@@ -880,6 +884,7 @@ function App({ s }: { s: Session }) {
       message(e)
     }
   }
+  const [sequenceSource, setSequenceSource] = useState('')
   const [usage, setUsage] = useState<{ id: string; frame: number }>()
   function showUses(clip?: Clip, position = head) {
     const id = clip?.sequence ?? project.focus?.path.at(-1)?.seq
@@ -1545,6 +1550,10 @@ function App({ s }: { s: Session }) {
             reading={scopeReading}
             source={engine.canvas}
             captionAction={(a) => act(a, '')}
+            viewSequence={(id) => {
+              setSequenceSource(id)
+              open('sequenceSource')
+            }}
             insertSequence={(sequence) =>
               act({ type: 'placeSequence', sequence, lane: 'V1', frame: duration(project) })
             }
@@ -2049,6 +2058,19 @@ function App({ s }: { s: Session }) {
           apply={(part, f) => {
             if (act({ type: 'change', id: item.id, patch: part }, item.id, f)) setModal('')
           }}
+        />
+      )}
+      {modal === 'sequenceSource' && (
+        <SequenceSource
+          key={revision}
+          p={project}
+          files={s.files}
+          id={sequenceSource}
+          head={head}
+          apply={(op) => {
+            if (act(op)) setModal('')
+          }}
+          close={() => setModal('')}
         />
       )}
       {modal === 'sequenceUses' && usage && (

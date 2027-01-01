@@ -1038,6 +1038,23 @@ try {
   const grouped = await invoke('editor_context')
   const entry = grouped.clips.find((x) => x.sequence && x.text === '현장음')
   assert.ok(entry)
+  const part = {
+    type: 'placeSequence',
+    sequence: entry.sequence,
+    frame: grouped.frames,
+    lane: 'V1',
+    mode: 'insert',
+    range: { a: 1, b: 13 },
+  }
+  const subrange = await invoke('edit_preview', { projectId, revision: grouped.revision, operations: [part] })
+  assert.match(subrange.changes[0], /원본.*삽입/)
+  assert.equal(subrange.framesAfter, grouped.frames + 12)
+  assert.equal(subrange.result.clips.find((c) => c.start === grouped.frames && c.lane === 'V1').offset, 1)
+  await invoke(
+    'edit_preview',
+    { projectId, revision: grouped.revision, operations: [{ ...part, range: { a: 3, b: 3 } }] },
+    true,
+  )
   await invoke(
     'edit_preview',
     {

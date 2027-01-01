@@ -5,6 +5,7 @@ import type { MediaInfo } from './media-info.ts'
 import { checkNotes, changeNotes, rippleNotes, type FrameNote, type NoteEdit } from './notes.ts'
 import {
   sequenceEdit,
+  sequencePlacement,
   checkSequenceClip,
   validateSequences,
   type Sequence,
@@ -860,8 +861,9 @@ export function edit(p: Project, a: Action): Project {
     case 'independentSequence':
     case 'openSequence':
     case 'closeSequence':
-    case 'placeSequence':
       return validate(sequenceEdit(p, a))
+    case 'placeSequence':
+      return edit(p, sequencePlacement(p, a))
     case 'adjustment':
       return validate(addAdjustment(p, a))
     case 'flattenCamera':

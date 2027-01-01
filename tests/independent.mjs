@@ -50,7 +50,7 @@ await project('independent', async ({ page, key, input, click, btn, shot, render
   await page.locator('output').filter({ hasText: '프로젝트를 열었습니다' }).waitFor()
   await other.waitFor()
   assert.equal(await page.locator('.asset').count(), 2)
-  assert.equal(await page.locator('.seq-bin button').count(), 4)
+  assert.equal(await page.locator('.seq-bin .seq-append').count(), 4)
   await shot()
   const { codes, output } = await render()
   assert.deepEqual(

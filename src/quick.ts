@@ -9,7 +9,7 @@ import { calibrate } from './camera-time.ts'
 import { pictureId } from './source-color.ts'
 import { cameraRun, switchAt } from './multicam.ts'
 import { isAudio as isAudioTrack } from './tracks.ts'
-import { nextLane, nextText, type TextLane, type Channel, type Lane } from './tracks.ts'
+import { nextLane, nextText, type TextLane, type Channel, type Lane, type videos } from './tracks.ts'
 import { audioPairs } from './audio-edits.ts'
 import { themes } from './titles.ts'
 import type { FitMethod } from './fit-source.ts'
@@ -96,6 +96,9 @@ export function parseCommands(
     const noteAction = s.match(/^(\d+)\s*번\s*메모\s*(해결|다시\s*열기|삭제|수정\s+(.+))$/)
     const eqPreset = (Object.keys(eqNames) as (keyof typeof eqNames)[]).find(
       (k) => s.replace(/\s/g, '') === eqNames[k].replace(/\s/g, ''),
+    )
+    const sequenceRange = s.match(
+      /^시퀀스\s+(.+?)\s+([\d.]+)\s*초(?:에서|부터|~)\s*([\d.]+)\s*초(?:까지)?\s*(?:V([1-8])(?:에)?\s*)?(삽입|덮어쓰기|배치)$/i,
     )
     const gradientAction = s.match(/^(?:그라데이션|그라디언트)\s*키(?:프레임)?\s*(추가|삭제|초기화)$/)
     const gradientCommand = s.match(
@@ -240,6 +243,19 @@ export function parseCommands(
       const kind =
         note[2] === '색상' ? 'color' : note[2] === '음향' ? 'sound' : note[2] === '자막' ? 'caption' : 'edit'
       op = { type: 'addNote', frame: note[1] ? frame(note[1]) : head, kind, text: note[3] }
+    } else if (sequenceRange) {
+      const items = q.sequences?.filter((x) => x.name === sequenceRange[1])
+      if (!items?.length) throw Error('미디어의 시퀀스 이름을 확인하세요.')
+      if (items.length !== 1)
+        throw Error('같은 이름이 여러 개입니다. 미디어 목록에서 시퀀스 구간을 선택하세요.')
+      op = {
+        type: 'placeSequence',
+        sequence: items[0].id,
+        lane: ('V' + (sequenceRange[4] ?? '1')) as (typeof videos)[number],
+        frame: head,
+        range: { a: frame(sequenceRange[2]), b: frame(sequenceRange[3]) },
+        mode: sequenceRange[5] === '삽입' ? 'insert' : sequenceRange[5] === '덮어쓰기' ? 'overwrite' : 'add',
+      }
     } else if (s === '시퀀스 열기' || s === '중첩 열기') op = { type: 'openSequence', id: selection }
     else if (/^(시퀀스|중첩)\s*(펼치기|풀기)$/.test(s)) op = { type: 'expandSequence', id: selection }
     else if (s === '상위 시퀀스로' || s === '시퀀스 닫기') op = { type: 'closeSequence' }

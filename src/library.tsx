@@ -60,6 +60,7 @@ export type LibraryProps = {
   reading: { current: ScopeReading | null }
   source: HTMLCanvasElement | null
   captionAction: (a: TrackEdit | CaptionTrackEdit) => void
+  viewSequence: (id: string) => void
   insertSequence: (id: string) => void
   adjustment: () => void
   arrange: () => void
@@ -85,6 +86,7 @@ export function Library(props: LibraryProps) {
   const actions = useMemo<Omit<LibraryProps, 'project' | 'source' | 'reading' | 'scope'>>(
     () => ({
       showScopes: (next) => ref.current.showScopes(next),
+      viewSequence: (id) => ref.current.viewSequence(id),
       insertSequence: (id) => ref.current.insertSequence(id),
       captionAction: (a) => ref.current.captionAction(a),
       adjustment: () => ref.current.adjustment(),
@@ -121,6 +123,7 @@ const Browser = memo(function Browser({
   captionAction,
   importFile,
   insertSequence,
+  viewSequence,
   adjustment,
   arrange,
   manageProxies,
@@ -284,7 +287,9 @@ const Browser = memo(function Browser({
               )}
             </div>
           </div>
-          {tab === '미디어' && <SequenceBin p={project} insert={insertSequence} query={query} />}
+          {tab === '미디어' && (
+            <SequenceBin p={project} insert={insertSequence} inspect={viewSequence} query={query} />
+          )}
           <div className="subhead">
             <FolderOpen size={15} />
             <b>{tab === '오디오' ? '오디오 파일' : '프로젝트 미디어'}</b>

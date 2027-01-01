@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronDown, ListVideo, Plus } from 'lucide-react'
+import { ChevronLeft, ChevronDown, ListVideo, Plus, PanelsTopLeft } from 'lucide-react'
 import { tc, type Project } from './model.ts'
 import './sequences.css'
 export function SequenceBack({ p, back, overview }: { p: Project; back: () => void; overview: () => void }) {
@@ -31,10 +31,12 @@ export function SequenceBack({ p, back, overview }: { p: Project; back: () => vo
 export function SequenceBin({
   p,
   insert,
+  inspect,
   query,
 }: {
   p: Project
   insert: (id: string) => void
+  inspect: (id: string) => void
   query: string
 }) {
   const options = p.sequences?.filter(
@@ -45,17 +47,29 @@ export function SequenceBin({
     <details open className="seq-bin">
       <summary>시퀀스 · {options.length}</summary>
       {options.map((s) => (
-        <button
-          key={s.id}
-          title={s.name + ' · 타임라인 끝에 배치'}
-          aria-label={s.name + ' 시퀀스 추가'}
-          onClick={() => insert(s.id)}
-        >
-          <ListVideo size={16} />
-          <span>{s.name}</span>
-          <small>{tc(s.frames)}</small>
-          <Plus size={15} />
-        </button>
+        <div key={s.id} className="seq-bin-row">
+          <button
+            className="seq-append"
+            title={s.name + ' · 타임라인 끝에 배치'}
+            aria-label={s.name + ' 시퀀스 추가'}
+            onClick={() => insert(s.id)}
+          >
+            <ListVideo size={16} />
+            <span>{s.name}</span>
+            <small>{tc(s.frames)}</small>
+            <Plus size={15} />
+          </button>
+          <button
+            className="seq-view"
+            aria-haspopup="dialog"
+            onClick={() => inspect(s.id)}
+            title="원본 모니터에서 구간 선택"
+            aria-label={s.name + ' 시퀀스 구간 선택'}
+          >
+            <PanelsTopLeft size={15} />
+            구간
+          </button>
+        </div>
       ))}
     </details>
   )
