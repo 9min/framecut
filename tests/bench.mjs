@@ -1,3 +1,4 @@
+import { measureSeek } from './seek-driver.mjs'
 import { chromium } from 'playwright'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { cpus, totalmem, release } from 'node:os'
@@ -72,35 +73,7 @@ try {
     await page.waitForFunction(() => document.querySelector('canvas').dataset.frame === '0')
     const frames = whole ? 1800 : 900,
       sampleCount = whole ? 50 : 14
-    const measure = await page.evaluate(
-      async ({ frames, sampleCount }) => {
-        const canvas = document.querySelector('canvas')
-        const seek = []
-        let seed = 337,
-          prior = 0
-        for (let i = 0; i < sampleCount; i++) {
-          seed = (seed * 16807) % 2147483647
-          let f = Math.floor((seed / 2147483647) * frames)
-          if (f === prior) f = (f + 1) % frames
-          const button = document.querySelector('button[aria-label="재생 위치"]')
-          button.click()
-          await new Promise((r) => requestAnimationFrame(r))
-          const input = document.querySelector('input[aria-label="재생 위치"]')
-          const when = performance.now()
-          input.value = String(f / 30)
-          input.blur()
-          while (canvas.dataset.frame !== String(f)) {
-            if (performance.now() - when > 1500)
-              throw Error('seek failed at ' + f + ' got ' + canvas.dataset.frame)
-            await new Promise((r) => requestAnimationFrame(r))
-          }
-          seek.push(performance.now() - when)
-          prior = f
-        }
-        return seek
-      },
-      { frames, sampleCount },
-    )
+    const measure = await measureSeek(page, frames, sampleCount)
     await page.keyboard.press('Home')
     await page.waitForFunction(() => document.querySelector('canvas').dataset.frame === '0')
     await page.getByRole('button', { name: '재생', exact: true }).click()

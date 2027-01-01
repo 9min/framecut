@@ -1,6 +1,6 @@
 import { createServer } from 'vite'
 const name = process.argv[2]
-if (!['live-cuts', 'many-captions'].includes(name)) throw Error('검사 이름을 확인하세요.')
+if (!['live-cuts', 'many-captions', 'proxy', 'layers'].includes(name)) throw Error('검사 이름을 확인하세요.')
 const server = await createServer({
   cacheDir: 'node_modules/.bench-vite',
   server: { hmr: false, watch: null, host: '127.0.0.1', port: 5194, strictPort: true },

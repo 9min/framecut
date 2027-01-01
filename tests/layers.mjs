@@ -6,7 +6,7 @@ mkdirSync(folder, { recursive: true })
 const b = await chromium.launch({ channel: 'chrome' })
 try {
   const page = await b.newPage()
-  await page.goto('http://127.0.0.1:5180')
+  await page.goto('http://127.0.0.1:' + (process.env.FRAMECUT_RECHECK === '1' ? 5194 : 5180))
   await page.waitForSelector('.stage canvas[data-frame]')
   await page.evaluate(() => {
     const e = document.createElement('input')

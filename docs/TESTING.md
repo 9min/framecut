@@ -55,7 +55,7 @@ BASE_RUN=before RUN=after node tests/retention.mjs
 
 ## ZIP과 결과 검수
 
-전체 검사와 성능 보고서를 마친 동일 회차에서 다음 명령을 실행합니다. Python 3, Chrome과 FFmpeg를 사용합니다. 소스 ZIP, 정적 웹 ZIP과 결과 보고서 ZIP을 만듭니다. `Framecut-report.zip`은 폴더째 압축을 풀고 `performance.html`을 열면 동영상 및 음량 비교를 포함한 결과를 볼 수 있습니다. 검수 스크립트는 5197·5198번 포트에 임시 로컬 서버를 열어 구간 편집 영상 두 개의 같은 4초 지점과 성능 그래프의 세 회차를 확인합니다. 웹 ZIP에서는 예제 프로젝트를 복원하고 다시 열어 재생합니다. 전체 검사에 `postflight`가 포함되면 복원한 30초 필름을 WAV와 MP4로 다시 내보냅니다. 검수 창의 통합 음량과 트루 피크를 FFmpeg 결과와 대조하고 `release.json`에 기록합니다. 검사 후 임시 서버와 압축을 푼 검사 사본을 정리합니다.
+전체 검사와 성능 보고서를 마친 동일 회차에서 다음 명령을 실행합니다. Python 3, Chrome과 FFmpeg를 사용합니다. 소스 ZIP, 정적 웹 ZIP과 결과 보고서 ZIP을 만듭니다. `Framecut-report.zip`은 폴더째 압축을 풀고 `performance.html`을 열면 동영상 및 음량 비교를 포함한 결과를 볼 수 있습니다. 검수 스크립트는 5197·5198번 포트에 임시 로컬 서버를 열어 구간 편집 영상 두 개의 같은 4초 지점과 성능 그래프의 세 회차를 확인합니다. 웹 ZIP에서는 예제 프로젝트를 복원하고 다시 열어 재생합니다. 전체 검사에 `studio`가 포함되면 보고서 ZIP의 실습 MP4와 백업을 원본 바이트와 대조합니다. 정적 편집기에서 이 백업을 열어 활성 언어와 중첩 시퀀스 안의 컷 5개를 확인합니다. 전체 검사에 `postflight`가 포함되면 복원한 30초 필름을 WAV와 MP4로 다시 내보냅니다. 검수 창의 통합 음량과 트루 피크를 FFmpeg 결과와 대조하고 `release.json`에 기록합니다. 검사 후 임시 서버와 압축을 푼 검사 사본을 정리합니다.
 
 ```sh
 python3 scripts/package_release.py local
@@ -84,6 +84,20 @@ node scripts/verify_release.mjs local
 OpenTimelineIO와 CMX 3600 어댑터가 설치된 Python 환경에서는 `python3 scripts/verify_exchange.py .loop/evidence/tracks`로 독립 검사를 실행할 수 있습니다. 540프레임의 OTIO와 EDL, 세 영상과 연결된 오디오가 있는 300프레임 OTIO의 순서·이름·소스 참조를 비교합니다.
 
 `npm run report`의 오디오 그래프는 10개 신호를 측정한 값입니다. 덕킹 전 탭이 입력 기준선입니다. 테스트 신호를 들을 때 낮은 음량에서 시작하세요. **출력한 WAV 비교**에서 같은 217Hz 입력의 2배속과 음높이 유지 역재생, 마스터 게인 조정 전후를 들어볼 수 있습니다. 첫 그래프는 둘째 초부터 25ms 동안의 왼쪽 채널 파형을, 다음 그래프는 20초 전체를 1,200구간으로 나눈 피크를 그립니다. 음량 비교 시 재생기 볼륨을 고정하세요. ZIP 검사에서도 그래프 탭과 오디오 파일, 길이, 청취 위치 유지를 확인합니다. 이 파일은 합성 시험 신호로 제작됩니다.
+
+## 실습 프로젝트의 재생과 응답성 비교
+
+[실습 버전](https://github.com/9min/framecut/commit/c35dc9ee7e348938bb667e52d44068e0e66f6a43)에서 `FRAMECUT_TEST_WHISPER=1 RUN=091 npm run check`를 실행했습니다. 단위 테스트 103개와 Chrome 과제 72개가 통과했습니다. 판정 기준과 수치는 [성능 기록](PERFORMANCE.md#멀티캠-실습과-다국어-자막을-추가한-뒤)에 있습니다.
+
+두 버전의 4K 6초 원본, 프록시, 네 영상 탐색과 시작 시간을 번갈아 비교하는 명령입니다. 먼저 전체 검사를 마쳐 `.loop/media/long-gop.mp4`와 A·B를 만들어 둡니다. 개발 서버의 탐색 검사는 같은 테스트 코드를 두 소스에서 실행합니다. 시작 시간은 두 소스를 각각 빌드한 뒤 회차마다 새 창을 다섯 번 엽니다.
+
+```sh
+BASE_REF=09442a1 RUN=paired npm run bench:recheck -- proxy
+BASE_REF=09442a1 RUN=paired npm run bench:recheck -- layers
+BASE_REF=09442a1 RUN=paired npm run bench:recheck -- startup
+```
+
+이전 결과 폴더 `before`에 보관한 `Framecut-web.zip`과 현재 `dist`의 같은 50개 위치를 비교하려면 `BASE_RUN=before RUN=paired node tests/retention.mjs --seeks`를 실행합니다. 1080p 영상 두 개가 포함된 60초 백업을 두 정적 편집기에서 복원해 각각 3회 탐색합니다. 각 회차의 p99는 표본이 50개여서 최댓값에 해당합니다. 메모리 정리는 이 검사와 분리했습니다.
 
 ## 085 · 트랙 배치와 재생 중 편집 재검사
 

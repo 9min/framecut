@@ -114,7 +114,7 @@ async function render(name) {
     .trim()
 }
 try {
-  await page.goto('http://127.0.0.1:5180')
+  await page.goto('http://127.0.0.1:' + (process.env.FRAMECUT_RECHECK === '1' ? 5194 : 5180))
   await btn('프로젝트 메뉴').click()
   await btn('새 프로젝트').click()
   await page.locator('input[multiple]').setInputFiles(media)

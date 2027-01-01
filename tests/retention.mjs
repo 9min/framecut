@@ -8,6 +8,7 @@ import { basename, dirname, join, resolve } from 'node:path'
 import { preview } from 'vite'
 import assert from 'node:assert/strict'
 
+const seeks = process.argv.includes('--seeks')
 const run = process.env.RUN
 const base = process.env.BASE_RUN
 const previous = process.env.PREVIOUS_WEB
@@ -21,6 +22,8 @@ const servers = []
 let browser
 const samples = []
 const median = (values) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)]
+const driver = seeks ? await import('./preview-fixture.mjs') : null
+const fixture = await driver?.sequenceBackup()
 async function trial(index) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
   page.setDefaultTimeout(10000)
@@ -33,6 +36,21 @@ async function trial(index) {
   )
   await page.goto(url)
   await page.waitForSelector('.stage canvas[data-frame]')
+  if (seeks) {
+    const { measureSeek } = await import('./seek-driver.mjs')
+    await driver.loadSequence(page, fixture)
+    await page.evaluate(() => document.fonts.ready)
+    await page.keyboard.press('Home')
+    await page.waitForFunction(() => document.querySelector('canvas').dataset.frame === '0')
+    const times = await measureSeek(page, 1800, 50)
+    const sorted = times.toSorted((a, b) => a - b)
+    assert.deepEqual(errors, [])
+    const result = { id: ids[index], p50: sorted[24], p95: sorted[47], p99: sorted[49], times }
+    samples.push(result)
+    console.log(result.id, result.p50, result.p95, result.p99)
+    await page.close()
+    return
+  }
   await page.evaluate(() => document.fonts.ready)
   const clips = page.locator('.V1 .clip')
   assert.equal(await clips.count(), 6)
@@ -108,29 +126,44 @@ try {
   }
   browser = await chromium.launch({ channel: 'chrome' })
   for (const i of [0, 1, 1, 0, 0, 1]) await trial(i)
-  const results = ids.map((id) => {
-    const group = samples.filter((r) => r.id === id)
-    return {
-      id,
-      early: median(group.map((r) => r.early)),
-      late: median(group.map((r) => r.late)),
-      growth: median(group.map((r) => r.growth)),
+  if (seeks) {
+    const results = ids.map((id) => {
+      const group = samples.filter((r) => r.id === id)
+      return {
+        id,
+        ...Object.fromEntries(['p50', 'p95', 'p99'].map((k) => [k, median(group.map((r) => r[k]))])),
+      }
+    })
+    writeFileSync(
+      join(root, 'seeks-' + ids.join('-') + '.json'),
+      JSON.stringify({ ids, cpu: cpus()[0].model, chrome: browser.version(), results, samples }, null, 2),
+    )
+    console.table(results)
+  } else {
+    const results = ids.map((id) => {
+      const group = samples.filter((r) => r.id === id)
+      return {
+        id,
+        early: median(group.map((r) => r.early)),
+        late: median(group.map((r) => r.late)),
+        growth: median(group.map((r) => r.growth)),
+      }
+    })
+    const change = 100 * (results[1].late / results[0].late - 1)
+    const report = {
+      ids,
+      cpu: cpus()[0].model,
+      chrome: browser.version(),
+      warmup: 2,
+      cycles: 6,
+      results,
+      change,
+      samples,
     }
-  })
-  const change = 100 * (results[1].late / results[0].late - 1)
-  const report = {
-    ids,
-    cpu: cpus()[0].model,
-    chrome: browser.version(),
-    warmup: 2,
-    cycles: 6,
-    results,
-    change,
-    samples,
+    writeFileSync(join(root, 'retention-' + ids.join('-') + '.json'), JSON.stringify(report, null, 2))
+    console.log(results, 'post-GC change', change.toFixed(2) + '%')
+    if (change >= 10 || results[1].growth >= 10) console.warn('메모리 증가를 추가 조사하세요.')
   }
-  writeFileSync(join(root, 'retention-' + ids.join('-') + '.json'), JSON.stringify(report, null, 2))
-  console.log(results, 'post-GC change', change.toFixed(2) + '%')
-  if (change >= 10 || results[1].growth >= 10) console.warn('메모리 증가를 추가 조사하세요.')
 } finally {
   await browser?.close()
   for (const s of servers) await s.close()

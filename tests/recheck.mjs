@@ -16,8 +16,8 @@ import { compare } from '../scripts/compare.mjs'
 // Compare committed application sources with identical dependencies, test
 // runner and playback sequence. Neither the working tree nor HEAD changes.
 const task = process.argv[2]
-if (task && !['live-cuts', 'many-captions'].includes(task))
-  throw Error('live-cuts 또는 many-captions를 지정하세요.')
+if (task && !['live-cuts', 'many-captions', 'proxy', 'layers', 'startup'].includes(task))
+  throw Error('live-cuts, many-captions, proxy, layers 또는 startup을 지정하세요.')
 const base = process.env.BASE_REF
 const run = process.env.RUN
 if (!base || !/^[0-9a-f]{7,40}$/i.test(base) || !run || !/^[\w-]+$/.test(run))
@@ -57,17 +57,24 @@ try {
     mkdirSync(join(dest, 'tests'))
     for (const file of [
       'bench.mjs',
+      'seek-driver.mjs',
       'bench-sequence.mjs',
       'live.mjs',
       'dual.mjs',
       'trial.mjs',
       'live-cuts.mjs',
       'many-captions.mjs',
+      'proxy.mjs',
+      'layers.mjs',
+      'startup.mjs',
     ])
       copyFileSync(join('tests', file), join(dest, 'tests', file))
     symlinkSync(resolve('node_modules'), join(dest, 'node_modules'), 'dir')
     mkdirSync(join(dest, '.loop/media'), { recursive: true })
     for (const m of ['A.mp4', 'B.mp4']) copyFileSync(join('.loop/media', m), join(dest, '.loop/media', m))
+    if (task === 'proxy') copyFileSync('.loop/media/long-gop.mp4', join(dest, '.loop/media/long-gop.mp4'))
+    if (task === 'startup')
+      execFileSync(process.execPath, [resolve('node_modules/vite/bin/vite.js'), 'build'], { cwd: dest })
     return dest
   })
   const groups = [[], []]
@@ -76,14 +83,30 @@ try {
     const id = String(step + 1)
     console.log(new Date().toISOString(), id, ids[i], sha[i])
     if (task) {
-      execFileSync(process.execPath, ['tests/trial.mjs', task], {
+      execFileSync(process.execPath, task === 'startup' ? ['tests/startup.mjs'] : ['tests/trial.mjs', task], {
         cwd: dirs[i],
         stdio: 'inherit',
         env: { ...process.env, RUN: id, FRAMECUT_RECHECK: '1' },
       })
       const sample = JSON.parse(readFileSync(join(dirs[i], '.loop/evidence', id, task + '.json'), 'utf8'))
-      record(run, task + '-' + id, { ...sample, commit: sha[i] })
-      groups[i].push(sample)
+      record(run, task + '-' + id, { ...(task === 'startup' ? { runs: sample } : sample), commit: sha[i] })
+      groups[i].push(
+        task === 'proxy'
+          ? {
+              originalP50: sample.before.p50,
+              originalP95: sample.before.p95,
+              proxyP50: sample.after.p50,
+              proxyP95: sample.after.p95,
+              generate: sample.generate,
+            }
+          : task === 'startup'
+            ? {
+                firstUI: sample.map((x) => x.firstUI).toSorted((a, b) => a - b)[2],
+                firstFrame: sample.map((x) => x.firstFrame).toSorted((a, b) => a - b)[2],
+                js: sample[0].js.reduce((a, b) => a + b, 0),
+              }
+            : sample,
+      )
       continue
     }
     execFileSync(process.execPath, ['tests/bench.mjs', '--full', '--single-trial'], {
@@ -112,7 +135,13 @@ try {
             'LayoutDuration',
             'RecalcStyleDuration',
           ]
-        : ['open', 'p50', 'p95', 'narrow', 'reset', 'scroll', 'nodes']
+        : task === 'layers'
+          ? ['p50', 'p95', 'max']
+          : task === 'startup'
+            ? ['firstUI', 'firstFrame', 'js']
+            : task === 'proxy'
+              ? ['originalP50', 'originalP95', 'proxyP50', 'proxyP95', 'generate']
+              : ['open', 'p50', 'p95', 'narrow', 'reset', 'scroll', 'nodes']
     const medians = keys.map((key) => {
       const [baseline, current] = groups.map((g) => g.map((s) => s[key]).toSorted((a, b) => a - b)[1])
       return { key, baseline, current, change: baseline === 0 ? null : 100 * (current / baseline - 1) }
