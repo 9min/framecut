@@ -36,6 +36,7 @@ import {
   PolygonPanel,
   SequencePath,
   SequenceSource,
+  SequenceCatalog,
   SequenceUses,
   RecordingDialog,
   DeliveryReview,
@@ -2060,6 +2061,18 @@ function App({ s }: { s: Session }) {
           }}
         />
       )}
+      {modal === 'sequenceCatalog' && (
+        <SequenceCatalog
+          p={project}
+          initial={item?.sequence ?? p.focus?.path.at(-1)?.seq}
+          close={() => setModal('')}
+          apply={(op) => act(op)}
+          inspect={(id) => {
+            setSequenceSource(id)
+            open('sequenceSource')
+          }}
+        />
+      )}
       {modal === 'sequenceSource' && (
         <SequenceSource
           key={revision}
@@ -2243,6 +2256,7 @@ function App({ s }: { s: Session }) {
             act({ type: 'clear' }, '', 0)
             setModal('')
           }}
+          catalog={() => open('sequenceCatalog')}
           exchange={() => open('exchange')}
           backup={exportBackup}
           restore={() => archiveFile.current?.click()}

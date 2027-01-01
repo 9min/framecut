@@ -1,6 +1,7 @@
 import { useEffect, useState, useMemo } from 'react'
 import {
   FileOutput,
+  ListVideo,
   Grid2X2,
   Smartphone,
   Copy,
@@ -31,6 +32,7 @@ type Props = {
   versions: () => void
   choose: () => void
   clear: () => void
+  catalog: () => void
   exchange: () => void
   backup: (timeline?: Project) => void
   restore: () => void
@@ -48,6 +50,7 @@ export function ProjectMenu({
   choose,
   clear,
   exchange,
+  catalog,
   backup,
   restore,
   load,
@@ -150,6 +153,12 @@ export function ProjectMenu({
             <FileOutput />
             다른 편집기와 교환
           </button>
+          {!!current.sequences?.length && (
+            <button onClick={catalog}>
+              <ListVideo />
+              시퀀스 관리
+            </button>
+          )}
           <button onClick={clear}>
             <Square />
             시퀀스 비우기

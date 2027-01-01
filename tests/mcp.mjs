@@ -1046,6 +1046,22 @@ try {
     mode: 'insert',
     range: { a: 1, b: 13 },
   }
+  const manageEntry = { type: 'manageSequence', sequence: entry.sequence }
+  const binOps = await invoke('edit_preview', {
+    projectId,
+    revision: grouped.revision,
+    operations: [
+      { ...manageEntry, action: 'rename', name: '현장 믹스' },
+      { ...manageEntry, action: 'duplicate', name: '믹스 대안' },
+    ],
+  })
+  assert.equal(binOps.result.clips.find((c) => c.id === entry.id).text, '현장 믹스')
+  assert.equal(binOps.result.sequences.length, grouped.sequences.length + 1)
+  await invoke(
+    'edit_preview',
+    { projectId, revision: grouped.revision, operations: [{ ...manageEntry, action: 'deleteUnused' }] },
+    true,
+  )
   const fitInstance = { type: 'fitSequence', id: entry.id, shift: true }
   const fittedInstance = await invoke('edit_preview', {
     projectId,

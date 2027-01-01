@@ -124,7 +124,7 @@ export function validateSequences(p: Project, verify: (q: Project) => void) {
 function instance(s: Sequence, start: number, lane: (typeof videos)[number]): Clip {
   return { ...clip(undefined, start, lane), sequence: s.id, text: s.name, len: s.frames, y: 0, color: 'blue' }
 }
-function copyName(used: Set<string>, base: string) {
+export function copyName(used: Set<string>, base: string) {
   for (let n = 1; ; n++) {
     const suffix = ' 사본' + (n === 1 ? '' : ' ' + n)
     const name = base.slice(0, 80 - suffix.length).trimEnd() + suffix
@@ -145,6 +145,19 @@ export function independentTarget(p: Project, clipId: string, requested?: string
 }
 function independent(p: Project, a: Extract<SequenceEdit, { type: 'independentSequence' }>): Project {
   const { entry, source, name, used, registry } = independentTarget(p, a.id, a.name)
+  const { result, copies } = copySequence(source, name, used, registry)
+  return {
+    ...p,
+    sequences: [...registry.values(), ...copies.values()],
+    clips: p.clips.map((c) => (c === entry ? { ...entry, sequence: result.id, text: result.name } : c)),
+  }
+}
+export function copySequence(
+  source: Sequence,
+  name: string,
+  used: Set<string>,
+  registry: Map<string, Sequence>,
+) {
   // Copy each definition once. References shared within the new branch
   // stay linked to each other, never back to the source branch.
   const copies = new Map<string, Sequence>()
@@ -172,11 +185,7 @@ function independent(p: Project, a: Extract<SequenceEdit, { type: 'independentSe
     return next
   }
   const result = duplicate(source)
-  return {
-    ...p,
-    sequences: [...registry.values(), ...copies.values()],
-    clips: p.clips.map((c) => (c === entry ? { ...entry, sequence: result.id, text: result.name } : c)),
-  }
+  return { result, copies }
 }
 // Each level stores the placement we entered through. A shared sequence can
 // occur many times in its parent with different offsets and trims.

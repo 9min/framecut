@@ -23,6 +23,7 @@ const panels = {
   polygon: '다각형 마스크',
   sequencePath: '시퀀스 경로',
   sequenceUses: '시퀀스 사용 위치',
+  sequenceCatalog: '시퀀스 관리',
   colorPresets: '색상 프리셋',
   matchColor: '색 맞추기',
   whiteBalance: '화이트 밸런스',

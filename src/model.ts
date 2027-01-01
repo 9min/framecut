@@ -16,6 +16,7 @@ import { expandSequence } from './expand-sequence.ts'
 import { alignRecording, type RecordingEdit } from './recording.ts'
 import { addAdjustment, checkLayer, type AdjustmentEdit } from './adjustment.ts'
 import { validAngle, validSpan, sameAngle } from './camera-time.ts'
+import { manageSequence, type ManageSequence } from './sequence-catalog.ts'
 import { fitSequence, type FitSequence } from './fit-sequence.ts'
 import { cameraCrossfade, type CameraCrossfade } from './camera-crossfade.ts'
 import { flattenCamera, type FlattenCamera } from './flatten-camera.ts'
@@ -352,11 +353,13 @@ export const actions = {
   closeSequence: '상위 시퀀스로',
   placeSequence: '시퀀스 배치',
   fitSequence: '시퀀스 내용 끝에 맞추기',
+  manageSequence: '시퀀스 관리',
 }
 export type Action =
   | RecordingEdit
   | SequenceEdit
   | FitSequence
+  | ManageSequence
   | { type: 'expandSequence'; id: string }
   | AdjustmentEdit
   | CameraEdit
@@ -865,6 +868,8 @@ export function edit(p: Project, a: Action): Project {
     case 'openSequence':
     case 'closeSequence':
       return validate(sequenceEdit(p, a))
+    case 'manageSequence':
+      return reusePlayback(p, validate(manageSequence(p, a).project))
     case 'fitSequence':
       return fitSequence(p, a).project
     case 'placeSequence':

@@ -221,6 +221,7 @@ claude mcp add --transport stdio framecut -- "$(command -v node)" "$PWD/scripts/
 | `editNote`, `removeNote` | `editor_context`에서 `{"includeNotes":true}`로 현재 시퀀스의 메모와 ID를 읽습니다. `editNote`에 `id`와 변경할 `text`, `kind`, `frame`, `done` 중 하나 이상을 넣습니다. 삭제할 때는 `removeNote`와 `id`를 사용하세요. 빠른 명령은 `1번 메모 수정 컷 앞당기기`, `1번 메모 해결`, `1번 메모 다시 열기`, `1번 메모 삭제`입니다. 번호는 필터를 적용하기 전의 시간순입니다. |
 | `expandSequence` | `id`에 펼칠 배치의 클립 ID를 지정합니다. 빠른 명령은 `시퀀스 펼치기` 또는 `중첩 풀기`입니다. 적용 후 `editor_context`에서 새 클립 ID를 확인하세요. 원래 시퀀스와 더 안쪽의 시퀀스는 유지됩니다. |
 | `transition` | 같은 영상 트랙에서 이어진 두 클립 중 앞쪽 클립에 `{"type":"transition","id":"앞 클립 ID","kind":"dissolve","frames":18}`을 지정합니다. 중첩 시퀀스도 사용할 수 있습니다. `none`은 해제합니다. |
+| `manageSequence` | `sequence`에 시퀀스 ID를 넣습니다. `action`은 `rename`(새 `name` 필수), `duplicate`(사본 `name` 선택), `deleteUnused`(미사용 1개만 제거) 중 하나입니다. `open_panel`의 `sequenceCatalog`로 현재 사용 위치를 볼 수 있습니다. |
 | `fitSequence` | `{"type":"fitSequence","id":"중첩 배치 클립 ID","shift":true}`로 원본 시작점을 보존한 채 내부 마지막 클립의 끝에 맞춥니다. `shift`를 생략하면 뒤 컷은 움직이지 않습니다. `true`면 같은 트랙의 이후 클립과 연결된 묶음도 함께 이동합니다. |
 | `placeSequence` | `sequence`는 시퀀스 ID, `lane`은 대상 영상 트랙, `frame`은 타임라인 시작 위치입니다. `range`를 생략하면 전체를 씁니다. `{"a":69,"b":102}`는 0부터 세어 69~101번 프레임입니다. `mode`는 `add`(기본, 빈 곳), `insert`(삽입 동기화 반영), `overwrite`(대상 트랙만) 중 하나입니다. |
 

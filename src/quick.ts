@@ -97,6 +97,8 @@ export function parseCommands(
     const eqPreset = (Object.keys(eqNames) as (keyof typeof eqNames)[]).find(
       (k) => s.replace(/\s/g, '') === eqNames[k].replace(/\s/g, ''),
     )
+    const renameSequence = s.match(/^시퀀스\s+(.+?)\s+이름\s+변경\s+(.+)$/)
+    const copySequence = s.match(/^시퀀스\s+(.+?)\s+복제(?:\s+(.+))?$/)
     const sequenceRange = s.match(
       /^시퀀스\s+(.+?)\s+([\d.]+)\s*초(?:에서|부터|~)\s*([\d.]+)\s*초(?:까지)?\s*(?:V([1-8])(?:에)?\s*)?(삽입|덮어쓰기|배치)$/i,
     )
@@ -243,6 +245,16 @@ export function parseCommands(
       const kind =
         note[2] === '색상' ? 'color' : note[2] === '음향' ? 'sound' : note[2] === '자막' ? 'caption' : 'edit'
       op = { type: 'addNote', frame: note[1] ? frame(note[1]) : head, kind, text: note[3] }
+    } else if (renameSequence || copySequence) {
+      const match = renameSequence ?? copySequence!
+      const items = q.sequences?.filter((x) => x.name === match[1])
+      if (items?.length !== 1) throw Error('시퀀스 관리에서 이름을 확인하세요.')
+      op = {
+        type: 'manageSequence',
+        sequence: items[0].id,
+        action: renameSequence ? 'rename' : 'duplicate',
+        name: match[2],
+      }
     } else if (sequenceRange) {
       const items = q.sequences?.filter((x) => x.name === sequenceRange[1])
       if (!items?.length) throw Error('미디어의 시퀀스 이름을 확인하세요.')

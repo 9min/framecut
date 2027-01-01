@@ -24,6 +24,7 @@ const total = (key) => results.reduce((s, r) => s + r[key], 0)
 const pairs = proxy.before.samples.map((ms, i) => [ms, proxy.after.samples[i]])
 const max = Math.ceil(Math.max(...pairs.flat()) / 50) * 50
 const labels = {
+  'sequence-catalog': '시퀀스 관리, 이름 변경과 독립 복제, 미사용 제거·복구와 영상 240장',
   'fit-sequence': '중첩 길이 맞춤, 충돌과 뒤 컷 이동, 취소·복구와 출력 210장',
   'sequence-source': '중첩 시퀀스 원본 모니터와 구간 배치, 영상 180장 대조',
   'camera-crossfade': '멀티캠 파워 교차 페이드 구간 14곳과 240장, 보정 싱크·복원',
