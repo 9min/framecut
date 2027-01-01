@@ -48,6 +48,8 @@ if report.is_file():
         raise ValueError('보고서 링크 경로를 확인하세요.')
     if 'id="audio-results"' in html:
         linked.update(['bed.wav', 'duck.wav', 'volume.mp4'])
+    if 'id="listen"' in html:
+        linked.update(['pitch-normal.wav', 'pitch-kept.wav', 'loudness-before.wav', 'loudness-after.wav'])
     if 'id="zone-results"' in html:
         linked.update(['zone-lift.mp4', 'zone-ripple.mp4'])
     name = 'Framecut-report.zip'

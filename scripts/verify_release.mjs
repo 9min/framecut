@@ -54,6 +54,37 @@ try {
       else assert.ok(Math.abs((await audio.evaluate((el) => el.currentTime)) - 1.25) < 0.05)
     }
   }
+  if (suite.some((t) => t.name === 'pitch') && suite.some((t) => t.name === 'loudness')) {
+    const cards = page.locator('#listen .listen')
+    assert.equal(await cards.count(), 2)
+    for (const [i, files] of [
+      ['pitch-normal.wav', 'pitch-kept.wav'],
+      ['loudness-before.wav', 'loudness-after.wav'],
+    ].entries()) {
+      const card = cards.nth(i)
+      const player = card.locator('audio')
+      for (const [j, file] of files.entries()) {
+        const option = card.getByRole('button').nth(j)
+        await option.click()
+        assert.equal(await player.getAttribute('src'), file)
+        assert.equal(await option.getAttribute('aria-pressed'), 'true')
+        const selector = '[data-kind="' + (i ? 'master' : 'pitch') + '"] audio'
+        await page.waitForFunction((sel) => document.querySelector(sel).readyState >= 1, selector)
+        assert.equal(await player.evaluate((el) => el.duration), i ? 20 : 5)
+        if (!j)
+          await player.evaluate((el) => {
+            el.currentTime = 2.13
+          })
+        else assert.ok(Math.abs((await player.evaluate((el) => el.currentTime)) - 2.13) < 0.02)
+        assert.equal(await card.locator('path.front').count(), 1)
+        assert.equal(
+          await card.locator('strong').innerText(),
+          await card.locator('path.front').getAttribute('data-label'),
+        )
+      }
+    }
+    await page.locator('#listen').screenshot({ path: join(root, 'listen.png') })
+  }
   if (await page.locator('#comparison').count()) {
     const delta = JSON.parse(readFileSync(join(root, 'comparison.json'), 'utf-8'))
     assert.equal(await page.locator('#comparison tbody tr').count(), delta.rows.length)

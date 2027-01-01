@@ -12,6 +12,34 @@ await project(
     await tapPlayback(page)
     await page.evaluate(() => {
       window.sequence = []
+      const frames = new Set(),
+        players = new Set()
+      let made = 0,
+        started = 0
+      const capture = OffscreenCanvas.prototype.transferToImageBitmap
+      OffscreenCanvas.prototype.transferToImageBitmap = function () {
+        const bitmap = capture.call(this)
+        made++
+        frames.add(bitmap)
+        return bitmap
+      }
+      const release = ImageBitmap.prototype.close
+      ImageBitmap.prototype.close = function () {
+        frames.delete(this)
+        return release.call(this)
+      }
+      const start = AudioBufferSourceNode.prototype.start
+      AudioBufferSourceNode.prototype.start = function (...args) {
+        started++
+        players.add(this)
+        return start.apply(this, args)
+      }
+      const disconnect = AudioBufferSourceNode.prototype.disconnect
+      AudioBufferSourceNode.prototype.disconnect = function (...args) {
+        players.delete(this)
+        return disconnect.apply(this, args)
+      }
+      window.resources = () => ({ made, started, frames: frames.size, players: players.size })
       const canvas = document.querySelector('.stage canvas')
       new MutationObserver(() => {
         const frame = Number(canvas.dataset.frame)
@@ -151,7 +179,10 @@ await project(
       longer.centers.every((x) => Math.abs(x - 1200) < 6),
       JSON.stringify(longer),
     )
-    return { ...main, tiny, longer }
+    await page.waitForFunction(() => !window.resources().frames && !window.resources().players)
+    const resources = await page.evaluate(() => window.resources())
+    assert.ok(resources.made >= 3 && resources.started >= 4, JSON.stringify(resources))
+    return { ...main, tiny, longer, resources }
   },
   ['A'],
 )

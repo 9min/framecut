@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { audioReview, reviewStyle, reviewScript } from './audio-review.mjs'
 import { compare } from './compare.mjs'
 const run = process.env.RUN || '020'
 const benchRun = process.env.BENCH_RUN || run
@@ -162,6 +163,7 @@ nav{display:flex;gap:8px;flex-wrap:wrap}button{cursor:pointer;background:#24262d
 .chart{width:100%;height:150px;margin-top:16px}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;font-size:13px;text-align:right;white-space:nowrap}td,th{padding:10px;border-bottom:1px solid #33363d}th{color:#b3b7c1}th:first-child,td:first-child{text-align:left}
 .tests{display:flex;flex-wrap:wrap;gap:6px}.tests span{background:#1b2826;padding:5px 10px;border-radius:6px;color:#bde7d9;font-size:13px}.tests .bad{color:#ffbca3;background:#3a2324}
 .alert{color:#ffbd83}#zone{width:100%;display:block;max-height:320px;background:#0b0d10;margin:14px auto;border-radius:6px}
+${reviewStyle}
 </style></head><body>
 <header>FRAMECUT　 /　검증 기록 ${esc(run)}</header>
 <h1>프레임과 소리로 확인한 편집 결과</h1>
@@ -188,6 +190,7 @@ ${results.map((r) => '<tr><td>' + r.n + '회차</td><td>' + r.missed + '장</td>
 ${comparison}
 ${zoneSection}
 ${audioSection}
+${audioReview(folder, pitch, loudness)}
 <section><h2>편집과 출력</h2>
 ${location?.locations ? '<p>원본 31번과 33번 프레임을 두 배 역재생한 시퀀스에서 ' + location.locations.join('번과 ') + '번으로 찾았습니다. 소스 IN·OUT을 유지한 채 원본 프레임 번호를 직접 확인했습니다.</p>' : ''}
 ${repeat ? '<p>15프레임 반복 구간에서 소리 간격은 ' + repeat.intervals.join(' · ') + ' 샘플입니다. 기준은 48kHz에서 24,000샘플입니다. 화면 번호 불일치 ' + repeat.wrong + '건, 한 프레임 반복 시 오디오 예약 지연 ' + repeat.tiny.underruns + '회입니다.</p>' : ''}
@@ -255,6 +258,7 @@ if(document.querySelector('#audio-results')){
  choices.forEach((btn,i)=>btn.onclick=()=>listen(i))
  listen(0)
 }
+${reviewScript}
 </script></body></html>`
 writeFileSync(folder + 'performance.html', html)
 console.log(folder + 'performance.html')

@@ -84,7 +84,7 @@ React와 TypeScript, Vite를 사용합니다. 미디어 입출력은 Mediabunny�
 | `npm run preview` | 개발 서버를 끈 뒤 같은 주소에서 배포 빌드 확인 |
 | `RUN=local npm run check` | 린트, 단위 테스트, 빌드, 시험 소재 생성과 Chrome에서 실제 조작 검사 |
 | `RUN=local npm run bench:full` | 1080p30 영상 2개와 음향, 자막을 60초씩 3회 재생하고 각 회차에서 50회 탐색 |
-| `RUN=local npm run report` | 위 검사 결과로 `.loop/evidence/local/performance.html` 생성 |
+| `RUN=local npm run report` | 재생·편집 계측과 음높이·음량 조정 전후를 직접 비교할 `.loop/evidence/local/performance.html` 생성 |
 
 전체 검사에는 Google Chrome, FFmpeg와 ffprobe가 필요합니다. [검증 절차](docs/TESTING.md)에 한국어 음성 시험과 ZIP 검수 방법을 정리했습니다. 정적 파일만 배포할 경우 음성 인식 서버와 AI 연결 프로세스는 별도로 실행해야 합니다.
 

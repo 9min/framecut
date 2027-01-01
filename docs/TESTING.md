@@ -56,9 +56,13 @@ node scripts/verify_release.mjs local
 | 트랙 추가·세로 이동·원본 포함 백업과 OTIO | `RUN=tracks npm run test:browser -- tracks track-move exchange` |
 | 타임라인과 원본 프레임 양방향 검사, 속도 램프와 MCP | `RUN=sources npm run test:browser -- source match retime mcp` |
 | 트랙별 구간 편집과 두 MP4의 프레임 번호, 독립 오디오 비교 | `RUN=zone npm run test:browser -- zone` |
+| 구간 반복, 실시간 트림과 실제 출력 직전 음향 | `RUN=continuous npm run test:browser -- loop live-edit` |
+| 분리 음원 싱크·재결합, 리플·삽입 동기화 | `RUN=sync npm run test:browser -- pair sync` |
+| 2배속과 음높이 보정, 통합 음량과 트루 피크 | `RUN=mix npm run test:browser -- pitch loudness` |
+| 8트랙·4,096클립 게인과 처리 대상 검색 | `RUN=plan npm run test:browser -- audio-plan` |
 | 게인, 페이드, 정규화, 덕킹과 내장 음향 분리 | `RUN=sound npm run test:browser -- detach normalize volume duck mixer fades` |
 | 재생 중 선택·분할·취소와 네 화면 탐색 | `RUN=playback npm run test:browser -- live live-cuts layers` |
 
 OpenTimelineIO와 CMX 3600 어댑터가 설치된 Python 환경에서는 `python3 scripts/verify_exchange.py .loop/evidence/tracks`로 독립 검사를 실행할 수 있습니다. 540프레임의 OTIO와 EDL, 세 영상과 연결된 오디오가 있는 300프레임 OTIO의 순서·이름·소스 참조를 비교합니다.
 
-`npm run report`의 오디오 그래프는 10개 신호를 측정한 값입니다. 덕킹 전 탭이 입력 기준선입니다. 테스트 신호를 들을 때 낮은 음량에서 시작하세요. ZIP 검사에서도 그래프 탭과 오디오 파일, 청취 위치 유지를 확인합니다.
+`npm run report`의 오디오 그래프는 10개 신호를 측정한 값입니다. 덕킹 전 탭이 입력 기준선입니다. 테스트 신호를 들을 때 낮은 음량에서 시작하세요. **출력한 WAV 비교**에서 같은 217Hz 입력의 2배속과 음높이 유지 역재생, 마스터 게인 조정 전후를 들어볼 수 있습니다. 첫 그래프는 둘째 초부터 25ms 동안의 왼쪽 채널 파형을, 다음 그래프는 20초 전체를 1,200구간으로 나눈 피크를 그립니다. 음량 비교 시 재생기 볼륨을 고정하세요. ZIP 검사에서도 그래프 탭과 오디오 파일, 길이, 청취 위치 유지를 확인합니다. 이 파일은 합성 시험 신호로 제작됩니다.
