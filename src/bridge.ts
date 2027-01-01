@@ -90,7 +90,13 @@ export function connect(code: string, options: Options) {
       )
       try {
         const { analyze } = await import('./analyze.ts')
-        const { ops, peaks } = await analyze(s.state.project, args.clipId, s.files, args.analysis, job.signal)
+        const { ops, peaks, duck } = await analyze(
+          s.state.project,
+          args.clipId,
+          s.files,
+          args.analysis,
+          job.signal,
+        )
         check(args.projectId, args.revision)
         const peak = peaks?.[0]
         if (peak && !ops.length)
@@ -100,7 +106,7 @@ export function connect(code: string, options: Options) {
         if (proposals.size >= 8) proposals.clear()
         proposals.set(preview.previewId, { ...preview, revision: args.revision })
         const { project: doc, ...info } = preview
-        return { ...info, operations, peak, frames: duration(doc) }
+        return { ...info, operations, peak, duckRegions: duck?.ranges, frames: duration(doc) }
       } finally {
         clearTimeout(timer)
         analysis = undefined

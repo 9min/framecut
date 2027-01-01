@@ -3375,3 +3375,58 @@ dialog:has(.peak-panel) {
   line-height: 1.5;
   margin: 2px 0 10px;
 }
+
+.audio-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.audio-tools .peak-button {
+  flex: 1;
+  padding-inline: 5px;
+  white-space: nowrap;
+}
+.duck-panel .duck-source {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--mint);
+  padding: 9px 10px;
+  background: #182c29;
+  border-radius: 6px;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.duck-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 12px;
+  margin: 8px 0;
+}
+.duck-panel .source-target select {
+  max-width: 70%;
+}
+.duck-panel .duck-fields .property > span {
+  width: 70px;
+}
+.duck-review {
+  margin-bottom: 11px;
+  font-size: 12px;
+}
+.duck-review svg {
+  margin: 8px 0 4px;
+  display: block;
+  width: 100%;
+  height: 62px;
+  background: #141619;
+  border: 1px solid #31363c;
+  border-radius: 6px;
+}
+.duck-panel .warning {
+  color: #ffca91;
+}
+@media (max-width: 440px) {
+  .duck-fields {
+    grid-template-columns: 1fr;
+  }
+}

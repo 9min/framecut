@@ -202,6 +202,30 @@ try {
   await btn('MP4로 저장').click()
   await (await d).saveAs(folder + '/mcp.mp4')
   writeFileSync(folder + '/mcp.json', execFileSync('node', ['scripts/verify.mjs', folder + '/mcp.mp4']))
+  await btn('A.mp4 미리보기').click()
+  await page.getByLabel('대상 트랙').selectOption('A1')
+  await btn('트랙 끝에 추가').click()
+  await page.locator('.A1 .clip').waitFor()
+  const updated = await invoke('editor_context')
+  const target = updated.clips.find((c) => c.lane === 'A1')
+  const duck = await invoke('editor_analyze', {
+    projectId,
+    revision: updated.revision,
+    clipId: target.id,
+    analysis: { type: 'duck', lane: 'V1', reductionDb: 9 },
+  })
+  // The source monitor kept the 30..90 edit from open_source above.
+  assert.deepEqual([target.offset, target.len], [30, 60])
+  assert.deepEqual(duck.duckRegions, [
+    { a: 15, b: 17 },
+    { a: 45, b: 47 },
+  ])
+  assert.ok(
+    duck.operations[0].points.every((k) => k.frame >= target.start && k.frame < target.start + target.len),
+  )
+  assert.equal(duck.operations[0].type, 'volume')
+  assert.ok(duck.operations[0].points.some((k) => k.db === -9))
+  assert.equal((await invoke('editor_context')).revision, updated.revision)
   await btn('MCP 연결').click()
   await btn('연결 해제').click()
   await page.getByText('연결 해제됨').waitFor()

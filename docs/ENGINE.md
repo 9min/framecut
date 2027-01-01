@@ -68,3 +68,7 @@ Web Audio의 진행 시각에 따라 미리 디코드해 둔 프레임 중 필�
 ### 음량 키프레임
 
 [Kdenlive의 오디오 레벨 편집](https://docs.kdenlive.org/en/effects_and_filters/audio_effects/volume_and_dynamics/volume_keyframable.html)을 참고했습니다. `volume`은 시퀀스의 프레임과 클립 게인에 더할 dB를 받습니다. 저장할 때는 페이드와 같은 클립 내부의 시간으로 변환합니다. 분할은 시간을 유지하고 속도 변경과 속성 붙여넣기는 길이에 맞춰 위치를 바꿉니다. 일반 재생과 속도 변경 모두 같은 보간식을 사용합니다.
+
+### 오디오 덕킹
+
+[Audacity Auto Duck](https://manual.audacityteam.org/man/auto_duck.html)의 기준 트랙·감지 문턱·짧은 쉼 설정을 참고했습니다. 선택한 클립 구간만 분석하고, 기준 트랙 두 채널의 프레임별 평균 제곱을 비교합니다. 감지 구간 사이가 설정한 쉼 길이 또는 페이드 두 개보다 짧으면 합칩니다. 결과는 시퀀스 프레임 기준 `volume` 제안입니다. 문장을 인식하는 기능과는 별도로 동작합니다.

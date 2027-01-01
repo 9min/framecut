@@ -32,6 +32,7 @@ const labels = {
   detach: '연결 오디오 분리',
   normalize: '피크 정규화',
   volume: '음량 키프레임',
+  duck: '기준 트랙 덕킹',
   attributes: '속성 붙여넣기',
   source: '원본 구간과 리플 트림',
   retime: '속도·역재생·정지',

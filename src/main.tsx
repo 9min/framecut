@@ -1,3 +1,4 @@
+import { DuckPanel } from './duck-ui.tsx'
 import { PeakPanel } from './normalize-ui.tsx'
 import { TrackPanel } from './tracks-ui.tsx'
 import { isAudio, isVideo, layout } from './tracks.ts'
@@ -1172,6 +1173,7 @@ function App({ s }: { s: Session }) {
             />
           ) : (
             <Inspector
+              duck={() => open('duck')}
               normalize={() => open('normalize')}
               copy={() => copySelected(false)}
               pasteAttributes={pasteAttributes}
@@ -1234,6 +1236,7 @@ function App({ s }: { s: Session }) {
           close={() => setModal('')}
         />
       )}
+      {modal === 'duck' && <DuckPanel s={s} act={act} close={() => setModal('')} />}
       {modal === 'normalize' && <PeakPanel s={s} close={() => setModal('')} />}
       {modal === 'tracks' && <TrackPanel p={project} act={act} close={() => setModal('')} />}
       {modal === 'mixer' && (

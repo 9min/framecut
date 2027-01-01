@@ -113,9 +113,22 @@ export function Assistant({
           return
         }
         if (!item || s.picked.length > 1) throw Error('분석할 클립 한 개를 선택하세요.')
-        const { ops: cuts } = await detect(p, item.id, s.files, request, controller.signal, setProgress)
+        const { ops: cuts, duck } = await detect(p, item.id, s.files, request, controller.signal, setProgress)
         if (revision !== s.state.revision) throw Error('프로젝트가 바뀌었습니다. 다시 분석하세요.')
         const { plan } = await import('./commands.ts')
+        if (request.type === 'duck') {
+          if (!duck) throw Error('덕킹 구간을 찾지 못했습니다.')
+          setProposal({
+            ...plan(p, cuts),
+            message:
+              request.lane +
+              ' 기준 덕킹 · ' +
+              duck.ranges.length +
+              '개 구간 · 기존 음량 키프레임을 교체합니다.',
+            revision,
+          })
+          return
+        }
         const result = plan(p, [...cuts].reverse())
         setChecked(cuts.map(() => true))
         setProposal({

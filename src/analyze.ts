@@ -1,3 +1,5 @@
+import { controlClips, type DuckResult } from './duck.ts'
+import type { Channel } from './tracks.ts'
 import type { PeakResult } from './normalize.ts'
 import type { Project } from './model.ts'
 import type { Sources } from './media.ts'
@@ -6,6 +8,11 @@ import type { Op, Analysis } from './commands.ts'
 export function analysisRequest(text: string): Analysis | undefined {
   if (text.trim().includes('\n')) return
   const line = text.trim()
+  const duck = line.match(
+    /^([VA][1-8])\s*(?:기준\s*)?(?:자동\s*)?덕킹(?:\s*[-−]?(\d+(?:\.\d+)?)\s*(?:dB)?)?$/i,
+  )
+  if (duck)
+    return { type: 'duck', lane: duck[1].toUpperCase() as Channel, reductionDb: duck[2] ? +duck[2] : 12 }
   const normalize = line.match(
     /^(?:(?:선택한?\s*)?(?:클립|오디오|음량)\s*)?(?:피크\s*)?(?:정규화|노멀라이즈)(?:\s*([-−]?\d+(?:\.\d+)?)\s*(?:dB(?:FS)?)?)?$/i,
   )
@@ -53,6 +60,13 @@ export function analyze(
     if (!c || c.disabled || p.locks[c.lane]) throw Error('잠기지 않은 트랙에서 사용할 클립을 선택하세요.')
     return { ...c, exit: undefined }
   })
+  if (request.type === 'duck') {
+    const target = clips[0]
+    if (target.len > 30 * 86400) throw Error('24시간 이내의 클립을 선택하세요.')
+    const signal = controlClips(p, target, request.lane)
+    if (!signal.length) throw Error('겹치는 소리가 있는 다른 기준 트랙을 선택하세요.')
+    clips.push(...signal.map((c) => ({ ...c, exit: undefined })))
+  }
   const ids = new Set(clips.flatMap((c) => [c.asset, c.visual?.id]))
   const src: Sources = {}
   for (const id of ids) if (id && files[id]) src[id] = files[id]
@@ -66,7 +80,7 @@ export function analyze(
     muted: {},
   }
   signal.throwIfAborted()
-  return new Promise<{ ops: Op[]; peaks?: PeakResult[] }>((resolve, reject) => {
+  return new Promise<{ ops: Op[]; peaks?: PeakResult[]; duck?: DuckResult }>((resolve, reject) => {
     const w = new Worker(new URL('./analysis.worker.ts', import.meta.url), { type: 'module' })
     function close() {
       signal.removeEventListener('abort', cancel)
@@ -88,7 +102,7 @@ export function analyze(
       }
       close()
       if (data.error) reject(Error(data.error))
-      else resolve({ ops: data.ops, peaks: data.peaks })
+      else resolve({ ops: data.ops, peaks: data.peaks, duck: data.duck })
     }
     try {
       w.postMessage({ project, files: src, request })

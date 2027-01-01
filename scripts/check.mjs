@@ -26,6 +26,7 @@ const jobs = group.length
       'detach',
       'normalize',
       'volume',
+      'duck',
       'attributes',
       'source',
       'retime',

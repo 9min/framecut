@@ -36,6 +36,7 @@ import { fill, Icon, NumberBox } from './ui.tsx'
 
 type Props = {
   normalize: () => void
+  duck: () => void
   copy: () => void
   pasteAttributes: () => void
   head: number
@@ -59,6 +60,7 @@ type Props = {
 }
 export function Inspector({
   normalize,
+  duck,
   copy,
   pasteAttributes,
   item,
@@ -274,14 +276,23 @@ export function Inspector({
                     )}
                   </div>
                   {c.clock?.from !== 0 && (
-                    <button
-                      className="secondary peak-button"
-                      disabled={locked || c.muted || c.disabled}
-                      onClick={normalize}
-                    >
-                      <AudioLines size={14} />
-                      피크 정규화
-                    </button>
+                    <div className="audio-tools">
+                      <button
+                        className="secondary peak-button"
+                        disabled={locked || c.muted || c.disabled}
+                        onClick={normalize}
+                      >
+                        <AudioLines size={14} />
+                        피크 정규화
+                      </button>
+                      <button
+                        className="secondary peak-button"
+                        disabled={locked || c.muted || c.disabled}
+                        onClick={duck}
+                      >
+                        자동 덕킹
+                      </button>
+                    </div>
                   )}
                   {c.clock?.from !== 0 && (
                     <VolumeUI key={c.id} c={c} head={head} seek={seek} dispatch={dispatch} />

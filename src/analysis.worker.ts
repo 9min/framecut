@@ -1,3 +1,4 @@
+import { duckEnvelope } from './duck.ts'
 import { isAudio } from './tracks.ts'
 import { samplePeak, reading, peakPlan, possible } from './normalize.ts'
 import { Bank, mix, frames, type Sources } from './media.ts'
@@ -100,6 +101,30 @@ self.onmessage = async ({ data }: { data: { project: Project; files: Sources; re
   bank.files = data.files
   const { project, request } = data
   try {
+    if (request.type === 'duck') {
+      const [target, ...clips] = project.clips
+      if (!possible(project, target)) throw Error('소리를 줄일 클립의 음소거와 잠금을 확인하세요.')
+      const source = { ...project, clips, mixer: undefined }
+      const power = new Float32Array(target.len)
+      let i = 0,
+        last = 0
+      for await (const { samples } of mix(source, bank, target.start, stop(target))) {
+        for (let j = 0; j < samples.length; j += SPF * 2) {
+          let energy = 0
+          for (let k = j; k < j + SPF * 2; k++) energy += samples[k] ** 2
+          power[i++] = energy / (SPF * 2)
+        }
+        const percent = Math.floor((i * 100) / target.len)
+        if (percent > last) {
+          last = percent
+          self.postMessage({ progress: percent / 100 })
+        }
+      }
+      const duck = duckEnvelope(power, target.start, request)
+      const ops: Op[] = [{ type: 'volume', id: target.id, points: duck.points, replace: true }]
+      self.postMessage({ ops, duck })
+      return
+    }
     if (request.type === 'normalize') {
       const measured = []
       let processed = 0,
