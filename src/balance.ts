@@ -17,13 +17,17 @@ export function sampleSource(p: Project, c: Clip, frame: number): Project {
   const target: Clip = {
     ...c,
     ...neutralTone,
+    blend: undefined,
     brightness: 100,
     contrast: 100,
     saturation: 100,
     exit: undefined,
     grade: c.grade ? { ...c.grade, look: undefined } : undefined,
   }
-  const layers = c.adjustment ? p.clips.filter((s) => isVideo(s.lane) && below.has(s.lane)) : []
+  const layers =
+    c.adjustment || (c.blend && c.blend !== 'normal')
+      ? p.clips.filter((s) => isVideo(s.lane) && below.has(s.lane))
+      : []
   return { ...p, clips: [...layers, target], notes: undefined, focus: undefined }
 }
 

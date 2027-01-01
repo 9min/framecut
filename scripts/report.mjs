@@ -21,6 +21,7 @@ const total = (key) => results.reduce((s, r) => s + r[key], 0)
 const pairs = proxy.before.samples.map((ms, i) => [ms, proxy.after.samples[i]])
 const max = Math.ceil(Math.max(...pairs.flat()) / 50) * 50
 const labels = {
+  blends: '영상과 조정 레이어 혼합 16종, 중첩과 60fps 전환 합성',
   paused: '두 영상의 정지 보정 변경과 디코딩 재사용, 탐색 후 결과 대조',
   gaps: '빈 구간 닫기와 영상 및 음향, 실행 취소와 복원',
   navigation: '편집점과 마커로 이동, 현재 컷과 선택 클립의 구간 지정',

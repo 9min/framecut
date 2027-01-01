@@ -2990,6 +2990,7 @@ dialog:has(.mix-board) {
   color: #ffad98;
 }
 
+.blend-choice select,
 .grades select {
   border: 0;
   border-radius: 5px;

@@ -73,6 +73,7 @@ const jobs = group.length
       'analysis',
       'mixer',
       'overlay',
+      'blends',
       'exchange',
       'nested-otio',
       'color-engine',

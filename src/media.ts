@@ -1,3 +1,4 @@
+import { mixing } from './blends.ts'
 import { frameCandidates, timelineIndex, assetIndex, indexSize } from './frame-index.ts'
 import { isAudio, isVideo, layout, isText, textRows } from './tracks.ts'
 import { SoftMask } from './soft-mask.ts'
@@ -169,9 +170,10 @@ function paint(ctx: Context, c: Clip, bank: Bank, p: Project, sample?: Drawable 
   const corrected = !bank.bypassColor && (c.brightness !== 100 || c.contrast !== 100 || c.saturation !== 100)
   const hasLook = !bank.bypassColor && c.grade?.look && c.grade.amount !== 0
   const block = c.grade?.pixelSize
-  if (c.adjustment && (!c.opacity || (!corrected && !hasLook && !tone && !block))) return
+  if (c.adjustment && (!c.opacity || (!corrected && !hasLook && !tone && !block && !mixing(c)))) return
   ctx.save()
   ctx.globalAlpha *= c.opacity / 100
+  if (c.blend && c.blend !== 'normal') ctx.globalCompositeOperation = c.blend
   ctx.translate(w * (0.5 + c.x / 100), h * (0.5 + c.y / 100))
   ctx.rotate((c.angle * Math.PI) / 180)
   ctx.scale(c.scale / 100, c.scale / 100)
@@ -388,6 +390,7 @@ export async function* frames(
         ctx.globalAlpha === 1 &&
         ctx.globalCompositeOperation === 'source-over' &&
         !frame.isolated &&
+        !mixing(c) &&
         !c.motion?.length &&
         !c.grade &&
         !hasTone(c) &&
@@ -438,6 +441,28 @@ export async function* frames(
     if (s.kind === 'dissolve') {
       if (!buffer || buffer.width !== w || buffer.height !== h) buffer = new OffscreenCanvas(w, h)
       const target = buffer.getContext('2d')!
+      if (mixing(a.clip) || mixing(b.clip)) {
+        // Each blend needs the same lower stack. Crossfade the two finished
+        // composites, preserving transparent pixels inside a nested sequence.
+        target.save()
+        target.globalCompositeOperation = 'copy'
+        target.drawImage(ctx.canvas, 0, 0)
+        target.restore()
+        draw(target, b, fb)
+        draw(ctx, a, fa)
+        ctx.save()
+        if (transparent) {
+          ctx.globalAlpha = 1 - t
+          ctx.globalCompositeOperation = 'destination-in'
+          ctx.fillStyle = '#000'
+          ctx.fillRect(0, 0, w, h)
+          ctx.globalCompositeOperation = 'lighter'
+        }
+        ctx.globalAlpha = t
+        ctx.drawImage(buffer, 0, 0)
+        ctx.restore()
+        return
+      }
       target.clearRect(0, 0, w, h)
       target.save()
       target.globalAlpha = 1 - t
@@ -569,7 +594,9 @@ export async function* frames(
       yield {
         index: i,
         close,
-        isolated: transparent && layers.some((l) => l.clip.adjustment),
+        isolated:
+          transparent &&
+          layers.some((l) => l.clip.adjustment || mixing(l.clip) || (l.extra && mixing(l.extra.clip))),
         draw(ctx: Context, overlay = false) {
           if (!overlay) {
             if (transparent) ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height)

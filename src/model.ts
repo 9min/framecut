@@ -1,3 +1,4 @@
+import { blendModes, type BlendMode } from './blends.ts'
 import type { MediaInfo } from './media-info.ts'
 import { checkNotes, changeNotes, rippleNotes, type FrameNote, type NoteEdit } from './notes.ts'
 import {
@@ -103,6 +104,7 @@ export type Clip = Tone & {
   scale: number
   angle: number
   opacity: number
+  blend?: BlendMode
   gain: number
   muted: boolean
   brightness: number
@@ -410,6 +412,10 @@ function validateTimeline(p: Project) {
       checkAngles(c, assets, c.rig)
       guard(!c.visual || c.rig.some((a) => sameAngle(a, c.visual!)), '멀티캠 원본을 확인하세요.')
     }
+    guard(
+      c.blend === undefined || (isVideo(c.lane) && blendModes.includes(c.blend)),
+      '혼합 모드는 영상과 조정 레이어에만 지정하세요.',
+    )
     guard(validTone(c, isVideo(c.lane)), '색온도·색조·명암은 −100~100, 노출은 −4~4 EV로 영상에만 지정하세요.')
     checkGrade(c, lookIds)
     checkStyle(c)

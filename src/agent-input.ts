@@ -1,3 +1,4 @@
+import { blendModes } from './blends.ts'
 import { z } from 'zod'
 import { noteKinds, noteLimit, noteCount, repliesPerNote } from './notes.ts'
 const scalar = z.number()
@@ -140,6 +141,7 @@ export const agentInput = z.strictObject({
         y: scalar,
         angle: scalar,
         opacity: scalar,
+        blend: z.enum(blendModes).optional(),
         brightness: scalar,
         saturation: scalar,
         temperature: scalar.optional(),

@@ -1,3 +1,4 @@
+import { blendLabels, blendModes, type BlendMode } from './blends.ts'
 import type { FlattenCamera } from './flatten-camera.ts'
 import { FlattenUI, ToneUI, VolumeUI, GradeUI, TransitionUI, SpeedUI } from './inspector-tools.tsx'
 import { isAudio as isAudioTrack, layout, isText as captionLane, textRows, type Lane } from './tracks.ts'
@@ -442,8 +443,32 @@ export function Inspector({
                 )}
               </section>
               <section>
-                {header('합성', Blend, { opacity: 100 })}
-                {!fold.includes('합성') && slider('opacity', '불투명도', 0, 100)}
+                {header(
+                  '합성',
+                  Blend,
+                  c.blend && c.blend !== 'normal' ? { opacity: 100, blend: 'normal' } : { opacity: 100 },
+                )}
+                {!fold.includes('합성') && (
+                  <>
+                    {!isText && (
+                      <label className="property blend-choice">
+                        <span>혼합 모드</span>
+                        <select
+                          aria-label="혼합 모드"
+                          value={c.blend ?? 'normal'}
+                          onChange={(e) => patch({ blend: e.target.value as BlendMode })}
+                        >
+                          {blendModes.map((mode) => (
+                            <option key={mode} value={mode}>
+                              {blendLabels[mode]}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                    {slider('opacity', '불투명도', 0, 100)}
+                  </>
+                )}
               </section>
             </>
           )}

@@ -50,6 +50,7 @@ async function scenes(project: Project, bank: Bank, request: Extract<Analysis, {
       {
         ...c,
         grade: undefined,
+        blend: undefined,
         ...neutralTone,
         angle: 0,
         opacity: 100,

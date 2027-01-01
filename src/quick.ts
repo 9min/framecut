@@ -1,3 +1,4 @@
+import { blendModes, blendLabels } from './blends.ts'
 import { calibrate } from './camera-time.ts'
 import { cameraRun, switchAt } from './multicam.ts'
 import { isAudio as isAudioTrack } from './tracks.ts'
@@ -111,7 +112,7 @@ export function parseCommands(
     )
     const theme = s.match(/^(모든\s*)?자막\s*스타일\s*(기본|인터뷰|강조|필름|라벨|기록)$/)
     const custom = s.match(/^LUT\s+(.+?)(?:\s+(\d+)\s*%)?$/i)
-    const effects = s.match(/^([1-9]\d*)번\s*영상\s*(모션|색상|효과|음향)\s*붙여넣기$/)
+    const effects = s.match(/^([1-9]\d*)번\s*영상\s*(모션|색상|효과|음향|혼합 모드)\s*붙여넣기$/)
     const addTrack = s.match(/^(영상|오디오|음향|자막)\s*트랙\s*추가(?:\s+(.+))?$/)
     const captionPick = s.match(/^(T[1-8])\s*(?:자막\s*)?(선택|만\s*표시|복제(?:\s+(.+))?)$/i)
     const opTrack = s.match(/^([AVT][1-8])\s*(?:트랙\s*)?(위로|아래로|삭제|이름\s+(.+))$/i)
@@ -318,6 +319,19 @@ export function parseCommands(
     } else if (toLane) {
       if (!selected || ids.length !== 1) throw Error('이동할 클립 하나를 선택하세요.')
       op = { type: 'change', id: selected.id, patch: { lane: toLane[1].toUpperCase() as Lane } }
+    } else if (/^(혼합|블렌드)( 모드)? /.test(s)) {
+      if (!selected) throw Error('영상이나 조정 레이어를 선택하세요.')
+      const name = s
+        .replace(/^(혼합|블렌드)( 모드)? /, '')
+        .toLowerCase()
+        .replace(/(?:으로|로)?(?: 변경| 설정| 적용)$/, '')
+        .replace(/[ -]/g, '')
+      const blend =
+        name === '해제'
+          ? 'normal'
+          : blendModes.find((v) => v.replace(/-/g, '') === name || blendLabels[v].replace(/ /g, '') === name)
+      if (!blend) throw Error('혼합 모드 이름을 확인하세요.')
+      op = { type: 'change', id: selected.id, patch: { blend } }
     } else if (effects) {
       const source = q.clips.filter((c) => c.lane === 'V1').sort((a, b) => a.start - b.start)[
         Number(effects[1]) - 1
@@ -330,11 +344,13 @@ export function parseCommands(
         fields:
           effects[2] === '모션'
             ? ['motion']
-            : effects[2] === '색상'
-              ? ['color']
-              : effects[2] === '음향'
-                ? ['audio', 'volume', 'fades']
-                : ['grade'],
+            : effects[2] === '혼합 모드'
+              ? ['blend']
+              : effects[2] === '색상'
+                ? ['color']
+                : effects[2] === '음향'
+                  ? ['audio', 'volume', 'fades']
+                  : ['grade'],
       }
     } else if (/^마스크 (?:반전(?: 켜기| 끄기| 해제)?|페더 (?:\d{1,3}|끄기|해제))$/.test(s)) {
       if (!selected) throw Error('영상이나 조정 레이어를 선택하세요.')

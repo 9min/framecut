@@ -6,10 +6,11 @@ import { scaleVolume } from './volume.ts'
 import { members } from './selection.ts'
 
 import { toneKeys } from './tone.ts'
-export const attributes = ['motion', 'color', 'grade', 'audio', 'volume', 'fades', 'title'] as const
+export const attributes = ['motion', 'color', 'grade', 'blend', 'audio', 'volume', 'fades', 'title'] as const
 export type Field = (typeof attributes)[number]
 export const fieldName: Record<Field, string> = {
   motion: '모션 · 불투명도',
+  blend: '혼합 모드',
   color: '밝기 · 대비 · 채도 · 색온도 · 노출',
   grade: 'LUT · 키 · 마스크',
   audio: '게인 · 음소거',
@@ -84,6 +85,9 @@ export function transfer(p: Project, a: PasteAttributes) {
         case 'color':
           for (const k of ['brightness', 'contrast', 'saturation'] as const) next[k] = source[k]
           for (const k of toneKeys) next[k] = source[k]
+          break
+        case 'blend':
+          next.blend = source.blend
           break
         case 'grade':
           next.grade = source.grade

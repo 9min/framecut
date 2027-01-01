@@ -89,6 +89,7 @@ export function expansion(p: Project, clipId: string) {
   if (
     entry.motion?.length ||
     hasTone(entry) ||
+    (entry.blend && entry.blend !== 'normal') ||
     entry.grade ||
     entry.opacity !== 100 ||
     entry.scale !== 100 ||
@@ -99,7 +100,9 @@ export function expansion(p: Project, clipId: string) {
     entry.contrast !== 100 ||
     entry.saturation !== 100
   )
-    throw Error('배치 전체에 적용한 변형·모션·색보정·불투명도는 내부에서 편집하거나 초기화한 뒤 펼치세요.')
+    throw Error(
+      '배치 전체에 적용한 변형·모션·색보정·불투명도와 혼합 모드는 내부에서 편집하거나 초기화한 뒤 펼치세요.',
+    )
   const child = childProject(p, source)
   const start = entry.offset,
     end = start + entry.len

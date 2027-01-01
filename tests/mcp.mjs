@@ -60,6 +60,14 @@ try {
   const scope = { projectId, revision }
   const selection = await invoke('editor_select', { ...scope, ids: ctx.clips.map((x) => x.id) })
   assert.equal(selection.selectedIds.length, 2)
+  const blend = { type: 'change', id: ctx.clips[0].id, patch: { blend: 'screen' } }
+  const mixdown = await invoke('edit_preview', { ...scope, operations: [blend] })
+  assert.match(mixdown.changes[0], /혼합 모드 → 스크린/)
+  await invoke(
+    'edit_preview',
+    { ...scope, operations: [{ ...blend, patch: { blend: 'destination-out' } }] },
+    true,
+  )
   const palette = await invoke('edit_preview', {
     ...scope,
     operations: [

@@ -5,7 +5,7 @@ export type Pose = Pick<Clip, (typeof axes)[number]>
 export type Curve = 'linear' | 'smooth' | 'hold'
 export type Point = Pose & { frame: number; curve: Curve }
 export type MotionEdit =
-  | { type: 'keyframe'; id: string; frame: number; patch: Partial<Pose>; curve?: Curve }
+  | { type: 'keyframe'; id: string; frame: number; patch: Partial<Pose> & Pick<Clip, 'blend'>; curve?: Curve }
   | { type: 'removeKey'; id: string; frame: number }
   | { type: 'resetMotion'; id: string }
 export function checkMotion(c: Clip) {
@@ -66,6 +66,12 @@ export function keyEdit(c: Clip, a: MotionEdit) {
     if (other.length === (c.motion?.length ?? 0)) throw Error('이 위치에 키프레임이 없습니다.')
     return { motion: other.length ? other : undefined }
   }
-  const next = { ...current, ...a.patch, curve: a.curve || current.curve, frame: current.frame }
-  return { motion: [...other, next].sort((a, b) => a.frame - b.frame) }
+  // A composite reset can update opacity at this point and the mode on the
+  // whole clip in one undo step. Never copy a blend mode into the motion keys.
+  const { blend, ...values } = a.patch
+  const next = { ...current, ...values, curve: a.curve || current.curve, frame: current.frame }
+  return {
+    ...(blend === undefined ? {} : { blend }),
+    motion: [...other, next].sort((a, b) => a.frame - b.frame),
+  }
 }
