@@ -261,3 +261,106 @@ dialog:has(.camera-room) {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.cam-choice {
+  justify-content: flex-start;
+}
+.cam-replace {
+  font-size: 12px;
+  margin-left: auto;
+  border-radius: 4px;
+  background: #2e3239;
+  color: #e7e9ee;
+  padding: 0 8px;
+  min-height: 24px;
+  white-space: nowrap;
+}
+.cam-replace[aria-pressed='true'] {
+  background: var(--mint);
+  color: #111b1c;
+}
+.cam-head {
+  min-height: 24px;
+}
+.cam-strip button {
+  min-width: 0;
+  flex-shrink: 0;
+  border: 0;
+  box-shadow: inset -1px 0 0 #16191d;
+}
+.cam-edge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 10px;
+  transform: translateX(-50%);
+  cursor: ew-resize;
+  touch-action: none;
+  z-index: 1;
+}
+.cam-edge::before {
+  content: '';
+  position: absolute;
+  inset: 5px 3px;
+  background: #9fb6c5;
+  border-radius: 2px;
+}
+.cam-edge:hover::before,
+.cam-edge:active::before {
+  background: var(--mint);
+  box-shadow: 0 0 0 2px #101519;
+}
+.cam-strip i {
+  z-index: 2;
+}
+.cam-drag-time {
+  color: #fcda90;
+  min-width: 32px;
+  text-align: center;
+}
+.cam-transport small {
+  color: #a8b7c9;
+  margin-left: 6px;
+  white-space: nowrap;
+}
+.cam-tools {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cam-step {
+  display: flex;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+  gap: 4px;
+  margin-right: auto;
+}
+.cam-step span {
+  white-space: nowrap;
+  padding: 0 6px;
+}
+.cam-step b {
+  font-weight: 560;
+  color: var(--mint);
+}
+.cam-step button:not(.icon) {
+  background: #30343b;
+  border-radius: 4px;
+}
+.cam-step button:not(.icon):hover:enabled {
+  background: #424853;
+}
+@media (max-height: 820px) and (min-width: 901px) {
+  dialog:has(.camera-room .stacked) {
+    width: min(860px, 94vw);
+  }
+  dialog:has(.camera-room) section {
+    padding-block: 12px;
+  }
+  .cam-transport,
+  .cam-tools {
+    margin-block: 8px;
+  }
+  .cam-footer {
+    margin-top: 12px;
+  }
+}

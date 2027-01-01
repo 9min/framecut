@@ -4,6 +4,9 @@ import { isVideo, videos } from './tracks.ts'
 export type Angle = { id: string; delta: number }
 export type Switch = { frame: number; camera: number }
 export type CameraEdit = { type: 'multicam'; id: string; angles: Angle[]; cuts: Switch[] }
+export type CameraRefine =
+  | { type: 'cameraRoll'; id: string; frame: number; delta: number }
+  | { type: 'cameraReplace'; id: string; frame: number; camera: number }
 export function checkAngles(c: Clip, assets: Map<string, Asset>, angles: Angle[]) {
   if (
     !isVideo(c.lane) ||
@@ -62,8 +65,19 @@ export function cameraRun(p: Project, c: Clip) {
     throw Error('기준 영상과 동일한 원본의 다른 시간대는 멀티캠으로 사용할 수 없습니다.')
   return { run, first, end, angles, cuts: cuts.filter((x, i) => i === 0 || x.camera !== cuts[i - 1].camera) }
 }
+// Sorted cut starts are inclusive. Even a long take only needs one search per frame.
+export function cutIndex(cuts: Switch[], f: number) {
+  let lo = 0,
+    hi = cuts.length
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1
+    if (cuts[mid].frame <= f) lo = mid + 1
+    else hi = mid
+  }
+  return lo - 1
+}
 export function activeCamera(cuts: Switch[], f: number) {
-  return cuts.findLast((cut) => cut.frame <= f)?.camera ?? 1
+  return cuts[cutIndex(cuts, f)]?.camera ?? 1
 }
 export function switchAt(cuts: Switch[], frame: number, camera: number) {
   const sorted = [...cuts.filter((x) => x.frame !== frame), { frame, camera }].sort(
@@ -71,13 +85,66 @@ export function switchAt(cuts: Switch[], frame: number, camera: number) {
   )
   return sorted.filter((x, i) => !i || x.camera !== sorted[i - 1].camera)
 }
-export function cutCameras(p: Project, c: Clip, { angles, cuts }: CameraEdit) {
+// A rolled boundary must be valid in both source files, including any negative sync offset.
+export function switchBounds(
+  cuts: Switch[],
+  index: number,
+  first: Clip,
+  end: number,
+  angles: Angle[],
+  assets: Map<string, Asset>,
+  incoming = 0,
+  outgoing = 0,
+) {
+  if (index <= 0 || !cuts[index]) return null
+  const prev = cuts[index - 1],
+    next = cuts[index]
+  const left = angles[prev.camera - 1],
+    right = angles[next.camera - 1]
+  const start = first.start - first.offset
+  const min = Math.max(prev.frame + 1, start - right.delta, first.start + (index === 1 ? incoming : 0))
+  const max = Math.min(
+    (cuts[index + 1]?.frame ?? end) - 1,
+    start - left.delta + assets.get(left.id)!.frames,
+    end - (index === cuts.length - 1 ? outgoing : 0),
+  )
+  return max >= min ? { min, max } : null
+}
+export function moveSwitch(cuts: Switch[], end: number, index: number, frame: number) {
+  const limit = cuts[index + 1]?.frame ?? end
+  if (
+    !Number.isSafeInteger(frame) ||
+    !cuts[index] ||
+    index <= 0 ||
+    frame <= cuts[index - 1].frame ||
+    frame >= limit
+  )
+    throw Error('첫 전환은 고정입니다. 양쪽 컷에 한 프레임 이상 남기세요.')
+  if (frame === cuts[index].frame) return cuts
+  return cuts.with(index, { ...cuts[index], frame })
+}
+export function refineSwitch(cuts: Switch[], end: number, op: CameraRefine) {
+  const i = cutIndex(cuts, op.frame)
+  if (!Number.isSafeInteger(op.frame) || i < 0 || op.frame >= end)
+    throw Error('멀티캠 구간 안의 프레임을 선택하세요.')
+  if (op.type === 'cameraRoll') {
+    if (!Number.isSafeInteger(op.delta) || !op.delta) throw Error('이동할 프레임 수를 확인하세요.')
+    return moveSwitch(cuts, end, i, cuts[i].frame + op.delta)
+  }
+  return switchAt(cuts, cuts[i].frame, op.camera)
+}
+export function cutCameras(p: Project, c: Clip, action: CameraEdit | CameraRefine) {
   const assets = new Map(p.assets.map((a) => [a.id, a]))
+  const session = cameraRun(p, c)
+  const { run, first, end } = session
+  if (action.type !== 'multicam' && !c.rig) throw Error('먼저 멀티캠 편집을 적용하세요.')
+  const angles = action.type === 'multicam' ? action.angles : session.angles
+  const cuts = action.type === 'multicam' ? action.cuts : refineSwitch(session.cuts, end, action)
   checkAngles(c, assets, angles)
-  const { run, first, end } = cameraRun(p, c)
   if (!Array.isArray(cuts) || cuts.length > 3000 || cuts[0]?.frame !== first.start)
     throw Error('첫 전환은 기준 클립의 시작점에 놓으세요. 최대 3,000컷까지 지원합니다.')
   const previous = new Map(run.map((x) => [x.start, x.id]))
+  const sameOrder = run.length === cuts.length && cuts.every((x, i) => session.cuts[i]?.camera === x.camera)
   const parts = cuts.map(({ frame, camera }, i) => {
     const angle = angles[camera - 1]
     const len = (cuts[i + 1]?.frame ?? end) - frame
@@ -96,7 +163,7 @@ export function cutCameras(p: Project, c: Clip, { angles, cuts }: CameraEdit) {
       throw Error(camera + '번 카메라의 원본 구간을 벗어납니다. 전환점이나 싱크를 조정하세요.')
     return {
       ...first,
-      id: previous.get(frame) ?? id(),
+      id: sameOrder ? run[i].id : (previous.get(frame) ?? id()),
       rig: angles,
       start: frame,
       len,

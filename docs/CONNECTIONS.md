@@ -128,6 +128,8 @@ claude mcp add --transport stdio framecut -- "$(command -v node)" "$PWD/scripts/
 
 | 작업 | 편집 인자 |
 | --- | --- |
+| `cameraRoll` | 이미 적용한 멀티캠 클립의 `id`, 해당 구간의 `frame`, 부호가 있는 이동량 `delta`를 넣습니다. 예를 들어 90번 프레임이 속한 컷의 시작을 세 프레임 앞당기려면 `{"type":"cameraRoll","id":"클립 ID","frame":90,"delta":-3}`을 제안합니다. 빠른 명령은 `3초에 멀티캠 전환점 -3프레임`입니다. |
+| `cameraReplace` | `id`, `frame`, `camera`를 지정해 해당 프레임이 속한 컷 전체를 바꿉니다. 동일 카메라와 이어지면 컷이 합쳐집니다. 빠른 명령은 `멀티캠 현재 컷 2번으로 교체`입니다. |
 | `multicam` | `id`는 기준 영상입니다. `angles`에 동영상 미디어의 `id`와 기준 대비 `delta` 프레임을 넣습니다. 첫 항목은 기준 영상, 차이는 0입니다. `cuts`에는 첫 컷 시작부터 `frame`과 1부터 시작하는 `camera` 번호를 순서대로 넣습니다. |
 | `editor_analyze`에서 `audioSync` | 영상 `clipId`와 `analysis`에 `{"type":"audioSync","audioId":"녹음 클립 ID","fit":true,"muteCamera":true,"link":true}`를 전달합니다. `frame`은 분석할 시퀀스 시각입니다. 세 옵션은 기본적으로 꺼져 있습니다. `syncRecording` 제안에는 프레임 차이 `delta`가 들어갑니다. 양수는 같은 소리가 녹음 원본에서 그만큼 늦은 경우입니다. `edit_apply`는 사용자 승인을 거칩니다. 원본 파형은 로컬에 남습니다. |
 | `editor_analyze`에서 `cameraSync` | 선택한 기준 영상의 `clipId`와 `analysis`의 `camera` 번호(2~4)를 전달합니다. `frame`으로 분석할 시퀀스 위치를 지정할 수 있습니다. `alignment.delta`에 추천 프레임 차이, `score`에 상관도, `overlap`에 비교한 프레임 수가 들어갑니다. |

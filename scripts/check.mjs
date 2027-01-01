@@ -24,6 +24,8 @@ const jobs = group.length
       'probe',
       'multicam',
       'multicam-grid',
+      'multicam-trim',
+      'multicam-dense',
       'sync-audio',
       'recording',
       'captions',

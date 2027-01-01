@@ -4,6 +4,7 @@ if (
   ![
     'large',
     'gestures',
+    'multicam-dense',
     'live',
     'live-cuts',
     'many-captions',

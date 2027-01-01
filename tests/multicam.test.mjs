@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { blank, clip, edit } from '../src/model.ts'
-import { cameraGrid, cameraRun, switchAt } from '../src/multicam.ts'
+import { cameraGrid, cameraRun, switchAt, activeCamera, cutIndex, switchBounds } from '../src/multicam.ts'
 import { plan } from '../src/commands.ts'
 import { parseCommands } from '../src/quick.ts'
 const p = blank()
@@ -56,4 +56,74 @@ test('camera switch is atomic, bounds-checked and respects locks', () => {
     parseCommands(p, c.id, 60, '멀티캠 2번\n4초에 카메라 1번으로 전환').project.clips.map((x) => x.start),
     [40, 60, 120],
   )
+})
+
+test('rolling changes a boundary while retaining clip IDs, offsets, master audio and total duration', () => {
+  const q = edit(p, op)
+  const shot = q.clips[1]
+  const roll = { type: 'cameraRoll', id: shot.id, frame: 83, delta: 3 }
+  const r = plan(q, [roll]).project
+  assert.deepEqual(
+    r.clips.map((x) => x.id),
+    q.clips.map((x) => x.id),
+  )
+  assert.deepEqual(
+    r.clips.map((x) => [x.start, x.offset, x.len]),
+    [
+      [40, 20, 43],
+      [83, 63, 7],
+      [90, 70, 20],
+      [110, 90, 130],
+    ],
+  )
+  for (const x of r.clips) {
+    assert.equal(x.asset, c.asset)
+    assert.deepEqual(x.fadeIn, c.fadeIn)
+  }
+  assert.deepEqual(parseCommands(q, shot.id, 83, '멀티캠 전환점 +3프레임').project, r)
+  const replace = { type: 'cameraReplace', id: shot.id, frame: 88, camera: 1 }
+  const replaced = plan(r, [replace]).project
+  assert.deepEqual(
+    replaced.clips.map((x) => x.start),
+    [40, 90, 110],
+  )
+  assert.deepEqual(
+    parseCommands(q, shot.id, 85, '멀티캠 전환점 +3프레임\n멀티캠 현재 컷 1번으로 교체').project,
+    replaced,
+  )
+  assert.throws(() => edit({ ...q, locks: { V1: true } }, roll), /잠겨/)
+  for (const patch of [
+    { delta: -40 },
+    { delta: 10 },
+    { delta: 0 },
+    { frame: 240 },
+    { frame: 40 },
+    { frame: 39 },
+    { delta: 1.5 },
+  ])
+    assert.throws(() => edit(q, { ...roll, ...patch }))
+  assert.throws(() => edit(q, { ...replace, frame: 45, camera: 3 }), /원본 구간/)
+  assert.throws(() => edit(p, { ...roll, id: c.id }), /먼저/)
+})
+test('roll handles respect signed source offsets, adjacent cuts and edge transitions', () => {
+  const media = new Map(p.assets.map((a) => [a.id, a]))
+  const parts = [
+    { frame: 40, camera: 1 },
+    { frame: 80, camera: 3 },
+    { frame: 110, camera: 4 },
+  ]
+  assert.equal(switchBounds(parts, 0, c, 240, angles, media), null)
+  assert.deepEqual(switchBounds(parts, 1, c, 240, angles, media), { min: 60, max: 109 })
+  assert.deepEqual(switchBounds(parts, 1, c, 240, angles, media, 33), { min: 73, max: 109 })
+  assert.deepEqual(switchBounds(parts, 2, c, 240, angles, media, 0, 17), { min: 81, max: 223 })
+  media.set('c', { ...media.get('c'), frames: 41 })
+  assert.deepEqual(switchBounds(parts, 2, c, 240, angles, media), { min: 81, max: 101 })
+})
+test('3,000 cuts include exact frame boundaries under binary search', () => {
+  const cuts = Array.from({ length: 3000 }, (_, i) => ({ frame: 60 + 3 * i, camera: 1 + (i % 4) }))
+  for (let f = 0; f <= 9080; f++) {
+    const i = Math.max(-1, Math.min(2999, Math.floor((f - 60) / 3)))
+    assert.equal(cutIndex(cuts, f), i)
+    assert.equal(activeCamera(cuts, f), cuts[i]?.camera ?? 1)
+  }
 })

@@ -109,6 +109,12 @@ export function parseCommands(
     const detach = s.match(/^(?:오디오|음향|소리)\s*분리(?:\s+(A[1-8]))?$/i)
     const sync = s.match(/^([AVT][1-8])\s*(리플|삽입)\s*동기화\s*(켜기|끄기)$/i)
     const pair = s.match(/^(?:영상과\s*)?(?:오디오|소리)\s*(싱크\s*맞추기|동기화|연결|(?:다시\s*)?합치기)$/)
+    const rollCam = s.match(
+      /^(?:([\d.]+)\s*초(?:에|에서)?\s*)?멀티캠\s*전환점\s*([+-]?\d+)\s*프레임(?:\s*이동)?$/,
+    )
+    const replaceCam = s.match(
+      /^(?:([\d.]+)\s*초(?:에|에서)?\s*)?멀티캠\s*(?:현재\s*)?컷\s*([1-4])번(?:으로)?\s*교체$/,
+    )
     const cam = s.match(
       /^(?:([\d.]+)\s*초(?:에|에서)?\s*)?(?:멀티캠|카메라)\s*([1-4])번?(?:으로)?(?:\s*전환)?$/,
     )
@@ -138,7 +144,14 @@ export function parseCommands(
       }
     } else if (independent) op = { type: 'independentSequence', id: selection, name: independent[1] }
     else if (nest) op = { type: 'nest', ids, name: nest[1] }
-    else if (cam) {
+    else if (rollCam || replaceCam) {
+      if (!selected) throw Error('멀티캠 컷을 선택하세요.')
+      const at = (rollCam || replaceCam)![1]
+      const f = at ? frame(at) : head
+      op = rollCam
+        ? { type: 'cameraRoll', id: selected.id, frame: f, delta: +rollCam[2] }
+        : { type: 'cameraReplace', id: selected.id, frame: f, camera: +replaceCam![2] }
+    } else if (cam) {
       if (!selected) throw Error('멀티캠의 기준 영상을 선택하세요.')
       const { angles, cuts, first, end } = cameraRun(q, selected)
       const f = cam[1] ? frame(cam[1]) : head

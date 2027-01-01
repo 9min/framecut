@@ -102,20 +102,33 @@ try {
   })
   assert.match(layer.changes[0], /조정 레이어 추가 · V2.*흑백 75%/)
   assert.equal(layer.framesAfter, 600)
+  const sequence = {
+    type: 'multicam',
+    id: ctx.clips[0].id,
+    angles: ctx.clips.map((x) => ({ id: x.asset, delta: 0 })),
+    cuts: [
+      { frame: 0, camera: 1 },
+      { frame: 115, camera: 2 },
+    ],
+  }
   const cameras = await invoke('edit_preview', {
     ...scope,
     operations: [
-      {
-        type: 'multicam',
-        id: ctx.clips[0].id,
-        angles: ctx.clips.map((x) => ({ id: x.asset, delta: 0 })),
-        cuts: [
-          { frame: 0, camera: 1 },
-          { frame: 115, camera: 2 },
-        ],
-      },
+      sequence,
+      { type: 'cameraRoll', id: ctx.clips[0].id, frame: 130, delta: -5 },
+      { type: 'cameraReplace', id: ctx.clips[0].id, frame: 120, camera: 1 },
     ],
   })
+  assert.match(cameras.changes[1], /전환점 이동.*-5프레임/)
+  assert.match(cameras.changes[2], /컷 교체.*1번/)
+  await invoke(
+    'edit_preview',
+    {
+      ...scope,
+      operations: [sequence, { type: 'cameraRoll', id: ctx.clips[0].id, frame: 130, delta: -115 }],
+    },
+    true,
+  )
   assert.match(cameras.changes[0], /기준 소리 유지 · 2컷/)
   assert.equal(cameras.framesAfter, 600)
   const pitch = await invoke('edit_preview', {

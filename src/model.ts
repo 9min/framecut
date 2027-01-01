@@ -8,7 +8,7 @@ import {
 } from './sequences.ts'
 import { alignRecording, type RecordingEdit } from './recording.ts'
 import { addAdjustment, checkLayer, type AdjustmentEdit } from './adjustment.ts'
-import { checkAngles, cutCameras, type CameraEdit, type Angle } from './multicam.ts'
+import { checkAngles, cutCameras, type CameraEdit, type CameraRefine, type Angle } from './multicam.ts'
 import { checkVolume, volumeEdit, type VolumePoint, type VolumeEdit } from './volume.ts'
 import { audioTarget, joinAudio, type DetachEdit, type PairEdit } from './audio-edits.ts'
 import { transfer, type PasteAttributes } from './attributes.ts'
@@ -272,6 +272,8 @@ export const actions = {
   place: '삽입 또는 덮어쓰기',
   take: '영상 테이크 교체',
   multicam: '멀티캠 편집',
+  cameraRoll: '멀티캠 전환점 이동',
+  cameraReplace: '멀티캠 컷 교체',
   adjustment: '조정 레이어 추가',
   syncRecording: '외부 녹음 정렬',
   nest: '시퀀스 중첩',
@@ -285,6 +287,7 @@ export type Action =
   | SequenceEdit
   | AdjustmentEdit
   | CameraEdit
+  | CameraRefine
   | TrackEdit
   | CaptionTrackEdit
   | SyncEdit
@@ -649,6 +652,8 @@ export function edit(p: Project, a: Action): Project {
       return validate(sequenceEdit(p, a))
     case 'adjustment':
       return validate(addAdjustment(p, a))
+    case 'cameraRoll':
+    case 'cameraReplace':
     case 'multicam':
       q.clips = cutCameras(p, find(a.id), a)
       break

@@ -19,6 +19,17 @@ const task = process.argv[2]
 const measurements = {
   large: ['loadMs', 'p95', 'clips', 'nodes'],
   gestures: ['sampleCount', 'p95'],
+  'multicam-dense': [
+    'buttons',
+    'drawn',
+    'missed',
+    'maxGap',
+    'starved',
+    'TaskDuration',
+    'ScriptDuration',
+    'LayoutDuration',
+    'RecalcStyleDuration',
+  ],
   live: ['p95', 'commitP95', 'frameP95', 'frameP99', 'over50', 'maxGap', 'drawn', 'missed', 'underruns'],
   'live-cuts': [
     'p95',
@@ -91,6 +102,7 @@ try {
       'live.mjs',
       'large.mjs',
       'gestures.mjs',
+      'multicam-dense.mjs',
       'dual.mjs',
       'trial.mjs',
       'live-cuts.mjs',

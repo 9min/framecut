@@ -78,6 +78,7 @@ node scripts/verify_release.mjs local
 | 트랙별 구간 편집과 두 MP4의 프레임 번호, 독립 오디오 비교 | `RUN=zone npm run test:browser -- zone` |
 | 8초 실사 영상의 비트레이트와 MP4·ZIP의 차이, 작은 저장 창에서의 조작 | `RUN=size npm run test:browser -- bitrate editions` |
 | MP4 프레임 속도 8종, 60fps 원본의 화면 번호, 역재생, AAC, 자막 ZIP | `RUN=rates npm run test:browser -- rate-export view-commands mcp` |
+| 멀티캠 컷 드래그와 교체, 매 프레임 전환하는 240컷 | `RUN=cam npm run test:browser -- multicam-trim multicam-dense` |
 | 멀티캠 재생 중 두 번째 프록시 완료, UHD 두 트랙 편집 중 영상·음향 동기 | `RUN=multi npm run test:browser -- proxy-multicam live-uhd` |
 | 구간 반복, 실시간 트림과 실제 출력 직전 음향 | `RUN=continuous npm run test:browser -- loop live-edit` |
 | 분리 음원 싱크·재결합, 리플·삽입 동기화 | `RUN=sync npm run test:browser -- pair sync` |
@@ -100,6 +101,7 @@ OpenTimelineIO와 CMX 3600 어댑터가 설치된 Python 환경에서는 `python
 
 ```sh
 BASE_REF=8dc9901 RUN=paired npm run bench:recheck -- live
+BASE_REF=1f6f66b RUN=paired npm run bench:recheck -- multicam-dense
 BASE_REF=19d2547 RUN=paired npm run bench:recheck -- large
 BASE_REF=19d2547 RUN=paired npm run bench:recheck -- gestures
 BASE_REF=09442a1 RUN=paired npm run bench:recheck -- proxy

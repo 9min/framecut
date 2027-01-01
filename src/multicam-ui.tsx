@@ -1,5 +1,18 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, Pause, Play, Plus, Undo2, X, AudioLines, Scissors } from 'lucide-react'
+import { useCallback, type PointerEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import {
+  ChevronLeft,
+  ChevronRight,
+  Pause,
+  Play,
+  Plus,
+  Undo2,
+  Redo2,
+  X,
+  AudioLines,
+  Scissors,
+  SkipBack,
+  SkipForward,
+} from 'lucide-react'
 import { alignSources } from './analyze.ts'
 import type { Alignment } from './sync-audio.ts'
 import { Modal, Icon, NumberBox, fill } from './ui.tsx'
@@ -8,6 +21,9 @@ import { Monitor } from './playback.ts'
 import type { Bank } from './media.ts'
 import {
   activeCamera,
+  cutIndex,
+  switchBounds,
+  moveSwitch,
   cameraGrid,
   cameraRun,
   cutCameras,
@@ -17,6 +33,18 @@ import {
 } from './multicam.ts'
 import './multicam.css'
 
+type History = { cuts: Switch[]; frame?: number }
+type Drag = {
+  from: number
+  index: number
+  frame: number
+  before: number
+  pointer: number
+  dx: number
+  width: number
+  min: number
+  max: number
+}
 export function Multicam({
   p,
   c,
@@ -45,7 +73,12 @@ export function Multicam({
       job.current = null
     }
   }, [angles])
-  const undo = useRef<Switch[][]>([])
+  const undo = useRef<History[]>([])
+  const redo = useRef<History[]>([])
+  const [replace, setReplace] = useState(false)
+  const [drag, setDrag] = useState<Drag>()
+  const assets = useMemo(() => new Map(p.assets.map((a) => [a.id, a])), [p.assets])
+  const labels = useMemo(() => angles.map((a) => assets.get(a.id)!.name), [angles, assets])
   const [position, setPosition] = useState(head >= first.start && head < end ? head : first.start)
   const [playing, setPlaying] = useState(false)
   const [error, setError] = useState('')
@@ -55,11 +88,21 @@ export function Multicam({
     m.bank = bank
     return m
   }, [bank])
-  const available = p.assets.filter((a) => a.kind === 'video' && !angles.some((angle) => angle.id === a.id))
+  const available = useMemo(
+    () => p.assets.filter((a) => a.kind === 'video' && !angles.some((angle) => angle.id === a.id)),
+    [p.assets, angles],
+  )
   const stacked = angles.length === 2 && !available.length
   const grid = useMemo(() => cameraGrid(p, first, end, angles, stacked), [p, first, end, angles, stacked])
-  const camera = activeCamera(cuts, position)
-  const current = cuts.findLastIndex((cut) => cut.frame <= position)
+  const current = drag?.index ?? cutIndex(cuts, position)
+  const camera = cuts[current].camera
+  const incoming = useMemo(() => p.clips.find((x) => x.exit?.target === first.id)?.exit?.frames, [p, first])
+  const outgoing = session.run.at(-1)?.exit?.frames
+  const bounds = useCallback(
+    (index: number) => switchBounds(cuts, index, first, end, angles, assets, incoming, outgoing),
+    [cuts, first, end, angles, assets, incoming, outgoing],
+  )
+  const range = bounds(current)
   const op = useMemo<CameraEdit>(() => ({ type: 'multicam', id: c.id, angles, cuts }), [c, angles, cuts])
   const issue = useMemo(() => {
     try {
@@ -70,13 +113,14 @@ export function Multicam({
     }
   }, [p, c, op])
   function paint(f: number) {
-    const i = (activeCamera(cuts, f) - 1) * (stacked ? 2 : 1)
+    const number = drag ? cuts[drag.index].camera : activeCamera(cuts, f)
+    const i = (number - 1) * (stacked ? 2 : 1)
     const canvas = screen.current
     if (!monitor.canvas || !canvas) return
     canvas
       .getContext('2d', { alpha: false })
       ?.drawImage(monitor.canvas, 480 * (i % 2), 270 * Math.floor(i / 2), 480, 270, 0, 0, 480, 270)
-    canvas.dataset.camera = String(activeCamera(cuts, f))
+    canvas.dataset.camera = String(number)
     canvas.dataset.position = String(f)
   }
   monitor.onReady = (f) => {
@@ -91,7 +135,7 @@ export function Multicam({
   useLayoutEffect(() => {
     const actual = monitor.canvas?.dataset.frame
     if (actual !== undefined) paint(Number(actual))
-  }, [cuts])
+  }, [cuts, drag])
   useEffect(() => {
     setError('')
     if (playing) void monitor.play(grid, position >= end - 1 ? first.start : position, end)
@@ -129,33 +173,137 @@ export function Multicam({
       if (job.current === controller) job.current = null
     }
   }
-  function seek(f: number) {
-    setPlaying(false)
-    setPosition(clamp(f, first.start, end - 1))
-  }
-  function write(next: Switch[]) {
-    if (JSON.stringify(cuts) === JSON.stringify(next)) return
+  const seek = useCallback(
+    (f: number) => {
+      setPlaying(false)
+      setPosition(clamp(f, first.start, end - 1))
+    },
+    [first.start, end],
+  )
+  function write(next: Switch[], frame?: number) {
+    if (
+      next === cuts ||
+      (next.length === cuts.length &&
+        next.every((x, i) => x.frame === cuts[i].frame && x.camera === cuts[i].camera))
+    )
+      return
     if (undo.current.length === 100) undo.current.shift()
-    undo.current.push(cuts)
+    undo.current.push({ cuts, frame })
+    redo.current = []
     setCuts(next)
   }
-  function choose(i: number) {
+  function choose(i: number, whole = false) {
     const angle = angles[i]
     if (!angle) return
-    const at = Number(monitor.canvas?.dataset.frame ?? position)
+    const at = playing ? Number(monitor.canvas?.dataset.frame ?? position) : position
     const pos = first.offset + at - first.start + angle.delta
-    if (pos < 0 || pos >= p.assets.find((a) => a.id === angle.id)!.frames) return
-    write(switchAt(cuts, at, i + 1))
+    if (pos < 0 || pos >= assets.get(angle.id)!.frames) return
+    const frame = whole || replace ? cuts[cutIndex(cuts, at)].frame : at
+    write(switchAt(cuts, frame, i + 1))
   }
   function drop() {
     if (current > 0) write(switchAt(cuts, cuts[current].frame, cuts[current - 1].camera))
   }
-  function revert() {
-    const prev = undo.current.pop()
-    if (prev) setCuts(prev)
+  function revert(forward = false) {
+    const prev = (forward ? redo : undo).current.pop()
+    if (!prev) return
+    const dest = forward ? undo : redo
+    dest.current.push({ cuts, frame: prev.frame === undefined ? undefined : position })
+    setCuts(prev.cuts)
+    if (prev.frame !== undefined) seek(prev.frame)
+  }
+  function roll(delta: number) {
+    if (!range) return
+    const at = cuts[current].frame
+    const frame = clamp(at + delta, range.min, range.max)
+    if (at === frame) return
+    write(moveSwitch(cuts, end, current, frame), at)
+    seek(frame)
+  }
+  function visit(offset: number) {
+    const cut = cuts[current + offset]
+    if (cut) seek(cut.frame)
+  }
+  // Keep a few neighbouring shots visible when crossing a page during playback.
+  // Pin the portion being edited throughout a drag, even at its outer edges.
+  const from = drag?.from ?? clamp(Math.floor(current / 32) * 32 - 4, 0, Math.max(0, cuts.length - 40))
+  const until = Math.min(from + 40, cuts.length)
+  const left = cuts[from].frame
+  const right = cuts[until]?.frame ?? end
+  const visible = useMemo(() => {
+    const list = cuts.slice(from, until)
+    if (drag) list[drag.index - from] = { ...cuts[drag.index], frame: drag.frame }
+    return list
+  }, [cuts, from, until, drag])
+  const atPercent = useCallback((f: number) => (100 * (f - left)) / (right - left) + '%', [left, right])
+  const strip = useMemo(
+    () =>
+      visible.map(({ frame, camera }, i) => (
+        <button
+          key={i + from}
+          aria-label={tc(frame) + ' ' + camera + '번 컷으로 이동'}
+          title={tc(frame) + ' · ' + labels[camera - 1]}
+          aria-current={i + from === current}
+          style={{ width: (100 * ((visible[i + 1]?.frame ?? right) - frame)) / (right - left) + '%' }}
+          onClick={() => seek(frame)}
+        >
+          {camera}
+        </button>
+      )),
+    [visible, labels, current, from, left, right, seek],
+  )
+  const handles = useMemo(
+    () =>
+      visible.map(
+        ({ frame }, i) =>
+          i > 0 && (
+            <span
+              key={i + from}
+              data-edge={i + from}
+              aria-hidden
+              className="cam-edge"
+              style={{ left: atPercent(frame) }}
+              title={tc(frame) + ' · 드래그로 전환점 이동'}
+            />
+          ),
+      ),
+    [visible, from, atPercent],
+  )
+  function grab(e: PointerEvent<HTMLDivElement>) {
+    if (e.button !== 0 || drag || !e.isPrimary) return
+    const index = Number((e.target as HTMLElement).dataset.edge)
+    if (!index) return
+    const limits = bounds(index)
+    if (!limits) return
+    e.preventDefault()
+    const frame = cuts[index].frame
+    const width = e.currentTarget.getBoundingClientRect().width
+    e.currentTarget.setPointerCapture(e.pointerId)
+    setDrag({ from, index, frame, before: position, width, pointer: e.pointerId, dx: e.clientX, ...limits })
+    seek(frame)
+  }
+  function move(e: PointerEvent<HTMLDivElement>, finish = false) {
+    if (!drag || e.pointerId !== drag.pointer) return
+    const { index, min, max, dx, width } = drag
+    const frame = clamp(cuts[index].frame + Math.round(((e.clientX - dx) * (right - left)) / width), min, max)
+    if (finish) {
+      setDrag(undefined)
+      write(moveSwitch(cuts, end, index, frame), cuts[index].frame)
+    } else if (frame !== drag.frame) setDrag({ ...drag, frame })
+    seek(frame)
+  }
+  function cancelDrag() {
+    if (!drag) return
+    setDrag(undefined)
+    seek(drag.before)
   }
   useEffect(() => {
     function key(e: KeyboardEvent) {
+      if (drag) {
+        if (e.key === 'Escape') cancelDrag()
+        e.preventDefault()
+        return
+      }
       const tag = (e.target as HTMLElement)?.tagName
       if (
         e.altKey ||
@@ -165,9 +313,13 @@ export function Multicam({
         return
       if (e.metaKey || e.ctrlKey) {
         if (e.code !== 'KeyZ') return
-        revert()
-      } else if (/^[1-4]$/.test(e.key)) {
-        if (!e.repeat) choose(+e.key - 1)
+        revert(e.shiftKey)
+      } else if (/^Digit[1-4]$/.test(e.code) || /^[1-4]$/.test(e.key)) {
+        if (!e.repeat) choose(Number(e.code.startsWith('Digit') ? e.code.slice(5) : e.key) - 1, e.shiftKey)
+      } else if (e.code === 'BracketLeft' || e.code === 'BracketRight') {
+        roll((e.code === 'BracketRight' ? 1 : -1) * (e.shiftKey ? 5 : 1))
+      } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        visit(e.key === 'ArrowUp' ? -1 : 1)
       } else if (e.code === 'Space') {
         if (!e.repeat) setPlaying(!playing)
       } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft')
@@ -179,7 +331,7 @@ export function Multicam({
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   })
-  const asset = (i: number) => p.assets.find((a) => a.id === angles[i]?.id)
+  const asset = (i: number) => assets.get(angles[i]?.id)
   const name = (i: number) => asset(i)?.name
   const canAlign = (i: number) => !!(asset(0)?.hasSound && asset(i)?.hasSound)
   return (
@@ -187,9 +339,17 @@ export function Multicam({
       <div className="camera-room">
         <div className={stacked ? 'cam-view stacked' : 'cam-view'}>
           <div>
-            <div className="cam-head">
+            <div className="cam-head cam-choice">
               <b>카메라</b>
-              <span>숫자 1–{angles.length} 또는 화면 클릭</span>
+              <span>1–{angles.length} 또는 클릭</span>
+              <button
+                className="cam-replace"
+                aria-pressed={replace}
+                onClick={() => setReplace(!replace)}
+                title="카메라 선택 시 현재 컷 전체를 교체합니다 · Shift + 숫자"
+              >
+                현재 컷 교체
+              </button>
             </div>
             <div className="cam-grid">
               <canvas
@@ -204,14 +364,14 @@ export function Multicam({
                 {(stacked ? [0, 1] : [0, 1, 2, 3]).map((i) => {
                   const a = angles[i]
                   const pos = first.offset + position - first.start + (a?.delta ?? 0)
-                  const absent = a && (pos < 0 || pos >= p.assets.find((x) => x.id === a.id)!.frames)
+                  const absent = a && (pos < 0 || pos >= assets.get(a.id)!.frames)
                   return a ? (
                     <button
                       key={i}
                       aria-label={i + 1 + '번 카메라'}
                       aria-pressed={camera === i + 1}
                       disabled={absent}
-                      onClick={() => choose(i)}
+                      onClick={(e) => choose(i, e.shiftKey)}
                     >
                       <b>{i + 1}</b>
                       {absent && <span>원본 범위 밖</span>}
@@ -262,34 +422,93 @@ export function Multicam({
             onChange={(e) => seek(+e.target.value)}
           />
           <span>{tc(end)}</span>
+          {cuts.length > 40 && (
+            <small>
+              막대 {from + 1}–{until}컷
+            </small>
+          )}
         </div>
-        <div className="cam-strip">
-          {cuts.map(({ frame, camera }, i) => (
-            <button
-              key={frame}
-              aria-label={tc(frame) + ' ' + camera + '번 컷으로 이동'}
-              title={tc(frame) + ' · ' + name(camera - 1)}
-              aria-current={i === current}
-              style={{ width: (100 * ((cuts[i + 1]?.frame ?? end) - frame)) / (end - first.start) + '%' }}
-              onClick={() => seek(frame)}
-            >
-              {camera}
-            </button>
-          ))}
-          <i style={{ left: (100 * (position - first.start)) / (end - first.start) + '%' }} />
+        <div
+          className="cam-strip"
+          onPointerDown={grab}
+          onPointerMove={(e) => move(e)}
+          onPointerUp={(e) => move(e, true)}
+          onPointerCancel={cancelDrag}
+          onLostPointerCapture={() => {
+            if (drag) cancelDrag()
+          }}
+        >
+          {strip}
+          {handles}
+          <i style={{ left: atPercent(drag?.frame ?? position) }} />
         </div>
         <div className="cam-tools">
-          <span>
-            <Scissors size={14} />
-            {cuts.length}컷
-          </span>
+          <div className="cam-step">
+            <Icon
+              icon={SkipBack}
+              label="이전 카메라 컷"
+              disabled={!current}
+              onClick={() => visit(-1)}
+              size={14}
+            />
+            <span>
+              <Scissors size={14} />
+              {current + 1} / {cuts.length}컷
+            </span>
+            <Icon
+              icon={SkipForward}
+              label="다음 카메라 컷"
+              disabled={current >= cuts.length - 1}
+              onClick={() => visit(1)}
+              size={14}
+            />
+          </div>
+          <div className="cam-step">
+            <span>
+              {drag ? (
+                <strong className="cam-drag-time">
+                  {drag.frame > cuts[drag.index].frame ? '+' : ''}
+                  {drag.frame - cuts[drag.index].frame}f
+                </strong>
+              ) : (
+                '컷 시작'
+              )}{' '}
+              <b>{tc(drag?.frame ?? cuts[current].frame)}</b>
+            </span>
+            <button
+              aria-label="전환점 한 프레임 앞당기기"
+              disabled={!range || cuts[current].frame <= range.min}
+              title="[ · Shift로 5프레임"
+              onClick={() => roll(-1)}
+            >
+              −1f
+            </button>
+            <button
+              aria-label="전환점 한 프레임 늦추기"
+              disabled={!range || cuts[current].frame >= range.max}
+              title="] · Shift로 5프레임"
+              onClick={() => roll(1)}
+            >
+              +1f
+            </button>
+          </div>
           <button disabled={current <= 0} onClick={drop}>
             현재 전환 삭제
           </button>
-          <button disabled={!undo.current.length} onClick={revert}>
-            <Undo2 size={14} />
-            전환 취소
-          </button>
+          <Icon
+            label="전환 취소"
+            icon={Undo2}
+            disabled={!undo.current.length}
+            onClick={() => revert()}
+            size={15}
+          />
+          <Icon
+            label="전환 다시 실행"
+            icon={Redo2}
+            disabled={!redo.current.length}
+            onClick={() => revert(true)}
+            size={15}
+          />
         </div>
         <div className="cam-settings">
           {angles.map((a, i) => (
@@ -325,7 +544,7 @@ export function Multicam({
                     prefix="싱크"
                     value={a.delta}
                     min={first.start - end - first.offset + 1}
-                    max={p.assets.find((x) => x.id === a.id)!.frames - first.offset - 1}
+                    max={assets.get(a.id)!.frames - first.offset - 1}
                     unit="f"
                     change={(delta) => {
                       setPlaying(false)
@@ -354,6 +573,7 @@ export function Multicam({
                       onClick={() => {
                         setPlaying(false)
                         undo.current = []
+                        redo.current = []
                         setAngles(angles.slice(0, i))
                       }}
                     />
@@ -404,13 +624,13 @@ export function Multicam({
           </p>
         )}
         <div className="cam-footer">
-          <span>Space 재생 · ← → 한 프레임 · 싱크 +1은 다음 원본 프레임</span>
+          <span>Space 재생 · ↑ ↓ 컷 이동 · [ ] 전환점 조절 · Shift+숫자 컷 교체</span>
           <button className="secondary" onClick={close}>
             취소
           </button>
           <button
             className="primary"
-            disabled={!!issue || !!error}
+            disabled={!!issue || !!error || !!drag}
             onClick={() => apply(op, first.id, position)}
           >
             타임라인에 적용
