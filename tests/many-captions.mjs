@@ -40,7 +40,10 @@ try {
     }
     const isCount = (n) => document.querySelector('.cue-search small')?.textContent === n + ' / 5000'
     const open = await measure(
-      () => document.querySelector('.library nav button:last-child').click(),
+      () =>
+        [...document.querySelectorAll('.library nav button')]
+          .find((b) => b.textContent.trim() === '텍스트')
+          .click(),
       () => isCount(5000),
     )
     const input = document.querySelector('[aria-label="자막 검색"]')

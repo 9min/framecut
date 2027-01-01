@@ -1,0 +1,213 @@
+.library:has(.video-scopes) {
+  container: scopes / size;
+}
+.video-scopes {
+  overflow: auto;
+  padding: 10px 12px 15px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: #c5cad3;
+  scrollbar-gutter: stable;
+}
+.scope-head,
+.scope-meta,
+.scope-limits,
+.histogram-axis {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+}
+.scope-head b {
+  color: #edeff0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.scope-head span,
+.scope-meta,
+.scope-limits,
+.histogram-axis {
+  font-size: 11px;
+  color: #abb3bd;
+}
+.scope-head span {
+  margin-left: auto;
+}
+.scope-modes {
+  margin: 8px 0 12px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px;
+  background: #121317;
+  border: 1px solid #303338;
+  padding: 3px;
+  border-radius: 7px;
+}
+.scope-modes button {
+  padding: 6px 0;
+  font-size: 11px;
+  font-weight: 520;
+  border-radius: 4px;
+}
+.scope-modes button[aria-pressed='true'] {
+  background: #204139;
+  color: var(--mint);
+  box-shadow: 0 0 0 1px #39735f inset;
+}
+.scope-plot {
+  position: relative;
+  background: #0d0e12;
+  border: 1px solid #303338;
+  border-radius: 4px;
+  isolation: isolate;
+  padding-left: 24px;
+  aspect-ratio: 1.55;
+}
+.scope-plot.histogram,
+.scope-plot.vectorscope {
+  padding: 0;
+}
+.scope-plot.vectorscope {
+  aspect-ratio: 1;
+  max-width: clamp(160px, calc(100cqh - 190px), 286px);
+  margin: auto;
+}
+.scope-plot canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.scope-plot svg,
+.scope-grid,
+.scope-grid > div {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+}
+.scope-grid {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 1px 0;
+}
+.scope-grid span {
+  display: flex;
+  align-items: center;
+  font:
+    10px/1 ui-monospace,
+    monospace;
+  height: 0;
+  width: 100%;
+  text-indent: 3px;
+  color: #99a3b0;
+}
+.scope-grid span:first-child {
+  padding-top: 6px;
+}
+.scope-grid span:nth-child(5) {
+  padding-bottom: 6px;
+}
+.scope-grid span::after {
+  content: '';
+  margin-left: auto;
+  width: calc(100% - 24px);
+  height: 1px;
+  background: #c7e0ff20;
+}
+.histogram .scope-grid span::after {
+  width: 100%;
+}
+.histogram-axis {
+  margin-top: 4px;
+  font-size: 10px;
+}
+.scope-grid > div {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding-left: 24px;
+  text-align: center;
+  font-size: 10px;
+  color: #ff879a;
+}
+.scope-grid b {
+  padding-top: 7px;
+  text-shadow: 0 1px 3px #000;
+}
+.scope-grid b + b {
+  border-left: 1px solid #c7e0ff23;
+  color: #7be6b4;
+}
+.scope-grid b:last-child {
+  color: #9fc3ff;
+}
+.scope-meta {
+  margin-top: 12px;
+}
+.scope-meta time {
+  color: #d9dce3;
+  font:
+    11px ui-monospace,
+    monospace;
+}
+.video-scopes dl {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 8px 0;
+  border: 1px solid var(--line);
+  background: #16171c;
+  border-radius: 6px;
+  padding: 9px 0;
+  text-align: center;
+}
+.video-scopes dl div + div {
+  border-left: 1px solid var(--line);
+}
+.video-scopes dt {
+  font-size: 11px;
+  color: #afb6c4;
+}
+.video-scopes dd {
+  margin: 4px 0 0;
+  font-size: 16px;
+  font-weight: 550;
+  color: #e7eaf0;
+}
+.scope-limits b {
+  font-weight: 500;
+  margin-left: 3px;
+  color: #e8edf2;
+}
+.video-scopes p,
+.video-scopes small,
+.video-scopes [role='alert'] {
+  line-height: 1.62;
+  word-break: keep-all;
+  font-size: 11px;
+  margin: 13px 0 2px;
+}
+.video-scopes small {
+  color: #939ca9;
+}
+@container scopes (max-height: 435px) {
+  .video-scopes {
+    padding: 4px 9px 12px;
+  }
+  .scope-modes {
+    margin: 3px 0 6px;
+  }
+  .scope-modes button {
+    padding: 4px 0;
+  }
+  .scope-plot:not(.vectorscope) {
+    max-width: clamp(190px, calc(155cqh - 285px), 380px);
+    margin-inline: auto;
+  }
+  .scope-meta {
+    margin-top: 7px;
+  }
+}
+.video-scopes [role='alert'] button {
+  margin-top: 8px;
+  width: 100%;
+}

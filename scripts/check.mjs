@@ -70,6 +70,7 @@ const jobs = group.length
       'nested-otio',
       'color-engine',
       'grade',
+      'scopes',
       'mosaic',
       'track-mask',
       'soft-mask',

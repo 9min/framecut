@@ -1,5 +1,6 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
+  ChartSpline,
   AudioLines,
   Clapperboard,
   Copy,
@@ -32,7 +33,26 @@ import {
 import { CueList } from './cue-list.tsx'
 import { SequenceBin } from './sequences-ui.tsx'
 import { Icon } from './ui.tsx'
+import type { ScopeMode, ScopeReading } from './scope-types.ts'
+import { deferred } from './deferred.tsx'
+const VideoScopes = deferred(
+  () => import('./video-scopes.tsx').then((m) => m.VideoScopes),
+  (state, retry) =>
+    state === 'failed' ? (
+      <div className="empty-library">
+        <button className="secondary" onClick={retry}>
+          스코프 다시 열기
+        </button>
+      </div>
+    ) : state === 'slow' ? (
+      <div className="empty-library">스코프를 불러오고 있습니다.</div>
+    ) : null,
+)
 type LibraryProps = {
+  scope: ScopeMode | 'off'
+  showScopes: (m: ScopeMode | 'off') => void
+  reading: { current: ScopeReading | null }
+  source: HTMLCanvasElement | null
   captionAction: (a: TrackEdit | CaptionTrackEdit) => void
   insertSequence: (id: string) => void
   adjustment: () => void
@@ -55,8 +75,9 @@ export function Library(props: LibraryProps) {
   useLayoutEffect(() => {
     ref.current = props
   }, [props])
-  const actions = useMemo<Omit<LibraryProps, 'project'>>(
+  const actions = useMemo<Omit<LibraryProps, 'project' | 'source' | 'reading' | 'scope'>>(
     () => ({
+      showScopes: (next) => ref.current.showScopes(next),
       insertSequence: (id) => ref.current.insertSequence(id),
       captionAction: (a) => ref.current.captionAction(a),
       adjustment: () => ref.current.adjustment(),
@@ -73,10 +94,22 @@ export function Library(props: LibraryProps) {
     }),
     [],
   )
-  return <Browser project={props.project} {...actions} />
+  return (
+    <Browser
+      project={props.project}
+      source={props.source}
+      reading={props.reading}
+      scope={props.scope}
+      {...actions}
+    />
+  )
 }
 const Browser = memo(function Browser({
   project,
+  scope,
+  source,
+  reading: scopeSummary,
+  showScopes,
   captionAction,
   importFile,
   insertSequence,
@@ -136,18 +169,36 @@ const Browser = memo(function Browser({
         ].map(({ name, icon: I }) => (
           <button
             key={name}
-            className={tab === name ? 'chosen' : ''}
+            className={scope === 'off' && tab === name ? 'chosen' : ''}
             onClick={() => {
+              showScopes('off')
               setTab(name)
               setQuery('')
             }}
           >
-            <I size={18} />
+            <I size={16} />
             {name}
           </button>
         ))}
+        <button
+          className={'scope-tab' + (scope !== 'off' ? ' chosen' : '')}
+          title="영상 스코프 (Shift+C)"
+          aria-label="영상 스코프"
+          aria-pressed={scope !== 'off'}
+          onClick={() => showScopes(scope === 'off' ? 'waveform' : 'off')}
+        >
+          <ChartSpline size={17} />
+        </button>
       </nav>
-      {tab === '텍스트' ? (
+      {scope !== 'off' ? (
+        <VideoScopes
+          key={project.id}
+          mode={scope}
+          source={source}
+          summary={scopeSummary}
+          change={showScopes}
+        />
+      ) : tab === '텍스트' ? (
         <div className="type-options">
           <div className="caption-tracks">
             <select

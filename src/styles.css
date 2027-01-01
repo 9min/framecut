@@ -261,8 +261,8 @@ dialog header {
   align-items: stretch;
   height: 46px;
   flex-shrink: 0;
-  gap: 20px;
-  padding: 0 15px;
+  gap: 6px;
+  padding: 0 10px;
   border-bottom: 1px solid var(--line);
 }
 .library nav button {
@@ -271,6 +271,9 @@ dialog header {
   font-weight: 550;
   color: #acafb8;
   flex: 1;
+}
+.library nav .scope-tab {
+  flex: 0 0 28px;
 }
 .library nav .chosen {
   color: var(--mint);
@@ -1259,7 +1262,11 @@ output {
     gap: 6px;
   }
   .library nav {
-    gap: 12px;
+    gap: 4px;
+    padding-inline: 7px;
+  }
+  .library nav button {
+    gap: 4px;
   }
   .inspector section {
     padding-inline: 12px;

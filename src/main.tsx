@@ -1,3 +1,4 @@
+import type { ScopeMode, ScopeReading } from './scope-types.ts'
 import {
   CameraAudio,
   ProjectMenu,
@@ -269,6 +270,16 @@ function App({ s }: { s: Session }) {
   }
   const [receipt, setReceipt] = useState<Receipt>()
   const [review, setReview] = useState<{ id: string; revision: number; result: ReviewResult }>()
+  const [scopes, setScopes] = useState<ScopeMode | 'off'>('off')
+  const scopeReading = useRef<ScopeReading | null>(null)
+  function showScopes(next: ScopeMode | 'off') {
+    if (next !== scopes) scopeReading.current = null
+    if (next !== 'off') {
+      if (innerWidth <= 950) setRight(false)
+      setLeft(true)
+    }
+    setScopes(next)
+  }
   const [previewRate, setPreviewRate] = useState<30 | 60>(30)
   function changeRate(n: 30 | 60) {
     if (previewRate === n) return
@@ -971,6 +982,9 @@ function App({ s }: { s: Session }) {
       case 'repeat':
         setRepeat(control.on)
         break
+      case 'scopes':
+        showScopes(control.mode)
+        break
       case 'preview_rate':
         changeRate(control.fps)
         break
@@ -1140,6 +1154,9 @@ function App({ s }: { s: Session }) {
         KeyS: () => (e.shiftKey ? cutAll() : split()),
         KeyT: () => addText(),
         KeyH: () => setGuides(!guides),
+        KeyC: () => {
+          if (e.shiftKey) showScopes(left && scopes !== 'off' ? 'off' : 'waveform')
+        },
         KeyF: e.shiftKey ? matchFrame : toggleDirect,
         KeyN: () => (e.shiftKey ? open('nest') : setSnap(!snap)),
         KeyM: e.shiftKey ? multicam : mark,
@@ -1295,6 +1312,7 @@ function App({ s }: { s: Session }) {
               sourceMarks: Object.fromEntries(marks.current),
               playing: engine.running,
               previewRate,
+              scopes: left && scopes !== 'off' ? { mode: scopes, reading: scopeReading.current } : null,
               playback: playbackReport(engine, project.id),
               repeat,
               quality,
@@ -1340,6 +1358,10 @@ function App({ s }: { s: Session }) {
       <div className={'workspace ' + (!left ? 'no-left ' : '') + (!right ? 'no-right' : '')}>
         {left && (
           <Library
+            scope={scopes}
+            showScopes={showScopes}
+            reading={scopeReading}
+            source={engine.canvas}
             captionAction={(a) => act(a, '')}
             insertSequence={(sequence) =>
               act({ type: 'placeSequence', sequence, lane: 'V1', frame: duration(project) })
@@ -1772,6 +1794,7 @@ function App({ s }: { s: Session }) {
               '시퀀스 중첩': 'Shift + N',
               '멀티캠 편집': 'Shift + M',
               '멀티캠 오디오': 'Shift + U',
+              '영상 스코프': 'Shift + C',
               '미리보기 30 / 60 fps': 'Shift + P',
               '내보내기 / 렌더 대기열': 'E / Shift + E',
               '원본 프레임 찾기': 'Shift + F',

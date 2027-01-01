@@ -1,3 +1,4 @@
+import { scopeNames, type ScopeMode } from './scope-types.ts'
 import { isOutputRate, isBitrateMbps } from './output-rates.ts'
 import type { Transport } from './commands.ts'
 import { tc, FPS, type Project } from './model.ts'
@@ -36,6 +37,18 @@ export function viewRequest(text: string): Transport | undefined {
   if (head) return { type: 'seek', frame: Math.round(+head[1] * FPS) }
   const mark = line.match(new RegExp('^' + seconds + '부터' + seconds + '까지구간(?:설정|지정)$'))
   if (mark) return { type: 'range', a: Math.round(+mark[1] * FPS), b: Math.round(+mark[2] * FPS) }
+  if (/^(?:영상)?스코프(?:끄기|닫기)$/.test(line)) return { type: 'scopes', mode: 'off' }
+  const chart = line.match(
+    /^(영상스코프|스코프|밝기파형|RGB퍼레이드|벡터스코프|히스토그램)(?:열기|보기|켜기)?$/i,
+  )
+  if (chart) {
+    const modes: Record<string, ScopeMode> = {
+      rgb퍼레이드: 'parade',
+      벡터스코프: 'vectorscope',
+      히스토그램: 'histogram',
+    }
+    return { type: 'scopes', mode: modes[chart[1].toLowerCase()] ?? 'waveform' }
+  }
   const preview = line.match(/^미리보기(?:재생)?(30|60)(?:fps|프레임)$/i)
   if (preview) return { type: 'preview_rate', fps: Number(preview[1]) as 30 | 60 }
   const quality = line.match(/^미리보기(?:해상도)?(360|540|720|1080)p?$/i)
@@ -118,6 +131,8 @@ export function describeView(c: Transport, p: Project, head: number): string {
     case 'repeat':
     case 'snap':
       return { guides: '안전 영역', repeat: '반복 재생', snap: '스냅' }[c.type] + (c.on ? ' 켜기' : ' 끄기')
+    case 'scopes':
+      return c.mode === 'off' ? '영상 스코프 닫기' : scopeNames[c.mode] + ' 열기'
     case 'preview_rate':
       return '미리보기 · ' + c.fps + 'fps로 전환하고 일시 정지'
     case 'quality':
