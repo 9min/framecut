@@ -128,6 +128,7 @@ const jobs = group.length
       'live-cuts',
       'live-edit',
       'live-mix',
+      'live-fader',
       'live-uhd',
       'live-ingest',
       'loop',

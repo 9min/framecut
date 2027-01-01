@@ -2010,6 +2010,7 @@ function App({ s }: { s: Session }) {
       {modal === 'tracks' && <TrackPanel p={project} act={act} close={() => setModal('')} />}
       {modal === 'mixer' && (
         <MixerPanel
+          loop={repeat ? { a: range.a ?? 0, b: range.b ?? total } : undefined}
           range={region}
           seek={seek}
           files={s.files}

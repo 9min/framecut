@@ -1,4 +1,5 @@
-import { useLayoutEffect, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { MixerPreview } from './mixer-preview.ts'
 import { Meter } from './meter.tsx'
 import { SlidersVertical, RotateCcw, Play, Pause } from 'lucide-react'
 import { layout } from './tracks.ts'
@@ -14,18 +15,33 @@ function Fader({
   value,
   min,
   max,
+  preview,
+  audition,
   change,
 }: {
   label: string
   value: number
   min: number
   max: number
+  preview: MixerPreview
+  audition: (value: number) => void
   change: (n: number) => void
 }) {
   const [n, set] = useState(value)
   useLayoutEffect(() => set(value), [value])
+  const active = useRef(false)
+  const canceled = useRef(false)
   function commit(v: number) {
+    if (!active.current) return
+    active.current = false
+    preview.finish(v === value)
     if (v !== value) change(v)
+  }
+  function cancel() {
+    active.current = false
+    canceled.current = true
+    set(value)
+    preview.finish(true)
   }
   return (
     <div className="fader">
@@ -37,7 +53,27 @@ function Fader({
         step={max === 12 ? 0.1 : 1}
         value={n}
         style={fill((100 * (n - min)) / (max - min))}
-        onChange={(e) => set(+e.target.value)}
+        onPointerDown={() => {
+          canceled.current = false
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape' && active.current) {
+            e.preventDefault()
+            e.stopPropagation()
+            cancel()
+          } else if (e.key !== 'Escape') canceled.current = false
+        }}
+        onPointerCancel={cancel}
+        onChange={(e) => {
+          if (canceled.current) {
+            e.target.value = String(value)
+            return
+          }
+          active.current = true
+          const v = +e.target.value
+          set(v)
+          audition(v)
+        }}
         onPointerUp={(e) => commit(+e.currentTarget.value)}
         onKeyUp={(e) => commit(+e.currentTarget.value)}
         onBlur={(e) => commit(+e.target.value)}
@@ -57,6 +93,7 @@ function Fader({
 export function MixerPanel({
   p,
   range,
+  loop,
   files,
   seek,
   engine,
@@ -67,6 +104,7 @@ export function MixerPanel({
 }: {
   p: Project
   range?: Range
+  loop?: Range
   files: Sources
   seek: (frame: number) => void
   engine: Monitor
@@ -75,6 +113,8 @@ export function MixerPanel({
   act: (a: MixerEdit) => void
   close: () => void
 }) {
+  const preview = useMemo(() => new MixerPreview(p, engine, loop), [p, engine, loop?.a, loop?.b])
+  useLayoutEffect(() => () => preview.finish(true), [preview])
   return (
     <Modal title="오디오 트랙 믹서" close={close}>
       <div className="mix-board">
@@ -100,6 +140,8 @@ export function MixerPanel({
                 max={12}
                 label={name + ' 게인'}
                 value={x.gain}
+                preview={preview}
+                audition={(gain) => preview.move({ type: 'mixer', bus, patch: { gain } })}
                 change={(gain) => patch({ gain })}
               />
               <Fader
@@ -107,6 +149,8 @@ export function MixerPanel({
                 max={100}
                 label={name + ' 밸런스'}
                 value={x.balance}
+                preview={preview}
+                audition={(balance) => preview.move({ type: 'mixer', bus, patch: { balance } })}
                 change={(balance) => patch({ balance })}
               />
               <div className="bus-buttons">
@@ -139,8 +183,8 @@ export function MixerPanel({
           apply={(gain) => act({ type: 'mixer', bus: 'master', patch: { gain } })}
         />
         <p>
-          <SlidersVertical size={14} /> 재생 중에도 게인과 밸런스를 조절할 수 있습니다. 출력 코덱에 따라 최종
-          피크가 달라질 수 있습니다.
+          <SlidersVertical size={14} /> 재생하면서 게인과 밸런스를 조절하세요. 드래그 중 Esc를 누르면 원래
+          값으로 돌아갑니다. 출력 코덱에 따라 피크가 달라질 수 있습니다.
         </p>
       </div>
     </Modal>

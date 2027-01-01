@@ -153,6 +153,7 @@ node scripts/verify_release.mjs local
 | 강세 마커 10개 사이에 9컷 자동 배치, 소스 구간·충돌·실행 취소·채팅, 300프레임과 WAV 대조 | `RUN=cuts npm run test:browser -- montage panels mcp` |
 | 영상 속 타격음, 기존 마커 보존과 선택 적용, 채팅과 MCP | `RUN=beats npm run test:browser -- beats analysis mcp` |
 | 셔틀 재생의 앞뒤 프레임 순서와 배속, 음향 전환과 반복, 모듈 로드 실패 복구 | `RUN=review npm run test:browser -- shuttle inspector-bundle mcp` |
+| 트랙 게인 드래그 중 출력 샘플, Esc와 실행 취소, 재시작 후 값 확인 | `RUN=fader npm run test:browser -- live-fader live-mix mixer` |
 | 재생 중 음소거 6회, 영상 디코더 수, 오디오 샘플, 적용 직전 취소와 화면 전환 | `RUN=mix npm run test:browser -- live-mix live-edit live-repeat` |
 | 구간 반복, 실시간 트림과 실제 출력 직전 음향 | `RUN=continuous npm run test:browser -- loop live-edit` |
 | 분리 음원 싱크·재결합, 리플·삽입 동기화 | `RUN=sync npm run test:browser -- pair sync` |
