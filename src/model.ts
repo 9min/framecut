@@ -434,6 +434,8 @@ function preservesPlayback(p: Project, q: Project, a: Action) {
         after = transitionLayout(q)
       return before.length === after.length && before.every((s, i) => s === after[i])
     }
+    case 'import':
+      return a.clips.length === 0
     case 'pairAudio':
       return a.mode === 'link'
     case 'rename':

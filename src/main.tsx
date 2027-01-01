@@ -591,8 +591,11 @@ function App({ s }: { s: Session }) {
       if (mediaOnly) return message('자막 파일은 텍스트 탭 또는 타임라인에 추가하세요.')
       return importText(list[0])
     }
-    setAssist(false)
-    pause()
+    const target = s.state.project.id
+    if (!mediaOnly) {
+      setAssist(false)
+      pause()
+    }
     const assets: Asset[] = [],
       files: Sources = {}
     try {
@@ -602,6 +605,7 @@ function App({ s }: { s: Session }) {
         assets.push(asset)
         files[asset.id] = f
       }
+      if (target !== s.state.project.id) throw Error('프로젝트가 바뀌어 가져오기를 중단했습니다.')
       if (mediaOnly) {
         if (act({ type: 'import', assets, clips: [] }, undefined, undefined, files))
           message(assets.length + '개 원본을 미디어에만 추가했습니다.')

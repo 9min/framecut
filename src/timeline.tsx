@@ -362,7 +362,7 @@ export function Timeline({
   }, [zoom, zoomControl])
   const activeIds = useMemo(() => new Set(picked), [picked])
   const [forward, setForward] = useState(false)
-  const waveforms = useWaveforms(p.assets, files)
+  const waveforms = useWaveforms(p.assets, p.clips, files)
   const byAsset = useMemo(() => new Map(p.assets.map((a) => [a.id, a])), [p.assets])
   const scroll = useRef<HTMLDivElement>(null),
     [viewport, setViewport] = useState(900)

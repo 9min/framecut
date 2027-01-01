@@ -6,33 +6,63 @@ import { volumeDb } from './volume.ts'
 import { fadeLevel } from './fades.ts'
 import type { Sources } from './media.ts'
 
-export function useWaveforms(assets: Asset[], files: Sources) {
+// A source in the library may never appear on the timeline. Only decode
+// sound for the open sequence, once per source even across multiple cuts.
+export function useWaveforms(assets: Asset[], clips: Clip[], files: Sources) {
   const peaks = useRef(new Map<string, Uint8Array>())
+  const active = useRef<{ worker: Worker; id: string; queue: Asset[] } | null>(null)
   const [, paint] = useState(0)
+  useEffect(
+    () => () => {
+      active.current?.worker.terminate()
+      active.current = null
+    },
+    [],
+  )
   useEffect(() => {
-    const needed = assets.filter((a) => a.hasSound && !a.peaks && files[a.id] && !peaks.current.has(a.id))
     const seen = new Set(assets.map((a) => a.id))
-    for (const id of peaks.current.keys()) if (!seen.has(id)) peaks.current.delete(id)
-    if (!needed.length) return
-    const worker = new Worker(new URL('./wave.worker.ts', import.meta.url), { type: 'module' })
-    function next() {
-      const asset = needed.shift()
-      if (!asset) {
-        worker.terminate()
+    for (const key of peaks.current.keys()) if (!seen.has(key)) peaks.current.delete(key)
+    const used = new Set(clips.map((c) => c.asset))
+    const queue = assets.filter(
+      (a) => used.has(a.id) && a.hasSound && !a.peaks && files[a.id] && !peaks.current.has(a.id),
+    )
+    const current = active.current
+    if (current) {
+      if (used.has(current.id)) {
+        current.queue = queue.filter((a) => a.id !== current.id)
         return
       }
-      worker.postMessage({ asset, file: files[asset.id] })
+      current.worker.terminate()
+      active.current = null
+    }
+    if (!queue.length) return
+    const worker = new Worker(new URL('./wave.worker.ts', import.meta.url), { type: 'module' })
+    const job = { worker, id: '', queue }
+    active.current = job
+    function next() {
+      const asset = job.queue.shift()
+      if (!asset) {
+        worker.terminate()
+        active.current = null
+        return
+      }
+      job.id = asset.id
+      worker.postMessage({ asset: { ...asset, poster: '', strip: '' }, file: files[asset.id] })
     }
     worker.onmessage = ({ data }) => {
+      if (active.current !== job || data.id !== job.id) return
       if (data.peaks) {
         peaks.current.set(data.id, data.peaks)
         paint((n) => n + 1)
       }
       next()
     }
+    worker.onerror = () => {
+      worker.terminate()
+      if (active.current === job) active.current = null
+    }
     next()
-    return () => worker.terminate()
-  }, [assets, files])
+  }, [assets, clips, files])
   return peaks.current
 }
 

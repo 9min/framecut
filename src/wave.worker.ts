@@ -7,7 +7,10 @@ self.onmessage = async ({ data }: { data: { asset: Asset; file: Blob } }) => {
   try {
     bank.files[asset.id] = file
     const src = await bank.get(asset)
-    if (!src.audio) return
+    if (!src.audio) {
+      self.postMessage({ id: asset.id })
+      return
+    }
     const count = Math.min(45000, Math.max(800, asset.frames * 2))
     const peaks = new Uint8Array(count)
     for await (const s of src.audio.samples()) {

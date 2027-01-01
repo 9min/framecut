@@ -93,7 +93,7 @@ export class Bank {
 export async function inspect(file: File): Promise<Asset> {
   if (/^image\/(png|jpeg|webp)$/i.test(file.type) || /\.(png|jpe?g|webp)$/i.test(file.name))
     return inspectStill(file)
-  const { ALL_FORMATS, AudioSampleSink, BlobSource, CanvasSink, Input } = await import('./codecs.ts')
+  const { ALL_FORMATS, BlobSource, CanvasSink, Input } = await import('./codecs.ts')
   const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS })
   try {
     const [v, a] = await Promise.all([input.getPrimaryVideoTrack(), input.getPrimaryAudioTrack()])
@@ -139,20 +139,7 @@ export async function inspect(file: File): Promise<Asset> {
       }
       asset.strip = thumb.toDataURL('image/jpeg', 0.77)
     }
-    if (!v && a && seconds <= 180) {
-      const peaks = Array.from({ length: 800 }, () => 0)
-      for await (const s of new AudioSampleSink(a).samples()) {
-        try {
-          const i = clamp(Math.floor(((s.timestamp - origin) / seconds) * 800), 0, 799)
-          const d = new Float32Array(s.numberOfFrames)
-          s.copyTo(d, { format: 'f32-planar', planeIndex: 0 })
-          for (let k = 0; k < d.length; k += 4) peaks[i] = Math.max(peaks[i], Math.abs(d[k]) * 255)
-        } finally {
-          s.close()
-        }
-      }
-      asset.peaks = peaks
-    }
+    // Peak envelopes are built on demand in wave.worker when a clip is placed.
     return asset
   } finally {
     input.dispose()

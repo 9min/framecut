@@ -60,6 +60,7 @@ const jobs = group.length
       'live',
       'live-cuts',
       'live-edit',
+      'live-ingest',
       'loop',
       'health',
       'engine',
