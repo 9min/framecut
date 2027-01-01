@@ -46,7 +46,7 @@ export function InspectOutput({ p, sources, a, b, head, size, fps, lanes, initia
       </button>
       {open && (
         <>
-          <Picture p={view} sources={sources} size={size} fps={fps} a={a} b={b} index={index} />
+          <InspectionScreen p={view} sources={sources} size={size} fps={fps} a={a} b={b} index={index} />
           <div className="check-time">
             <span>
               출력 <b>{displayDuration(index * ticks)}</b>
@@ -132,7 +132,7 @@ export function InspectOutput({ p, sources, a, b, head, size, fps, lanes, initia
     </div>
   )
 }
-function Picture({
+export function InspectionScreen({
   p,
   sources,
   a,
@@ -140,7 +140,8 @@ function Picture({
   fps,
   size,
   index,
-}: Pick<Props, 'p' | 'sources' | 'a' | 'b' | 'fps' | 'size'> & { index: number }) {
+  label = '인코딩 전 화면',
+}: Pick<Props, 'p' | 'sources' | 'a' | 'b' | 'fps' | 'size'> & { index: number; label?: string }) {
   const screen = useRef<HTMLCanvasElement>(null)
   const active = useRef<Worker | null>(null)
   const [pictures] = useState(() => new OutputPictures<ImageBitmap>())
@@ -192,7 +193,7 @@ function Picture({
         width={width}
         height={height}
         data-output={ready && !state.error ? index + 1 : undefined}
-        aria-label="인코딩 전 화면"
+        aria-label={label}
       />
       {(!ready || state.error) && (
         <span role={ready ? 'alert' : undefined}>{ready ? state.error : '합성 중…'}</span>

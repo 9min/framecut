@@ -33,6 +33,7 @@ await project('sequence-nav', async ({ page, click, key, jump, btn, input, shot 
   await current(61)
   await jump(91)
   await click('시퀀스 경로')
+  await btn('메인 시퀀스로').waitFor()
   assert.deepEqual(await page.locator('.path-tree time').allTextContents(), [
     '00:00:11:01',
     '00:00:03:01',
@@ -98,6 +99,15 @@ await project('sequence-nav', async ({ page, click, key, jump, btn, input, shot 
     const inner = await apply(parent, { type: 'openSequence', id: parent.clips.find((c) => c.sequence).id })
     assert.equal(inner.head, 91)
     assert.equal(inner.path.length, 2)
+    await call('editor_transport', {
+      projectId: inner.projectId,
+      revision: inner.revision,
+      control: { type: 'open_panel', name: 'sequencePath' },
+    })
+    await click('상위 화면 비교')
+    await page.locator('canvas[aria-label="상위 시퀀스 화면"][data-output="332"]').waitFor()
+    await click('닫기')
+    assert.equal((await call('editor_context')).revision, inner.revision)
     const root = await apply(inner, { type: 'closeSequence', depth: 0 })
     assert.equal(root.head, 331)
     await current(331)

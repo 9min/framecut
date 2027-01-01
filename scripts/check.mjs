@@ -115,6 +115,7 @@ const jobs = group.length
       'adjustment',
       'sequence',
       'sequence-nav',
+      'path-preview',
       'nested-transition',
       'sequence-volume',
       'unpack',

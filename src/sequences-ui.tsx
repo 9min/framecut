@@ -1,17 +1,9 @@
-import { ChevronLeft, ChevronDown, CornerLeftUp, Layers, ListVideo, Plus } from 'lucide-react'
-import { useState } from 'react'
-import { createPortal } from 'react-dom'
-import { Modal } from './ui.tsx'
-import { parentPositions } from './sequences.ts'
+import { ChevronLeft, ChevronDown, ListVideo, Plus } from 'lucide-react'
 import { tc, type Project } from './model.ts'
 import './sequences.css'
-
-type JumpProps = { p: Project; head: number; back: (depth?: number) => void; pause: () => void }
-export function SequenceBack({ p, head, back, pause }: JumpProps) {
-  const [opened, show] = useState(false)
+export function SequenceBack({ p, back, overview }: { p: Project; back: () => void; overview: () => void }) {
   const path = p.focus!.path.map((x) => p.sequences?.find((s) => s.id === x.seq)?.name)
   const name = path.at(-1)
-  const parents = opened ? parentPositions(p, head) : []
   return (
     <div className="seq-nav">
       <button
@@ -29,50 +21,10 @@ export function SequenceBack({ p, head, back, pause }: JumpProps) {
         aria-label="시퀀스 경로"
         aria-haspopup="dialog"
         title="시퀀스 경로"
-        onClick={() => {
-          pause()
-          show(true)
-        }}
+        onClick={overview}
       >
         <ChevronDown size={15} />
       </button>
-      {opened &&
-        createPortal(
-          <Modal title="시퀀스 경로" close={() => show(false)}>
-            <div className="path-tree">
-              <p>돌아갈 시퀀스를 선택하세요. 오른쪽은 각 편집본에서 재생을 시작할 위치입니다.</p>
-              {parents.map(({ depth, name, head, edge }) => (
-                <button
-                  key={depth}
-                  data-depth={depth}
-                  aria-label={depth === 0 ? '메인 시퀀스로' : depth + '단계 시퀀스로'}
-                  onClick={() => {
-                    show(false)
-                    back(depth)
-                  }}
-                >
-                  <span>{depth === 0 ? '메인' : depth + '단계'}</span>
-                  <strong title={name}>{name}</strong>
-                  <time>
-                    {edge && <small>{edge === 'start' ? '첫 장' : '끝 장'}</small>}
-                    {tc(head)}
-                  </time>
-                  <CornerLeftUp size={14} />
-                </button>
-              ))}
-              <div className="path-current" aria-current="location">
-                <span>{path.length}단계</span>
-                <strong title={name}>{name}</strong>
-                <time>{tc(head)}</time>
-                <Layers size={14} />
-              </div>
-              {parents.some((x) => x.edge) && (
-                <small>잘라낸 구간에 있을 때는 가장 가까운 끝점으로 맞춥니다.</small>
-              )}
-            </div>
-          </Modal>,
-          document.body,
-        )}
     </div>
   )
 }

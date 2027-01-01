@@ -34,6 +34,7 @@ import {
   BalanceDialog,
   MaskTracker,
   PolygonPanel,
+  SequencePath,
   RecordingDialog,
   DeliveryReview,
   FrameNotes,
@@ -456,9 +457,6 @@ function App({ s }: { s: Session }) {
       const next = edit(before, a)
       if (a.type === 'openSequence' || a.type === 'closeSequence') {
         pause()
-        // Session maps the playhead and selection for both timeline and chat edits.
-        f = undefined
-        sel = undefined
         setAssist(false)
       }
       if (a.type === 'nest' || a.type === 'placeSequence') {
@@ -1118,6 +1116,7 @@ function App({ s }: { s: Session }) {
           !p.clips.some((c) => isVideo(c.lane) && s.picked.includes(c.id))
         )
           throw Error('영상을 선택하세요.')
+        if (control.name === 'sequencePath' && !p.focus) throw Error('중첩 시퀀스 안에서 경로를 확인하세요.')
         if (control.name === 'cameraAudio' && !item?.rig) throw Error('멀티캠을 적용한 컷을 선택하세요.')
         if (
           (control.name === 'whiteBalance' || control.name === 'polygon' || control.name === 'matchColor') &&
@@ -1409,9 +1408,8 @@ function App({ s }: { s: Session }) {
         {project.focus ? (
           <SequenceBack
             p={project}
-            head={head}
-            pause={pause}
-            back={(depth) => act({ type: 'closeSequence', depth })}
+            overview={() => open('sequencePath')}
+            back={() => act({ type: 'closeSequence' })}
           />
         ) : title ? (
           <input
@@ -1992,6 +1990,18 @@ function App({ s }: { s: Session }) {
           close={() => setModal('')}
           apply={(part, f) => {
             if (act({ type: 'change', id: item.id, patch: part }, item.id, f)) setModal('')
+          }}
+        />
+      )}
+      {modal === 'sequencePath' && project.focus && (
+        <SequencePath
+          key={revision}
+          p={project}
+          sources={s.files}
+          head={head}
+          close={() => setModal('')}
+          go={(depth, at, id) => {
+            if (act({ type: 'closeSequence', depth }, id, at)) setModal('')
           }}
         />
       )}
