@@ -4,6 +4,21 @@
 
 단축키는 영문 키의 물리적인 위치를 사용합니다. 숫자를 입력했다면 Enter로 확정한 뒤 편집 단축키를 사용합니다. 시간 코드는 시·분·초·프레임 순서로 표시합니다. 모든 범위는 30fps에서 시작을 포함하고 끝을 제외합니다.
 
+## 편집점과 마커로 이동하기
+
+| 키 | 결과 |
+| --- | --- |
+| ↑ · ↓ | 앞뒤의 클립 시작, 끝 또는 마커로 이동 |
+| Shift+↑ · Shift+↓ | 다른 컷을 지나 이전 마커 또는 다음 마커로 바로 이동 |
+| X | 재생 위치의 가장 위쪽 영상에 IN·OUT 지정. 꺼진 영상과 숨긴 트랙, 조정 레이어는 건너뜁니다. |
+| Shift+X | 선택한 클립 전체의 처음부터 끝까지 지정. 그룹, 음향, 자막과 사이의 빈 구간도 포함합니다. |
+| Shift+I · Shift+O | IN 또는 OUT 지점으로 이동 |
+| Alt+X | 클립 선택은 유지하고 IN·OUT 해제 |
+
+구간의 OUT은 포함하지 않는 첫 프레임입니다. 접한 컷의 경계에서 X를 누르면 뒤쪽 컷에 맞습니다. 잠긴 트랙도 구간으로 지정할 수 있습니다. 구간 지정과 이동은 편집 기록을 만들지 않습니다.
+
+[Premiere의 Mark Clip과 Mark Selection](https://helpx.adobe.com/premiere/desktop/get-started/keyboard-shortcuts/default-keyboard-shortcuts.html)과 [Kdenlive의 타임라인 마커 이동](https://docs.kdenlive.org/en/user_interface/shortcuts.html)을 참고했습니다.
+
 ## 단축키 검색
 
 **/** 또는 위쪽의 키보드 아이콘으로 단축키 창을 엽니다. 기능 이름, 키 조합, 영문 검색어를 입력하세요. 예를 들어 `배속`, `Shift+C`, `rate stretch`를 검색할 수 있습니다. 도구·이동·편집·화면·원본·멀티캠·파일로 범위를 좁힐 수 있습니다.

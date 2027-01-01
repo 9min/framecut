@@ -34,19 +34,24 @@ export function assetIndex(list: Asset[]): ReadonlyMap<string, Asset> {
   return index
 }
 
+export function afterStart(list: readonly Clip[], f: number) {
+  let lo = 0,
+    hi = list.length
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1
+    if (list[mid].start <= f) lo = mid + 1
+    else hi = mid
+  }
+  return lo
+}
+
 // A validated track cannot overlap itself. Find the one clip covering f and
 // keep its adjacent transition handles, including the far side of a cut.
 export function frameCandidates(index: TimelineIndex, f: number) {
   const candidates: Clip[] = []
   for (const [lane, list] of index.byLane) {
     if (isAudio(lane)) continue
-    let lo = 0,
-      hi = list.length
-    while (lo < hi) {
-      const mid = (lo + hi) >>> 1
-      if (list[mid].start <= f) lo = mid + 1
-      else hi = mid
-    }
+    const lo = afterStart(list, f)
     if (!lo) continue
     const active = list[lo - 1]
     if (active.disabled || active.start + active.len <= f) continue

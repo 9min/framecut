@@ -47,6 +47,11 @@ test('viewer preview covers every transport command with an explicit action', ()
     '60fps MP4 내보내기',
     '구간 언어별 60프레임 내보내기 준비',
     '여름 인터뷰 프로젝트 찾기',
+    '다음 마커',
+    '이전 편집점',
+    '구간 시작으로 이동',
+    '현재 컷으로 구간 지정',
+    '선택한 클립으로 구간 설정',
   ].map(viewRequest)
   assert.deepEqual(samples[0], { type: 'seek', frame: 105 })
   assert.deepEqual(samples[3], { type: 'range', a: 15, b: 60 })

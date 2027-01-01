@@ -87,10 +87,31 @@ try {
   await page.locator('dialog button').filter({ hasText: '00:00:18:00' }).click()
   await total(18)
   const blank = await browser.newPage()
+  let readers = 0,
+    offline = true,
+    blocked = 0
+  const packed = process.env.FRAMECUT_BUILD === '1'
+  if (packed)
+    await blank.route(/\/assets\/read-archive-[^/]+\.js(\?.*)?$/, async (route) => {
+      readers++
+      if (offline) return route.abort('internetdisconnected')
+      await route.continue()
+    })
   await blank.goto(origin)
+  await blank.locator('canvas[data-frame]').waitFor()
+  if (packed) {
+    assert.equal(readers, 0)
+    await blank.getByTestId('archive').setInputFiles(path)
+    await blank.getByText(/백업 복원 도구를 열 수 없습니다/).waitFor()
+    assert.equal(await blank.locator('.V1 .clip').count(), 6)
+    blocked = readers
+    assert.ok(blocked > 0)
+    offline = false
+  }
   await blank.getByTestId('archive').setInputFiles(path)
   await blank.getByText('00:00:18:00', { exact: true }).first().waitFor({ timeout: 8000 })
   await blank.waitForSelector('.saved[title="저장됨"]')
+  if (packed) assert.equal(readers, blocked + 1)
   await blank.reload()
   await blank.getByText('컷 너머의 소리', { exact: true }).waitFor()
   await blank.getByRole('button', { name: '내보내기', exact: true }).click()

@@ -1,3 +1,4 @@
+import { jumpFrame, markRange } from './navigate.ts'
 import { ReferenceView, useReference } from './reference.tsx'
 import type { ScopeMode, ScopeReading } from './scope-types.ts'
 import {
@@ -804,15 +805,18 @@ function App({ s }: { s: Session }) {
       setBusy('')
     }
   }
-  function stepCut(dir: number) {
-    const cuts = Array.from(
-      new Set([0, total, ...p.markers, ...p.clips.flatMap((c) => [c.start, stop(c)])]),
-    ).sort((a, b) => a - b)
-    seek(
-      dir < 0
-        ? (cuts.filter((n) => n < s.state.head).at(-1) ?? 0)
-        : (cuts.find((n) => n > s.state.head) ?? total),
-    )
+  function navigate(control: Extract<Transport, { type: 'jump' | 'mark_range' }>) {
+    try {
+      runControl(control)
+    } catch (e) {
+      message(e)
+    }
+  }
+  function stepCut(dir: number, marker = false) {
+    navigate({
+      type: 'jump',
+      to: marker ? (dir < 0 ? 'previousMarker' : 'nextMarker') : dir < 0 ? 'previousPoint' : 'nextPoint',
+    })
   }
   function multicam() {
     try {
@@ -999,6 +1003,16 @@ function App({ s }: { s: Session }) {
         if (fromClick) chooseFiles(mediaOnly)
         else setModal(mediaOnly ? 'importMedia' : 'importTimeline')
         return { awaitingSelection: true, destination: control.destination }
+      }
+      case 'jump': {
+        const frame = jumpFrame(project, s.state.head, control.to, range)
+        seek(frame)
+        return { accepted: true, frame }
+      }
+      case 'mark_range': {
+        const span = markRange(project, s.state.head, control.source, s.picked)
+        setRange(span)
+        return { accepted: true, range: span }
       }
       case 'seek':
         if (control.frame > total) throw Error('시퀀스 안의 위치를 선택하세요.')
@@ -1197,8 +1211,8 @@ function App({ s }: { s: Session }) {
           e.altKey ? nudge(e.shiftKey ? -10 : -1) : seek(s.state.head - (e.shiftKey ? 10 : 1)),
         ArrowRight: () =>
           e.altKey ? nudge(e.shiftKey ? 10 : 1) : seek(s.state.head + (e.shiftKey ? 10 : 1)),
-        ArrowUp: () => (e.altKey ? nudge(0, -1) : stepCut(-1)),
-        ArrowDown: () => (e.altKey ? nudge(0, 1) : stepCut(1)),
+        ArrowUp: () => (e.altKey ? nudge(0, -1) : stepCut(-1, e.shiftKey)),
+        ArrowDown: () => (e.altKey ? nudge(0, 1) : stepCut(1, e.shiftKey)),
         Home: () => seek(0),
         End: () => seek(total),
         KeyS: () => (e.shiftKey ? cutAll() : split()),
@@ -1230,8 +1244,14 @@ function App({ s }: { s: Session }) {
           else if (total) open('export')
         },
         KeyR: () => openNotes(),
-        KeyI: () => setRange({ ...range, a: s.state.head }),
-        KeyO: () => setRange({ ...range, b: s.state.head }),
+        KeyI: () =>
+          e.shiftKey ? navigate({ type: 'jump', to: 'in' }) : setRange({ ...range, a: s.state.head }),
+        KeyO: () =>
+          e.shiftKey ? navigate({ type: 'jump', to: 'out' }) : setRange({ ...range, b: s.state.head }),
+        KeyX: () =>
+          e.altKey
+            ? setRange({})
+            : navigate({ type: 'mark_range', source: e.shiftKey ? 'selection' : 'clip' }),
         Backspace: () => remove(e.shiftKey),
         Delete: () => remove(e.shiftKey),
         Escape: () => {

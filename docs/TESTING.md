@@ -83,6 +83,7 @@ node scripts/verify_release.mjs local
 | 확인할 작업 | 실행 명령 |
 | --- | --- |
 | MCP 연결 창과 외부 도구의 첫 전송 실패·재시도, 대기 중 취소·프로젝트 교체 시 연결 해제 | `npm run build && RUN=connect npm run test:browser -- connection mcp host` |
+| 트랙별 이진 탐색, 마커 이동, 컷과 선택 항목에서 IN·OUT 지정 | `RUN=nav npm run test:browser -- navigation dense-timeline mcp` |
 | 단축키와 키 조합 검색, 그룹 속성·화면 도구 첫 요청 실패 및 복구 | `npm run build && RUN=keys npm run test:browser -- shortcuts panels overlay group` |
 | 배포용 빌드에서 속성 5종의 첫 요청 실패, 재시도 중 선택 변경과 입력 유지 | `npm run build && RUN=fields npm run test:browser -- inspector-bundle inspector panels` |
 | 색상 프리셋 파일과 LUT, 프로젝트 이동, 여러 컷 적용과 실행 취소, 재생 통계 지연 로딩 | `npm run build && RUN=looks npm run test:browser -- presets panels health mcp` |

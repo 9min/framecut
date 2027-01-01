@@ -35,6 +35,25 @@ export function viewRequest(text: string): Transport | undefined {
   const line = text.trim().replace(/\s+/g, '').replace(/해줘$/, '')
   if (/^(?:타임라인|사용한원본만|사용원본만|시퀀스)백업(?:준비)?$/.test(line))
     return { type: 'prepare_project', action: 'archive' }
+  const point = line.match(/^(이전|다음)(컷|편집점|마커)(?:으로|로)?(?:이동)?$/)
+  if (point)
+    return {
+      type: 'jump',
+      to:
+        point[2] === '마커'
+          ? point[1] === '이전'
+            ? 'previousMarker'
+            : 'nextMarker'
+          : point[1] === '이전'
+            ? 'previousPoint'
+            : 'nextPoint',
+    }
+  const edge = line.match(/^(?:구간)?(시작|끝|인|아웃|in|out)(?:지점)?(?:으로|로)?이동$/i)
+  if (edge) return { type: 'jump', to: /^(시작|인|in)$/i.test(edge[1]) ? 'in' : 'out' }
+  if (/^(?:현재|재생위치)(?:컷|클립)(?:으로|로)?구간(?:설정|지정)$/.test(line))
+    return { type: 'mark_range', source: 'clip' }
+  if (/^선택(?:한)?(?:컷|클립|항목|영역)?(?:으로|로)?구간(?:설정|지정)$/.test(line))
+    return { type: 'mark_range', source: 'selection' }
   const seconds = '(\\d+(?:\\.\\d+)?)초'
   const head = line.match(new RegExp('^' + seconds + '(?:로|에)(?:이동|탐색)$'))
   if (head) return { type: 'seek', frame: Math.round(+head[1] * FPS) }
@@ -138,6 +157,19 @@ export function viewRequest(text: string): Transport | undefined {
 export function describeView(c: Transport, p: Project, head: number): string {
   const span = (a: number, b: number) => tc(a) + ' → ' + tc(b)
   switch (c.type) {
+    case 'jump':
+      return (
+        {
+          previousPoint: '이전 편집점',
+          nextPoint: '다음 편집점',
+          previousMarker: '이전 마커',
+          nextMarker: '다음 마커',
+          in: '구간 시작',
+          out: '구간 끝',
+        }[c.to] + (c.to.endsWith('Marker') ? '로 이동' : '으로 이동')
+      )
+    case 'mark_range':
+      return (c.source === 'clip' ? '재생 위치의 영상' : '선택 항목 전체') + '에 맞춰 구간 설정'
     case 'seek':
       return '재생 위치 · ' + tc(c.frame)
     case 'range':
