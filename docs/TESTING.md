@@ -184,6 +184,7 @@ node scripts/verify_release.mjs local
 | 영상 속 타격음, 기존 마커 보존과 선택 적용, 채팅과 MCP | `RUN=beats npm run test:browser -- beats analysis mcp` |
 | 셔틀 재생의 앞뒤 프레임 순서와 배속, 음향 전환과 반복, 모듈 로드 실패 복구 | `RUN=review npm run test:browser -- shuttle inspector-bundle mcp` |
 | 오디오 준비를 66ms 늦추고 전환 시점과 음소거 전후의 샘플 위치 검증 | `RUN=defer npm run test:browser -- late-audio live-mix live-fader` |
+| 700Hz 대역 EQ 드래그와 Esc, 원음 비교와 저장, 디코더 설정 횟수 및 출력 신호 7곳 | `RUN=eq-live npm run test:browser -- live-equalizer equalizer live-fader live-mix` |
 | 트랙 게인 드래그 중 출력 샘플, Esc와 실행 취소, 재시작 후 값 확인 | `RUN=fader npm run test:browser -- live-fader live-mix mixer` |
 | 재생 중 음소거 6회, 영상 디코더 수, 오디오 샘플, 적용 직전 취소와 화면 전환 | `RUN=mix npm run test:browser -- live-mix live-edit live-repeat` |
 | 구간 반복, 실시간 트림과 실제 출력 직전 음향 | `RUN=continuous npm run test:browser -- loop live-edit` |

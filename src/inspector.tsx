@@ -50,6 +50,7 @@ import { type Project, type Clip, stop, FPS, tc, fitAspect } from './model.ts'
 import { fill, Icon, NumberBox } from './ui.tsx'
 
 type Props = {
+  audioMonitor: import('./mixer-preview.ts').AudioMonitor
   nest: () => void
   inside: () => void
   uses: () => void
@@ -88,6 +89,7 @@ type Props = {
   patch: (part: Partial<Clip>, temp?: boolean) => void
 }
 export function Inspector({
+  audioMonitor,
   nest,
   inside,
   independent,
@@ -276,7 +278,13 @@ export function Inspector({
             </div>
           )}
           {!seq && c.clock?.from !== 0 && (
-            <EqualizerUI key={'eq' + c.id} eq={c.eq} apply={(eq) => patch({ eq })} />
+            <EqualizerUI
+              key={'eq' + c.id}
+              monitor={audioMonitor}
+              clipId={c.id}
+              eq={c.eq}
+              apply={(eq) => patch({ eq })}
+            />
           )}
           {c.clock?.from !== 0 && <VolumeUI key={c.id} c={c} head={head} seek={seek} dispatch={dispatch} />}
           {(['in', 'out'] as const).map((side) => {

@@ -1,4 +1,5 @@
-import { useId, useRef, useState, type PointerEvent } from 'react'
+import { MixerPreview, type AudioMonitor } from './mixer-preview.ts'
+import { useMemo, useLayoutEffect, useId, useRef, useState, type PointerEvent } from 'react'
 import { Headphones, RotateCcw } from 'lucide-react'
 import { eqPresets, eqNames, eqBands, responseDB, neutralEQ, type Equalizer } from './equalizer.ts'
 import { NumberBox, fill, Icon } from './ui.tsx'
@@ -16,10 +17,51 @@ const x = (hz: number) => 14 + Math.log10(hz / 20) * 90
 const y = (db: number) => 52 - clamp(db, -16, 16) * 2.65
 const matches = (a: Equalizer, b: Equalizer) =>
   (Object.keys(neutralEQ) as (keyof Equalizer)[]).every((k) => k === 'bypass' || a[k] === b[k])
-export function EqualizerFields({ eq, apply }: { eq?: Equalizer; apply: (value?: Equalizer) => void }) {
+export function EqualizerFields({
+  eq,
+  apply,
+  monitor,
+  clipId,
+}: {
+  monitor: AudioMonitor
+  clipId: string
+  eq?: Equalizer
+  apply: (value?: Equalizer) => void
+}) {
   const id = useId()
   const [draft, setDraft] = useState<Equalizer>()
   const pending = useRef<Equalizer | undefined>(undefined)
+  const { project, engine, loop } = monitor
+  const audition = useMemo(
+    () => new MixerPreview(project, engine, loop, monitor.current),
+    [project, engine, loop?.a, loop?.b],
+  )
+  const canceled = useRef(false)
+  useLayoutEffect(() => {
+    pending.current = undefined
+    setDraft(undefined)
+    function cancel() {
+      if (!pending.current) return
+      pending.current = undefined
+      canceled.current = true
+      setDraft(undefined)
+      audition.finish(true)
+    }
+    function escape(event: KeyboardEvent) {
+      if (event.key === 'Escape' && pending.current) {
+        event.preventDefault()
+        event.stopPropagation()
+        cancel()
+      }
+    }
+    window.addEventListener('keydown', escape, true)
+    window.addEventListener('blur', cancel)
+    return () => {
+      window.removeEventListener('keydown', escape, true)
+      window.removeEventListener('blur', cancel)
+      audition.finish(true)
+    }
+  }, [audition])
   const current = eq ?? neutralEQ
   const v = draft ?? current
   const preset = presets.find((name) => matches(v, eqPresets[name]))
@@ -30,14 +72,20 @@ export function EqualizerFields({ eq, apply }: { eq?: Equalizer; apply: (value?:
     return (i ? 'L' : 'M') + x(hz).toFixed(1) + ' ' + y(db(hz)).toFixed(1)
   }).join(' ')
   function preview(next?: Equalizer) {
+    if (next && canceled.current) return
     pending.current = next
     setDraft(next)
+    if (next && !next.bypass) audition.move({ type: 'equalizer', id: clipId, eq: next })
+    else if (!next) audition.finish(true)
   }
   function finish() {
     const next = pending.current
     if (!next) return
-    preview()
-    if (!matches(current, next)) apply(next)
+    pending.current = undefined
+    setDraft(undefined)
+    const changed = !matches(current, next)
+    audition.finish(!changed)
+    if (changed) apply(next)
   }
   function point(e: PointerEvent<SVGSVGElement>) {
     const box = e.currentTarget.getBoundingClientRect()
@@ -53,7 +101,10 @@ export function EqualizerFields({ eq, apply }: { eq?: Equalizer; apply: (value?:
     <div
       className="eq-fields"
       onKeyDown={(e) => {
-        if (e.key === 'Escape') preview()
+        if (e.key !== 'Escape') canceled.current = false
+      }}
+      onPointerDownCapture={() => {
+        canceled.current = false
       }}
     >
       <div className="eq-top">

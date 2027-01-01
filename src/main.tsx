@@ -1815,6 +1815,12 @@ function App({ s }: { s: Session }) {
             />
           ) : (
             <Inspector
+              audioMonitor={{
+                project,
+                engine,
+                current: () => s.state.project,
+                loop: repeat ? { a: range.a ?? 0, b: range.b ?? total } : undefined,
+              }}
               nest={() => open('nest')}
               uses={() => showUses(item)}
               independent={() => open('independent')}

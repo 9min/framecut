@@ -2,12 +2,45 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { blank, clip, samePictures, samePlayback, edit } from '../src/model.ts'
 import { channelGains } from '../src/mixer.ts'
-import { MixerPreview, auditionMixer } from '../src/mixer-preview.ts'
+import { eqPresets } from '../src/equalizer.ts'
+import { MixerPreview, auditionMixer, auditionEqualizer } from '../src/mixer-preview.ts'
 
 const p = blank()
 p.assets = [{ id: 'one', name: 'One', kind: 'video', hasSound: true, frames: 240 }]
 const first = clip(p.assets[0], 0)
 p.clips = [first]
+test('equalizer previews reuse pictures and cannot restore stale gain after a different edit', () => {
+  let current = p
+  const input = { type: 'equalizer', id: first.id, eq: eqPresets.speech }
+  const q = auditionEqualizer(p, input)
+  assert.ok(samePictures(p, q))
+  assert.ok(!samePlayback(p, q))
+  assert.deepEqual(q.clips[0].eq, eqPresets.speech)
+  assert.equal(first.eq, undefined)
+  const locked = { ...p, locks: { V1: true } }
+  assert.equal(auditionEqualizer(locked, input), locked)
+  const seen = []
+  const mixer = new MixerPreview(
+    p,
+    {
+      running: true,
+      revise: (value) => {
+        seen.push(value)
+        return true
+      },
+    },
+    undefined,
+    () => current,
+  )
+  mixer.move(input)
+  assert.equal(seen.length, 1)
+  current = edit(p, { type: 'change', id: first.id, patch: { gain: -12 } })
+  mixer.finish(true)
+  assert.equal(seen[1], current)
+  mixer.move(input)
+  mixer.finish(true)
+  assert.equal(seen.length, 2)
+})
 const gain = (v) => ({ type: 'mixer', bus: 'V1', patch: { gain: v } })
 test('a temporary strip has the same mix as committing the edit without changing the saved gain', () => {
   const prior = edit(p, { type: 'mixer', bus: 'master', patch: { balance: -25, gain: 2 } })
