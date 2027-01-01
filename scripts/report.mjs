@@ -177,9 +177,9 @@ ${pitch ? '<p>' + pitch.input + 'Hz 신호를 2배속으로 재생하면 ' + n(p
 <p>상대 음량 유지 결과는 ${norm.relative.map(n).join(' · ')} dBFS, 클립별 피크는 ${norm.individual.map(n).join(' · ')} dBFS입니다. 분리 전후 WAV의 ${detach.matchedWavBytes.toLocaleString('ko-KR')}바이트가 일치했습니다.</p>
 </section>`
     : ''
-const production = optional('preview')
-let productionSection = ''
-if (production) {
+function productionTable(key, id, title, context) {
+  const production = optional(key)
+  if (!production) return ''
   const totals = summarize(production)
   const rows = production.results
     .map(
@@ -199,13 +199,78 @@ if (production) {
         'ms</td></tr>',
     )
     .join('')
-  productionSection = `<section id="static-result">
-  <h2>배포 빌드에서 재생</h2>
-  <p>편집기에서 60초 프로젝트를 복원하고 미리보기 해상도를 1080p로 설정했습니다. 같은 50곳을 탐색한 뒤 재생 상태 창에서 결과를 읽었습니다.</p>
+  return `<section id="${id}">
+  <h2>${title}</h2>
+  <p>${context} 60초 분량의 1080p30 프로젝트에서 같은 50곳을 탐색한 뒤 재생 상태 창에서 결과를 읽었습니다.</p>
   <div class="table-wrap"><table><thead><tr><th>실행</th><th>제출</th><th>누락</th><th>최대 간격</th><th>오디오 지연</th><th>탐색 p95</th></tr></thead><tbody>${rows}</tbody></table></div>
   <p>${esc(production.cpu)} · Chrome ${esc(production.chrome)} 헤드리스 · 탐색 p95 중앙값 ${n(totals.seek95)}ms · 영상 대기열 고갈 ${totals.starved}회</p>
-  <a href="preview.json">배포 빌드 원자료</a></section>`
+  <a href="${key}.json">${title} 원자료</a></section>`
 }
+
+function denseTable() {
+  const data = optional('dense-timeline')
+  if (!data) return ''
+  const rows = [
+    ['전체 구간 확대', data.fits],
+    ['키보드로 컷 선택', data.picks],
+    ['인접 구간으로 확대', data.across],
+  ]
+    .map(
+      ([label, sample]) =>
+        `<tr><td>${label}</td><td>${sample.gaps.length}회</td><td>${n(sample.p50)}ms</td><td>${n(sample.p95)}ms</td><td>${n(sample.worst)}ms</td></tr>`,
+    )
+    .join('')
+  return `<section id="dense-result">
+  <h2>5트랙 · ${data.all.toLocaleString('ko-KR')}컷 편집 응답</h2>
+  <p>개발 서버에서 2초짜리 컷을 채우고 동작별로 첫 회를 제외했습니다. 입력 직전부터 다음 애니메이션 프레임 콜백까지 측정했습니다. 모니터의 실제 표시 지연은 별도 측정이 필요합니다.</p>
+  <div class="table-wrap"><table><thead><tr><th>동작</th><th>표본</th><th>중앙값</th><th>p95</th><th>최대</th></tr></thead><tbody>${rows}</tbody></table></div>
+  <a href="dense-timeline.json">타임라인 입력 원자료</a></section>`
+}
+function retainedTable() {
+  const data = optional('retained-paired')
+  if (!data) return ''
+  const rows = data.groups
+    .map((group, i) => {
+      const middle = (key) => group.map((t) => t[key]).sort((a, b) => a - b)[1]
+      return (
+        '<tr><td>' +
+        esc(data.sha[i].slice(0, 7)) +
+        '</td><td>' +
+        n(middle('early') / 2 ** 20) +
+        'MiB</td><td>' +
+        n(middle('late') / 2 ** 20) +
+        'MiB</td><td>' +
+        middle('nodes') +
+        '</td><td>' +
+        middle('listeners') +
+        '</td></tr>'
+      )
+    })
+    .join('')
+  return (
+    '<section id="retained-result"><h2>메모리 정리 후 다시 확인</h2>' +
+    '<p>개발 서버에서 같은 1080p 두 트랙을 열고 12곳 탐색, 짧은 재생, 처음으로 복귀를 여덟 차례 반복했습니다. 매번 메모리를 정리했습니다. 두 차례 예열한 뒤 앞 세 번과 뒤 세 번의 JS 힙 중앙값을 구하고, 버전별 세 실행의 중앙값을 표시합니다. 노드와 이벤트 리스너는 뒤 세 번을 사용합니다. GPU와 디코더의 메모리는 별도입니다.</p>' +
+    '<div class="table-wrap"><table><thead><tr><th>버전</th><th>초반</th><th>후반</th><th>DOM 노드</th><th>리스너</th></tr></thead><tbody>' +
+    rows +
+    '</tbody></table></div>' +
+    '<a href="retained-paired.json">메모리 재검사 원자료</a></section>'
+  )
+}
+const productionSection =
+  productionTable(
+    'preview',
+    'static-result',
+    '배포 빌드에서 재생',
+    '두 영상과 음향, 자막을 복원하고 미리보기 해상도를 1080p로 설정했습니다.',
+  ) +
+  productionTable(
+    'grade-30',
+    'graded-result',
+    '조정 레이어와 3D LUT 적용 후 재생',
+    '두 영상 위에 V3 조정 레이어를 올려 색온도와 색조, 노출, 명암을 조절하고 17³ LUT를 적용했습니다.',
+  ) +
+  denseTable() +
+  retainedTable()
 const baseline = process.env.BASE_RUN
 let comparison = ''
 if (baseline) {

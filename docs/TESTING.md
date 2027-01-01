@@ -13,6 +13,7 @@ RUN=local npm run check
 RUN=local npm run bench:smoke
 RUN=local npm run bench:full
 RUN=local npm run bench:preview
+RUN=local npm run bench:grade
 RUN=local npm run report
 ```
 
@@ -38,6 +39,8 @@ RUN=local npm run report
 BASE_RUN=before RUN=after npm run report
 ```
 
+같은 `RUN`에서 `bench:preview`와 `bench:grade`를 실행하면 보고서에서 일반 재생과 색 보정 후의 결과를 각각 3회씩 볼 수 있습니다. 전체 검사를 마쳤다면 5트랙 9,000컷의 확대와 키보드 선택도 나옵니다. `Framecut-report.zip`에 표의 원자료가 들어가며 `scripts/verify_release.mjs`가 각 행과 압축한 JSON의 수치를 대조합니다.
+
 보고서와 `comparison.json`에 세 번의 탐색 p95·p99 중앙값, 최장 제출 간격, 재생 직후 JS 힙 중앙값, 제출 누락률과 음향·영상 대기열 상태가 표시됩니다. CPU, RAM, 운영체제, Chrome 버전, 시험 종류와 모드가 다르면 비교를 보류합니다. 해당 조건이 같아도 백그라운드 작업의 영향을 받을 수 있습니다. 지연 또는 메모리가 10% 이상 늘거나 제출 누락률이 0.2%p 이상 증가하면 두 빌드를 번갈아 다시 측정합니다. 오디오 예약 지연과 영상 대기열 고갈 증가, 회차별 허용 범위 초과도 따로 표시합니다.
 
 ### 같은 환경에서 두 커밋 번갈아 재측정하기
@@ -57,9 +60,12 @@ BASE_RUN=local-base BENCH_RUN=local-current RUN=local npm run report
 
 ```sh
 BASE_RUN=before RUN=after node tests/retention.mjs
+BASE_REF=37f8c19 RUN=dev-memory npm run bench:recheck -- retained
 ```
 
-이전·현재 빌드를 각각 세 번씩 번갈아 엽니다. 매번 여행 필름에서 6개 클립을 탐색하고 잠시 재생한 뒤 첫 프레임에서 멈춥니다. 2회 예열하고 6회 측정해 앞뒤 세 번의 중앙값과 DOM 노드 수를 남깁니다. 결과는 `retention-before-after.json`에 기록됩니다. JS 힙이 안정적이어도 디코더나 GPU 메모리의 누수까지 판정할 수는 없습니다.
+`bench:recheck -- retained`는 지정한 커밋과 HEAD의 개발 서버를 번갈아 세 번씩 엽니다. 일반 재생 검사와 같은 1080p 2트랙 60초 시퀀스에서 매번 12곳 탐색, 짧은 재생과 첫 프레임 복귀를 8회 반복합니다. 각 반복 후 Chrome에서 메모리를 정리합니다. 앞 2회는 예열이며 남은 6회 중 앞뒤 3회의 힙 중앙값과 DOM 노드·리스너 수를 `retained-paired.json`에서 확인합니다. 지연 측정과 따로 실행하세요.
+
+`tests/retention.mjs`는 이전·현재 정적 빌드를 각각 세 번씩 번갈아 엽니다. 매번 여행 필름에서 6개 클립을 탐색하고 잠시 재생한 뒤 첫 프레임에서 멈춥니다. 2회 예열하고 6회 측정해 앞뒤 세 번의 중앙값과 DOM 노드 수를 남깁니다. 결과는 `retention-before-after.json`에 기록됩니다. JS 힙이 안정적이어도 디코더나 GPU 메모리의 누수까지 판정할 수는 없습니다.
 
 ## ZIP과 결과 검수
 

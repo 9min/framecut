@@ -5,6 +5,7 @@ if (
     'large',
     'gestures',
     'multicam-dense',
+    'retained',
     'live',
     'live-cuts',
     'many-captions',

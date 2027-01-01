@@ -1,6 +1,6 @@
 // Run after the complete test suite, report and ZIP generation for the same RUN.
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -86,15 +86,57 @@ try {
     }
     await page.locator('#listen').screenshot({ path: join(root, 'listen.png') })
   }
-  const previewRows = page.locator('#static-result tbody tr')
-  if (await page.locator('#static-result').count()) {
-    const data = JSON.parse(readFileSync(join(files, 'report', 'preview.json'), 'utf-8'))
-    assert.equal(data.results.length, 3)
-    assert.equal(await previewRows.count(), 3)
-    for (const [i, r] of data.results.entries()) {
-      const row = previewRows.nth(i).locator('td')
-      assert.equal(await row.nth(1).innerText(), r.drawn + '장')
-      assert.equal(await row.nth(5).innerText(), r.seek.p95.toFixed(1) + 'ms')
+  for (const [section, key] of [
+    ['static-result', 'preview'],
+    ['graded-result', 'grade-30'],
+    ['dense-result', 'dense-timeline'],
+  ]) {
+    const path = join(files, 'report', key + '.json')
+    const block = page.locator('#' + section)
+    const measured = existsSync(join(root, key + '.json'))
+    assert.equal(await block.count(), measured ? 1 : 0, key)
+    if (!measured) continue
+    assert.equal(await block.locator('a').getAttribute('href'), key + '.json')
+    const data = JSON.parse(readFileSync(path, 'utf-8'))
+    const metrics =
+      key === 'dense-timeline'
+        ? [data.fits, data.picks, data.across].map((t) => [
+            t.gaps.length + '회',
+            t.p50.toFixed(1) + 'ms',
+            t.p95.toFixed(1) + 'ms',
+            t.worst.toFixed(1) + 'ms',
+          ])
+        : data.results.map((t) => [
+            t.drawn + '장',
+            t.missed + '장',
+            t.maxGap.toFixed(1) + 'ms',
+            t.underruns + '회',
+            t.seek.p95.toFixed(1) + 'ms',
+          ])
+    const rows = block.locator('tbody tr')
+    assert.equal(metrics.length, 3)
+    assert.equal(await rows.count(), metrics.length)
+    for (const [i, values] of metrics.entries()) {
+      assert.deepEqual((await rows.nth(i).locator('td').allTextContents()).slice(1), values)
+    }
+  }
+
+  const retained = join(files, 'report', 'retained-paired.json')
+  const hasMemory = existsSync(join(root, 'retained-paired.json'))
+  assert.equal(await page.locator('#retained-result').count(), hasMemory ? 1 : 0)
+  if (hasMemory) {
+    const source = readFileSync(join(root, 'retained-paired.json'))
+    assert.ok(source.equals(readFileSync(retained)))
+    const { sha, medians } = JSON.parse(source)
+    const rows = page.locator('#retained-result tbody tr')
+    assert.equal(await rows.count(), 2)
+    for (const [i, key] of ['baseline', 'current'].entries()) {
+      const values = medians.map((row) =>
+        row.key === 'late' || row.key === 'early'
+          ? (row[key] / 2 ** 20).toFixed(1) + 'MiB'
+          : String(row[key]),
+      )
+      assert.deepEqual(await rows.nth(i).locator('td').allTextContents(), [sha[i].slice(0, 7), ...values])
     }
   }
   if (await page.locator('#comparison').count()) {
