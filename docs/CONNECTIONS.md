@@ -248,6 +248,8 @@ claude mcp add --transport stdio framecut -- "$(command -v node)" "$PWD/scripts/
 
 빠른 명령으로 `렌더 대기열 열기`를 입력하거나 `editor_transport`의 `control`에 `{"type":"open_panel","name":"queue"}`를 지정하세요. `prepare_export`로 설정을 채운 뒤 사용자가 직접 **대기열에 추가** 또는 **저장**을 누릅니다. 출력할 원본이나 결과 파일을 MCP로 보내지 않습니다.
 
+완료한 단일 MP4는 `viewer.renderQueue.jobs`에 `movie.fps`와 `movie.frames`를 표시합니다. `출력 결과 2번 61번째 프레임 확인` 또는 `editor_transport`의 `{"type":"preview_render","job":2,"frame":61}`로 열 수 있습니다. `frame`은 1부터 시작하는 출력 순서이며 생략하면 첫 장입니다. 클라이언트에는 영상과 파일 이름을 보내지 않습니다. 재생과 저장은 사용자가 직접 합니다.
+
 이전 탭의 복구 목록은 로컬 대기열에서 직접 확인하세요. 복구 전의 작업 정보는 MCP로 전송되지 않습니다.
 
 `editor_context`의 `viewer.renderQueue`는 현재 프로젝트의 작업이 있을 때만 나타납니다. `paused`는 다음 작업이 정지되어 있는지, `jobs`는 작업 번호와 편집 리비전, 상태, 진행률(0~1), 다운로드 요청 여부를 나타냅니다. `previewHold`가 참이면 미리보기 재생이 끝날 때까지 해당 작업을 보류합니다. `downloaded`는 브라우저에 저장을 요청했다는 뜻입니다. 파일이 디스크에 기록되었는지는 확인하지 못합니다.

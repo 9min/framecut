@@ -42,6 +42,15 @@ export function viewRequest(text: string): Transport | undefined {
       title: project[1]?.trim(),
     }
   const line = text.trim().replace(/\s+/g, '').replace(/해줘$/, '')
+  const proofRequest = line.match(
+    /^(?:출력|렌더)(?:결과)?(\d+)번(?:(\d+)번째(?:프레임|화면))?(?:보기|확인|열기)$/,
+  )
+  if (proofRequest)
+    return {
+      type: 'preview_render',
+      job: Number(proofRequest[1]),
+      ...(proofRequest[2] ? { frame: Number(proofRequest[2]) } : {}),
+    }
   const track = line.match(/^([VAT][1-8])?(?:현재위치|재생헤드)?(이전|이후|앞쪽|뒤쪽)클립선택$/i)
   if (track)
     return {
@@ -253,6 +262,8 @@ export function describeView(c: Transport, p: Project, head: number): string {
       return '타임라인 확대 · ' + c.factor + '배'
     case 'open_panel':
       return panels[c.name] + ' 열기'
+    case 'preview_render':
+      return '출력 결과 ' + c.job + '번 열기 · ' + (c.frame ?? 1) + '번째 프레임'
     case 'find_sequence': {
       const page = sequenceUsagePage(p, c.sequence, c.sourceFrame, c.offset)
       return [

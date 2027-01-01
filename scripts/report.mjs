@@ -24,6 +24,7 @@ const total = (key) => results.reduce((s, r) => s + r[key], 0)
 const pairs = proxy.before.samples.map((ms, i) => [ms, proxy.after.samples[i]])
 const max = Math.ceil(Math.max(...pairs.flat()) / 50) * 50
 const labels = {
+  'movie-proof': '완성된 MP4 확인과 편집 위치 이동',
   'sequence-bin': '시퀀스 3,000개 검색과 복원, 가상 목록 탐색 및 마지막 항목 열기',
   'sequence-catalog': '시퀀스 관리, 이름 변경과 독립 복제, 미사용 제거·복구와 영상 240장',
   'fit-sequence': '중첩 길이 맞춤, 충돌과 뒤 컷 이동, 취소·복구와 출력 210장',

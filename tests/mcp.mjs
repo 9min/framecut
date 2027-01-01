@@ -896,9 +896,36 @@ try {
     paused: true,
     jobs: [{ id: 1, status: 'waiting', progress: 0, revision: again.revision }],
   })
+  const lookAt = (frame, reject = false) =>
+    invoke(
+      'editor_transport',
+      {
+        projectId,
+        revision: again.revision,
+        control: { type: 'preview_render', job: 1, frame },
+      },
+      reject,
+    )
+  await lookAt(3, true)
   await btn('렌더 대기열').click()
-  await btn('1번 취소').click()
+  await btn('대기열 재개').click()
+  await btn('1번 결과 확인').waitFor({ timeout: 40000 })
+  await dismiss()
+  const completed = (await invoke('editor_context')).viewer.renderQueue.jobs[0]
+  assert.equal(completed.movie.fps, 23.976)
+  assert.ok(completed.movie.frames >= 3)
+  assert.equal(completed.file, undefined)
+  await lookAt(completed.movie.frames + 1, true)
+  assert.equal((await lookAt(3)).awaitingSelection, true)
+  await btn('출력 재생').waitFor()
+  await page.waitForFunction(() => {
+    const v = document.querySelector('.proof-screen video')
+    return v?.paused && !v.seeking && v.currentTime > 0.09 && v.currentTime < 0.12
+  })
+  assert.equal(await page.getByLabel('출력 결과 위치').inputValue(), '3')
+  await btn('대기열').click()
   await btn('1번 삭제').click()
+  await btn('지우기').click()
   await dismiss()
   const bundle = await invoke('editor_transport', {
     projectId,

@@ -172,23 +172,28 @@ export function ExportDialog({
     if (worker.current || !total || !allowed(false)) return
     const [width, height] = fitAspect(project.ratio, size)
     try {
-      const id = renders.add(snapshot(), {
-        revision,
-        mime,
-        name: exportName,
-        summary: [
-          format === 'wav' ? 'PCM 24비트 · 48 kHz' : width + ' × ' + height,
-          ...(format === 'mp4' ? [fps + ' fps', (bitrateMbps ?? standard) + ' Mbps'] : []),
-          ...(batch ? [selected.map((v) => (v === 'clean' ? '무자막' : v)).join(' · ')] : []),
-          format === 'png' ? tc(frame) : span ? tc(a) + ' – ' + tc(b) : '전체 ' + tc(b),
-        ].join(' · '),
-        estimate:
-          format === 'wav'
-            ? 44 + exportFrames * 9600
-            : format === 'png'
-              ? width * height * 4 + 65536
-              : estimate * (batch ? selected.length : 1),
-      })
+      const id = renders.add(
+        snapshot(),
+        {
+          revision,
+          mime,
+          name: exportName,
+          summary: [
+            format === 'wav' ? 'PCM 24비트 · 48 kHz' : width + ' × ' + height,
+            ...(format === 'mp4' ? [fps + ' fps', (bitrateMbps ?? standard) + ' Mbps'] : []),
+            ...(batch ? [selected.map((v) => (v === 'clean' ? '무자막' : v)).join(' · ')] : []),
+            format === 'png' ? tc(frame) : span ? tc(a) + ' – ' + tc(b) : '전체 ' + tc(b),
+          ].join(' · '),
+          estimate:
+            format === 'wav'
+              ? 44 + exportFrames * 9600
+              : format === 'png'
+                ? width * height * 4 + 65536
+                : estimate * (batch ? selected.length : 1),
+        },
+        false,
+        project,
+      )
       queued(id)
     } catch (e) {
       message(e)

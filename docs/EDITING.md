@@ -1053,6 +1053,16 @@ Kdenlive의 [알파 그라데이션](https://docs.kdenlive.org/en/effects_and_fi
 
 [Kdenlive의 렌더 대기열](https://docs.kdenlive.org/en/exporting/render.html)과 [Adobe Media Encoder의 작업 순서와 출력](https://helpx.adobe.com/bg/media-encoder/desktop/encoding-and-exporting/encode-export-video-audio.html)을 참고했습니다.
 
+### 완성된 MP4에서 편집 위치로 돌아가기
+
+1. **내보내기**에서 MP4 한 개를 **대기열에 추가**합니다. 앞뒤를 I와 O로 지정하고 내보내기 범위를 구간으로 고르면 필요한 부분만 출력할 수 있습니다.
+2. **Shift+E**로 렌더 대기열을 열고 완료한 작업의 **확인**을 누릅니다. 이 화면은 대기열이 만든 파일을 재생합니다. 저장하거나 다시 인코딩하지 않아도 됩니다.
+3. Space로 재생·정지하고 ← →로 한 장, Shift를 함께 눌러 다섯 장을 이동합니다. Home과 End는 처음과 끝입니다. 반복, 음소거, 0.25~2배속과 브라우저가 지원하는 전체 화면을 사용할 수 있습니다.
+4. 고칠 장면에서 멈춘 뒤 **여기서 편집**을 누릅니다. 구간 시작과 실제 출력 속도를 반영한 30fps 편집 위치로 돌아갑니다. 두 출력 화면이 같은 편집 프레임에 대응할 수 있습니다.
+5. **MP4 저장**은 대기열의 같은 파일을 저장합니다. **대기열**을 누르면 목록으로 돌아갑니다.
+
+대기열에 넣은 편집본이 변경되거나 다른 시퀀스를 열었거나 탭을 복구하면 해당 위치로 돌아가는 버튼이 비활성화됩니다. 완성된 영상을 검토하고 저장할 수 있습니다. 프레임 이동은 브라우저의 MP4 탐색을 사용합니다. ZIP 묶음, 디스크에 바로 쓴 결과와 PNG·WAV는 이 화면에 포함되지 않습니다.
+
 ### 출력할 화면을 한 장씩 확인하기
 
 **내보내기 → MP4 영상**에서 출력할 구간, 해상도와 프레임 속도를 정하고 **출력 프레임 확인**을 펼칩니다. [Kdenlive의 프로젝트 모니터](https://docs.kdenlive.org/en/user_interface/monitors/project_monitor.html)와 [Premiere 내보내기 설정](https://helpx.adobe.com/premiere/desktop/render-and-export/export-files/overview-of-export-settings.html)을 참고했습니다.

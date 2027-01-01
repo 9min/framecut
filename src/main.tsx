@@ -267,6 +267,7 @@ function App({ s }: { s: Session }) {
       message(err)
     }
   }
+  const [proof, setProof] = useState<{ id: number; frame: number }>()
   const [output, setOutput] = useState<Extract<Transport, { type: 'prepare_export' }>>()
   const [size, setSize] = useState(1080)
   const progress = useRef<number | undefined>(undefined)
@@ -897,6 +898,7 @@ function App({ s }: { s: Session }) {
   function open(m: string) {
     pause()
     setModal(m)
+    if (m === 'queue') setProof(undefined)
     if (m === 'export') {
       setToast('')
       setOutput(undefined)
@@ -1158,6 +1160,12 @@ function App({ s }: { s: Session }) {
         if (control.name === 'mask' && !item?.adjustment) throw Error('조정 레이어를 먼저 선택하세요.')
         open(control.name)
         return { awaitingSelection: true }
+      case 'preview_render': {
+        const view = renders.proof(project.id, control.job, control.frame)
+        open('queue')
+        setProof(view)
+        return { awaitingSelection: true }
+      }
       case 'find_sequence':
         return sequenceUsagePage(project, control.sequence, control.sourceFrame, control.offset)
       case 'find_source': {
@@ -2380,6 +2388,12 @@ function App({ s }: { s: Session }) {
       )}
       {modal === 'queue' && (
         <QueuePanel
+          initial={proof}
+          project={project}
+          jump={(f) => {
+            setModal('')
+            seek(f)
+          }}
           canAdd={!!total}
           close={() => setModal('')}
           add={() => open('export')}

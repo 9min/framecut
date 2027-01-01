@@ -1,3 +1,5 @@
+import { movieClock, type MovieClock } from './movie-proof.ts'
+import { isOutputRate } from './output-rates.ts'
 import type { Project, Range } from './model.ts'
 import type { Sources } from './media.ts'
 import type { Format } from './delivery.ts'
@@ -33,6 +35,8 @@ type Job = Info & {
   file?: Blob
   previewHold?: boolean
   receipt?: Receipt
+  movie?: MovieClock
+  origin?: WeakRef<Project>
   downloaded?: boolean
   error?: string
 }
@@ -99,7 +103,8 @@ export class RenderQueue {
     return jobs.length
       ? {
           paused: this.state.paused,
-          jobs: jobs.map(({ id, status, progress, revision, downloaded, previewHold }) => ({
+          jobs: jobs.map(({ id, status, progress, revision, downloaded, previewHold, movie }) => ({
+            ...(movie ? { movie: { fps: movie.fps, frames: movie.count } } : {}),
             id,
             status,
             progress,
@@ -120,7 +125,14 @@ export class RenderQueue {
   request(id: number) {
     return this.inputs.get(id)
   }
-  add(input: RenderInput, info: Info, hold = false) {
+  proof(projectId: string, id: number, frame = 1) {
+    const job = this.state.jobs.find((j) => j.projectId === projectId && j.id === id)
+    if (!job?.movie || !job.file) throw Error('이 프로젝트에서 완료된 단일 MP4 작업을 선택하세요.')
+    if (!Number.isSafeInteger(frame) || frame < 1 || frame > job.movie.count)
+      throw Error('출력 프레임 번호는 1부터 ' + job.movie.count + '까지입니다.')
+    return { id, frame }
+  }
+  add(input: RenderInput, info: Info, hold = false, origin?: Project) {
     const { jobs } = this.state
     if (jobs.length >= maxJobs)
       throw Error('대기열에서 이전 작업을 지워 주세요. 최대 ' + maxJobs + '개까지 추가할 수 있습니다.')
@@ -134,7 +146,17 @@ export class RenderQueue {
     // RenderInput holds an immutable document and a private map of original Blobs.
     this.inputs.set(id, input)
     this.publish(
-      [...jobs, { ...info, id, projectId: input.p.id, status: 'waiting', progress: 0 }],
+      [
+        ...jobs,
+        {
+          ...info,
+          id,
+          projectId: input.p.id,
+          origin: origin ? new WeakRef(origin) : undefined,
+          status: 'waiting',
+          progress: 0,
+        },
+      ],
       hold || this.state.paused,
     )
     this.next()
@@ -233,6 +255,10 @@ export class RenderQueue {
             status: 'ready',
             progress: 1,
             file,
+            movie:
+              format === 'mp4' && !request.editions && isOutputRate(request.fps)
+                ? movieClock(request.fps, span)
+                : undefined,
             receipt,
             previewHold: undefined,
             lane: undefined,

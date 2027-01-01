@@ -1,0 +1,147 @@
+dialog:has(.proof-view) {
+  width: min(900px, 95vw);
+  max-height: calc(100dvh - 18px);
+  overflow: auto;
+}
+.proof-view {
+  display: grid;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.proof-title {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.proof-title strong {
+  font-size: 14px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.proof-title small,
+.proof-help {
+  font-size: 12px;
+  color: #aeb8c6;
+  margin: 0;
+  line-height: 1.48;
+}
+.proof-screen {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: #101215;
+  border: 1px solid #35383d;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.proof-screen video {
+  margin: 0;
+  border-radius: 0;
+  object-fit: contain;
+  background: #040505;
+  height: auto;
+  min-height: 140px;
+  max-height: clamp(166px, 52vh, 520px);
+  cursor: pointer;
+}
+.proof-screen:fullscreen {
+  background: #000;
+  border-radius: 0;
+  border: 0;
+}
+.proof-screen:fullscreen video {
+  min-height: 0;
+  max-height: none;
+  height: auto;
+  flex: 1;
+}
+.proof-strip {
+  padding: 12px 16px;
+  display: grid;
+  gap: 6px;
+}
+.proof-readout,
+.proof-controls,
+.proof-actions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.proof-readout {
+  font-size: 12px;
+  color: #bac4ce;
+}
+.proof-readout b {
+  color: #edf1f5;
+}
+.proof-readout strong {
+  font:
+    600 14px ui-monospace,
+    monospace;
+  color: var(--mint);
+}
+.proof-readout span:last-child {
+  margin-left: auto;
+}
+.proof-strip input {
+  width: 100%;
+  margin: 0;
+  cursor: ew-resize;
+}
+.proof-controls .proof-play {
+  background: var(--mint);
+  color: #12201e;
+  border-radius: 50%;
+  height: 34px;
+  width: 34px;
+}
+.proof-controls .proof-play:enabled:hover {
+  background: #9cefd8;
+  color: #111719;
+}
+.proof-controls select {
+  margin-left: auto;
+  width: auto;
+  min-width: 66px;
+  background: #1e2228;
+  border: 1px solid #383f48;
+  border-radius: 6px;
+  font-size: 13px;
+  height: 28px;
+  color: #d9e1e7;
+  padding: 0 6px;
+}
+.proof-screen [role='alert'] {
+  font-size: 12px;
+  color: #ffb9a2;
+}
+.proof-actions button:first-child {
+  margin-right: auto;
+}
+@media (max-width: 580px) {
+  dialog:has(.proof-view) > section {
+    padding: 13px;
+  }
+  .proof-strip {
+    padding: 10px 8px;
+  }
+  .proof-controls {
+    gap: 4px;
+  }
+  .proof-readout {
+    font-size: 11px;
+  }
+  .proof-readout strong {
+    font-size: 12px;
+  }
+  .proof-actions {
+    gap: 6px;
+  }
+  .proof-actions button {
+    font-size: 12px;
+    padding: 0 9px;
+    gap: 4px;
+  }
+}

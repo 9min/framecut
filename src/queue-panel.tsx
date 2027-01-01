@@ -1,3 +1,5 @@
+import { MovieViewer } from './movie-viewer.tsx'
+import type { Project } from './model.ts'
 import { journal } from './queue-recovery.ts'
 import { useState, useEffect, useSyncExternalStore } from 'react'
 import {
@@ -98,11 +100,17 @@ function Recovery() {
   )
 }
 export function QueuePanel({
+  initial,
+  project,
+  jump,
   add,
   review,
   canAdd,
   close,
 }: {
+  project: Project
+  initial?: { id: number; frame: number }
+  jump: (frame: number) => void
   add: () => void
   review: (r: Receipt) => void
   canAdd: boolean
@@ -110,8 +118,28 @@ export function QueuePanel({
 }) {
   const { jobs, paused } = useSyncExternalStore(renders.subscribe, renders.get)
   const { saving, warning, items } = useSyncExternalStore(journal.subscribe, journal.get)
+  const [chosen, choose] = useState(initial)
   const [prefer, setPrefer] = useState(renders.prioritizePlayback)
   const [deleting, setDeleting] = useState<number>()
+  const shown = jobs.find((j) => j.id === chosen?.id)
+  if (shown?.movie && shown.file)
+    return (
+      <MovieViewer
+        file={shown.file}
+        movie={shown.movie}
+        name={shown.name}
+        summary={shown.summary}
+        frame={chosen!.frame}
+        key={shown.id}
+        jump={shown.origin?.deref() === project ? jump : undefined}
+        save={() => {
+          download(shown.file!, shown.name)
+          renders.downloaded(shown.id)
+        }}
+        back={() => choose(undefined)}
+        close={close}
+      />
+    )
   const active = jobs.find((j) => j.status === 'rendering')
   const waiting = jobs.filter((j) => j.status === 'waiting')
   const complete = jobs.filter((j) => j.status === 'ready')
@@ -227,6 +255,16 @@ export function QueuePanel({
                         )}
                         {j.file && (
                           <>
+                            {j.movie && (
+                              <button
+                                className="secondary"
+                                aria-label={prefix + '결과 확인'}
+                                onClick={() => choose({ id: j.id, frame: 1 })}
+                              >
+                                <Play size={14} />
+                                확인
+                              </button>
+                            )}
                             {j.receipt && (
                               <Icon
                                 label={prefix + '음량 검수'}
