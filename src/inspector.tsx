@@ -478,7 +478,9 @@ export function Inspector({
             </button>
           )}
           {!isAudio && !isText && <ToneUI key={'tone-' + c.id} c={c} patch={patch} balance={balance} />}
-          {!isAudio && !isText && <GradeUI key={c.id} c={c} p={p} dispatch={dispatch} polygon={polygon} />}
+          {!isAudio && !isText && (
+            <GradeUI key={c.id} c={c} p={p} head={head} seek={seek} dispatch={dispatch} polygon={polygon} />
+          )}
           {!c.adjustment && !isAudio && !isText && (
             <TransitionUI c={c} p={p} dispatch={dispatch} seek={seek} />
           )}

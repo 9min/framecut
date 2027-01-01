@@ -1,3 +1,4 @@
+import { sampleGradient, clock as gradientClock } from './gradient-keys.ts'
 import { activeEQ, EqualizerState } from './equalizer.ts'
 import { sourcePlanes } from './audio-channels.ts'
 import { mixing } from './blends.ts'
@@ -490,7 +491,12 @@ export async function* frames(
         close: () => {},
       }
     }
-    const state = c.motion?.length ? { ...c, ...pose(c, f, step) } : c
+    let state = c.motion?.length ? { ...c, ...pose(c, f, step) } : c
+    if (c.grade?.gradient?.keys)
+      state = {
+        ...state,
+        grade: { ...c.grade, gradient: sampleGradient(c.grade.gradient, gradientClock(c, f, step)) },
+      }
     const source =
       !bank.bypassColor && l.sample && !c.sequence
         ? byId.get(c.visual?.id || c.asset)?.sourceColor

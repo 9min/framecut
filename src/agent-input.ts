@@ -122,6 +122,13 @@ export const agentInput = z.strictObject({
                 y2: scalar,
                 hold: scalar,
                 reverse: z.boolean(),
+                keys: z
+                  .array(
+                    z.object({ frame: scalar, x1: scalar, y1: scalar, x2: scalar, y2: scalar, hold: scalar }),
+                  )
+                  .min(1)
+                  .max(512)
+                  .optional(),
               })
               .optional(),
             polygon: z

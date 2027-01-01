@@ -1,3 +1,4 @@
+import { moveGradient } from './gradient-keys.ts'
 import { speedPartner } from './audio-edits.ts'
 import { isAudio, isVideo } from './tracks.ts'
 import type { Fade } from './fades.ts'
@@ -51,6 +52,7 @@ function move(c: Clip, asset: string, frames: number, delta: number, still: bool
     asset,
     clock,
     offset,
+    ...(c.grade?.gradient?.keys ? { grade: moveGradient(c, shift) } : {}),
     motion: c.motion?.map((k) => ({ ...k, frame: k.frame + shift })),
     volume: c.volume?.map((k) => ({ ...k, frame: k.frame + shift })),
     fadeIn: fade(c.fadeIn),

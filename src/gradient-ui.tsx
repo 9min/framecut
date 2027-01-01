@@ -1,4 +1,7 @@
-import { useId, useRef, useState, type PointerEvent } from 'react'
+import { clock, gradientKey, sampleGradient } from './gradient-keys.ts'
+import type { Clip } from './model.ts'
+import { Diamond, DiamondPlus, ChevronLeft, ChevronRight } from 'lucide-react'
+import { useMemo, useId, useRef, useState, type PointerEvent } from 'react'
 import { RotateCcw } from 'lucide-react'
 import { clamp } from './model.ts'
 import { NumberBox, Icon } from './ui.tsx'
@@ -8,15 +11,30 @@ import './gradient.css'
 const pct = (n: number) => n + '%'
 type End = 'start' | 'end'
 export function GradientControl({
-  value,
+  c,
+  head,
+  seek,
   apply,
   locked,
 }: {
-  value?: Gradient
+  c: Clip
+  head: number
+  seek: (f: number) => void
   apply: (g: Gradient | null) => void
   locked: boolean
 }) {
   const id = useId()
+  const raw = c.grade?.gradient
+  const frame = clock(c, head)
+  const inside = head >= c.start && head < c.start + c.len
+  const value = useMemo(() => raw && sampleGradient(raw, frame), [raw, frame])
+  const visible =
+    raw?.keys
+      ?.filter((k) => k.frame >= c.offset && k.frame < c.offset + c.len)
+      .map((k) => c.start + k.frame - c.offset) ?? []
+  const prev = visible.findLast((t) => t < head),
+    following = visible.find((t) => t > head)
+  const hasKey = visible.includes(head)
   const [draft, setDraft] = useState<Gradient>()
   const drag = useRef<{ side: End; pointer: number; value: Gradient } | undefined>(undefined)
   const g = draft ?? value
@@ -29,7 +47,19 @@ export function GradientControl({
       report('두 점을 1% 이상 떨어뜨리세요.')
       return
     }
-    apply(next)
+    if (next?.keys && raw?.keys) {
+      if (next.reverse !== raw.reverse) apply({ ...raw, reverse: next.reverse })
+      else key('set', next)
+    } else apply(next)
+  }
+  function key(mode: 'set' | 'remove' | 'clear', next?: Gradient) {
+    try {
+      report('')
+      apply(gradientKey(c, head, mode, next))
+    } catch (e) {
+      retry((n) => n + 1)
+      report(e instanceof Error ? e.message : '그라데이션 키를 확인하세요.')
+    }
   }
   function cancel() {
     drag.current = undefined
@@ -69,7 +99,9 @@ export function GradientControl({
           aria-label="그라데이션 마스크"
           value={g?.kind ?? 'off'}
           onChange={(e) =>
-            commit(e.target.value === 'linear' ? sky : e.target.value === 'radial' ? vignette : null)
+            raw?.keys && (e.target.value === 'linear' || e.target.value === 'radial')
+              ? apply({ ...raw, kind: e.target.value })
+              : commit(e.target.value === 'linear' ? sky : e.target.value === 'radial' ? vignette : null)
           }
         >
           <option value="off">없음</option>
@@ -86,6 +118,38 @@ export function GradientControl({
       </div>
       {g && (
         <>
+          <div className="gradient-keys">
+            <span>{raw?.keys ? '키 ' + visible.length + '개' : '위치 키프레임'}</span>
+            <Icon
+              icon={ChevronLeft}
+              label="이전 그라데이션 키"
+              size={15}
+              disabled={prev === undefined}
+              onClick={() => prev !== undefined && seek(prev)}
+            />
+            <Icon
+              icon={hasKey ? Diamond : DiamondPlus}
+              label={hasKey ? '그라데이션 키 삭제' : '그라데이션 키 추가'}
+              size={15}
+              active={hasKey}
+              disabled={!inside}
+              onClick={() => key(hasKey ? 'remove' : 'set')}
+            />
+            <Icon
+              icon={ChevronRight}
+              label="다음 그라데이션 키"
+              size={15}
+              disabled={following === undefined}
+              onClick={() => following !== undefined && seek(following)}
+            />
+            <Icon
+              icon={RotateCcw}
+              label="현재 위치로 그라데이션 키 전체 초기화"
+              disabled={!raw?.keys || !inside}
+              size={13}
+              onClick={() => key('clear')}
+            />
+          </div>
           <svg
             role="img"
             tabIndex={locked ? -1 : 0}
@@ -152,7 +216,13 @@ export function GradientControl({
               </g>
             ))}
           </svg>
-          <small>두 점을 끌어 조절하세요. 밝은 곳에 효과가 남습니다.</small>
+          <small>
+            {raw?.keys
+              ? inside
+                ? '위치를 바꾸면 현재 프레임에 키가 저장됩니다.'
+                : '재생 헤드를 이 클립 안에 놓으세요.'
+              : '두 점을 끌어 조절하세요. 밝은 곳에 효과가 남습니다.'}
+          </small>
           {(
             [
               ['시작', 'x1', 'y1'],
@@ -168,7 +238,7 @@ export function GradientControl({
                   key={field + attempt}
                   prefix={field[0].toUpperCase()}
                   label={'그라데이션 ' + name + ' ' + field[0].toUpperCase()}
-                  value={g[field]}
+                  value={+g[field].toFixed(2)}
                   min={0}
                   max={100}
                   unit="%"
@@ -189,7 +259,7 @@ export function GradientControl({
             <NumberBox
               prefix="유지"
               label="그라데이션 유지 구간"
-              value={g.hold}
+              value={+g.hold.toFixed(2)}
               min={0}
               max={95}
               unit="%"

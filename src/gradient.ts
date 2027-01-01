@@ -1,3 +1,4 @@
+import { validKeys, validGeometry, type GradientKey } from './gradient-keys.ts'
 // Gradient coordinates use the local picture's width and height as 100%.
 // The radial mask is an ellipse in picture space and a circle here.
 export type Gradient = {
@@ -8,6 +9,7 @@ export type Gradient = {
   y2: number
   hold: number
   reverse: boolean
+  keys?: GradientKey[]
 }
 export const sky: Gradient = { kind: 'linear', x1: 50, y1: 12, x2: 50, y2: 65, hold: 0, reverse: false }
 export const vignette: Gradient = { kind: 'radial', x1: 50, y1: 50, x2: 95, y2: 80, hold: 35, reverse: true }
@@ -16,12 +18,11 @@ export function validGradient(g: Gradient) {
     !!g &&
     typeof g === 'object' &&
     !Array.isArray(g) &&
-    Object.keys(g).every((k) => Object.hasOwn(sky, k)) &&
+    Object.keys(g).every((k) => k === 'keys' || Object.hasOwn(sky, k)) &&
     (g.kind === 'linear' || g.kind === 'radial') &&
     typeof g.reverse === 'boolean' &&
-    [g.x1, g.y1, g.x2, g.y2, g.hold].every((n) => Number.isFinite(n) && n >= 0 && n <= 100) &&
-    g.hold <= 95 &&
-    Math.hypot(g.x2 - g.x1, g.y2 - g.y1) >= 1
+    validGeometry(g) &&
+    validKeys(g.keys)
   )
 }
 export function gradientName(g: Gradient) {
@@ -38,7 +39,8 @@ export function gradientName(g: Gradient) {
     ' · 유지 ' +
     g.hold +
     '%' +
-    (g.reverse ? ' · 반전' : '')
+    (g.reverse ? ' · 반전' : '') +
+    (g.keys ? ' · 키 ' + g.keys.length + '개' : '')
   )
 }
 type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D

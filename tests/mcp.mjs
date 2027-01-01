@@ -291,6 +291,21 @@ try {
   assert.deepEqual(ramp.result.clips[0].grade.gradient, gradient)
   assert.deepEqual(ramp.result.clips[0].grade.polygon, polygon)
   await invoke('edit_preview', gradientRequest({ ...gradient, y2: 0 }), true)
+  const gradientKeys = [0, 59].map((frame, i) => ({
+    frame,
+    x1: 50,
+    y1: 10 + i * 25,
+    x2: 50,
+    y2: 70 + i * 25,
+    hold: 0,
+  }))
+  const keyed = await invoke('edit_preview', gradientRequest({ ...gradient, keys: gradientKeys }))
+  assert.deepEqual(keyed.result.clips[0].grade.gradient.keys, gradientKeys)
+  await invoke(
+    'edit_preview',
+    gradientRequest({ ...gradient, keys: [gradientKeys[0], gradientKeys[0]] }),
+    true,
+  )
   await invoke(
     'edit_preview',
     {

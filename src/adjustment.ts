@@ -19,6 +19,7 @@ export function layerPreset(c: Clip, recipe: Recipe) {
 }
 export function activeRecipe(c: Clip, r: Recipe) {
   return (
+    !c.grade?.gradient?.keys &&
     c.contrast === r.contrast &&
     c.brightness === r.brightness &&
     c.saturation === r.saturation &&

@@ -1,3 +1,4 @@
+import { gradientKey } from './gradient-keys.ts'
 import { sky, vignette } from './gradient.ts'
 import { eqNames, eqPresets, neutralEQ } from './equalizer.ts'
 import { soundSource } from './camera-mic.ts'
@@ -96,6 +97,7 @@ export function parseCommands(
     const eqPreset = (Object.keys(eqNames) as (keyof typeof eqNames)[]).find(
       (k) => s.replace(/\s/g, '') === eqNames[k].replace(/\s/g, ''),
     )
+    const gradientAction = s.match(/^(?:그라데이션|그라디언트)\s*키(?:프레임)?\s*(추가|삭제|초기화)$/)
     const gradientCommand = s.match(
       /^(?:그라데이션|그라디언트)(?:\s*마스크)?\s*(선형|방사형|반전|해제|제거)$/,
     )
@@ -596,6 +598,10 @@ export function parseCommands(
               },
             ],
       }
+    } else if (gradientAction) {
+      if (!selected) throw Error('그라데이션 키를 설정할 클립을 선택하세요.')
+      const mode = gradientAction[1] === '삭제' ? 'remove' : gradientAction[1] === '초기화' ? 'clear' : 'set'
+      op = { type: 'grade', id: selected.id, patch: { gradient: gradientKey(selected, head, mode) } }
     } else if (gradientCommand) {
       if (!selected) throw Error('그라데이션을 적용할 영상이나 조정 레이어를 선택하세요.')
       const mode = gradientCommand[1],
@@ -605,9 +611,13 @@ export function parseCommands(
         mode === '반전' && g
           ? { ...g, reverse: !g.reverse }
           : mode === '선형'
-            ? sky
+            ? g?.keys
+              ? { ...g, kind: 'linear' as const }
+              : sky
             : mode === '방사형'
-              ? vignette
+              ? g?.keys
+                ? { ...g, kind: 'radial' as const }
+                : vignette
               : null
       op = { type: 'grade', id: selected.id, patch: { gradient } }
     } else if (eqPreset || eqCommand) {

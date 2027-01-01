@@ -1,4 +1,5 @@
 import { audioTarget } from './audio-edits.ts'
+import { moveGradient } from './gradient-keys.ts'
 import { clip, stop, type Project } from './model.ts'
 import { micSpan, projectMic } from './camera-mic.ts'
 import type { Clock } from './retime.ts'
@@ -69,6 +70,7 @@ export function flattenCamera(p: Project, op: FlattenCamera) {
       followAudio: undefined,
       pinnedMic: undefined,
       visual: undefined,
+      ...(delta && x.grade?.gradient?.keys ? { grade: moveGradient(x, delta) } : {}),
       motion: delta ? x.motion?.map((k) => ({ ...k, frame: k.frame + delta })) : x.motion,
       muted: true,
       audioChannels: undefined,

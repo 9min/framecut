@@ -1,3 +1,4 @@
+import { fitGradient } from './gradient-keys.ts'
 import { soundSource } from './camera-mic.ts'
 import { isAudio as isAudioTrack, isVideo, isText } from './tracks.ts'
 import type { Clip, Project } from './model.ts'
@@ -104,7 +105,7 @@ export function transfer(p: Project, a: PasteAttributes) {
           next.blend = source.blend
           break
         case 'grade':
-          next.grade = source.grade
+          next.grade = fitGradient(source, c.offset, c.len)
           break
         case 'title':
           next.size = source.size

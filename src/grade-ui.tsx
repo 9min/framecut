@@ -9,7 +9,11 @@ export function GradeFields({
   c,
   dispatch,
   polygon,
+  head,
+  seek,
 }: {
+  head: number
+  seek: (f: number) => void
   p: Project
   c: Clip
   dispatch: (a: GradeEdit) => void
@@ -200,7 +204,9 @@ export function GradeFields({
         </button>
         <GradientControl
           key={c.id}
-          value={g.gradient}
+          c={c}
+          head={head}
+          seek={seek}
           locked={!!p.locks[c.lane]}
           apply={(gradient) => patch({ gradient })}
         />

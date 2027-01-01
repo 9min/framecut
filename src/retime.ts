@@ -1,3 +1,4 @@
+import { fitGradient, freezeGradient } from './gradient-keys.ts'
 import { cameraFrame } from './camera-time.ts'
 import { FPS } from './primitives.ts'
 import { scaleVolume } from './volume.ts'
@@ -184,6 +185,7 @@ export function retimed(c: Clip, a: SpeedEdit): Clip {
     len,
     offset,
     motion,
+    ...(c.grade?.gradient?.keys ? { grade: fitGradient(c, offset, len) } : {}),
     volume: scaleVolume(c, offset, len),
     fadeIn: fade(c.fadeIn),
     fadeOut: fade(c.fadeOut),
@@ -238,6 +240,7 @@ export function timing(p: Project, c: Clip, a: SpeedEdit | HoldEdit | DurationEd
       angle,
       opacity,
       motion: undefined,
+      ...(c.grade?.gradient?.keys ? { grade: freezeGradient(c, a.frame) } : {}),
       asset: c.visual?.id || c.asset,
       visual: undefined,
       rig: undefined,
