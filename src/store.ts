@@ -37,13 +37,57 @@ export async function restore(preload?: (assets: Project['assets']) => void) {
   preload?.(s.project.assets)
   return { ...s, files: await getFiles(s), project: reconnectExits(s.project) }
 }
+function summary(s: Snapshot) {
+  const { project: p, revision } = s
+  return { id: p.id, title: p.title, revision, frames: duration(p), ratio: p.ratio }
+}
+export type ProjectInfo = ReturnType<typeof summary>
+const projectKey = (id: string) => 'project:' + id
+const infoKey = (id: string) => 'info:' + id
+const prefix = (name: string) => IDBKeyRange.bound(name, name + '\uffff')
+
+// Recent projects use small records. Migrate pre-index projects one at a time,
+// without keeping every timeline, keyframe, waveform and transcript in memory.
 export async function savedProjects() {
   const d = await db
-  const values: Snapshot[] = await d.getAll('data', IDBKeyRange.bound('project:', 'project:\uffff'))
-  return values
-    .map((s) => ({ ...s, project: reconnectExits(s.project) }))
-    .sort((a, b) => b.revision - a.revision)
+  const tx = d.transaction('data')
+  const [keys, values] = await Promise.all([
+    tx.store.getAllKeys(prefix('project:')),
+    tx.store.getAll(prefix('info:')) as Promise<ProjectInfo[]>,
+  ])
+  const info = new Map(values.map((row) => [row.id, row]))
+  const result: ProjectInfo[] = []
+  for (const key of keys) {
+    const id = String(key).slice('project:'.length)
+    let item = info.get(id)
+    if (!item) {
+      const fill = d.transaction('data', 'readwrite')
+      const s: Snapshot | undefined = await fill.store.get(key)
+      if (s) {
+        item = summary(s)
+        try {
+          await fill.store.put(item, infoKey(id))
+          await fill.done
+        } catch {
+          // Listing and backups must stay available even when the quota is exhausted.
+          await fill.done.catch(() => {})
+        }
+      }
+    }
+    if (item) result.push(item)
+  }
+  return result.sort((a, b) => b.revision - a.revision)
 }
+
+export async function savedProject(item: ProjectInfo) {
+  const d = await db
+  const found: Snapshot | undefined = await d.get('data', projectKey(item.id))
+  if (!found || found.revision !== item.revision || found.project.id !== item.id)
+    throw Error('다른 탭에서 편집본이 변경됐습니다. 최근 프로젝트를 다시 여세요.')
+  const files = await getFiles(found)
+  return { ...found, project: reconnectExits(found.project), files, stored: true }
+}
+
 export async function save(snapshot: Snapshot, files: Sources, baseRevision = snapshot.revision - 1) {
   const d = await db
   const tx = d.transaction(['data', 'files'], 'readwrite')
@@ -55,8 +99,11 @@ export async function save(snapshot: Snapshot, files: Sources, baseRevision = sn
     }
     for (const [key, value] of Object.entries(files)) await tx.objectStore('files').put(value, key)
     if (latest) await store.put(latest, 'previous')
-    await store.put(snapshot, 'active')
-    await store.put(snapshot, 'project:' + snapshot.project.id)
+    await Promise.all([
+      store.put(snapshot, 'active'),
+      store.put(snapshot, projectKey(snapshot.project.id)),
+      store.put(summary(snapshot), infoKey(snapshot.project.id)),
+    ])
     await tx.done
   } catch (error) {
     // A quota failure may already have aborted this transaction.

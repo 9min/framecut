@@ -86,6 +86,7 @@ const jobs = group.length
       'startup',
       'panels',
       'recovery',
+      'projects',
       'production',
     ]
 try {

@@ -1,4 +1,5 @@
 import {
+  ProjectMenu,
   CaptionReview,
   ExportDialog,
   DuckPanel,
@@ -22,11 +23,10 @@ import { matchSource, sourceUses, type Match } from './match.ts'
 import { isAudio, isVideo, layout, followers, captionTarget, textRows } from './tracks.ts'
 import { checkEditions, editions } from './language-delivery.ts'
 import { Meter, MixerPanel } from './mixer-ui.tsx'
-import { FileOutput } from 'lucide-react'
 import { Overlay } from './overlay.tsx'
 import { studio } from './studio.ts'
 import peaks from './peaks.json'
-import { SlidersVertical, Scan, Grid3X3, Grid2X2 } from 'lucide-react'
+import { SlidersVertical, Scan, Grid3X3 } from 'lucide-react'
 import { clones, members } from './selection.ts'
 import { SelectionPanel } from './selection-ui.tsx'
 import type { Transport } from './commands.ts'
@@ -38,7 +38,6 @@ import { rippleTrim } from './model.ts'
 import { parseCaptions, serializeCaptions } from './captions.ts'
 import { Command } from 'lucide-react'
 import { openings } from './vertical.ts'
-import { Smartphone } from 'lucide-react'
 import { IndependentDialog, NestDialog, SequenceBack } from './sequences-ui.tsx'
 import { cameraRun } from './multicam.ts'
 import type { Take } from './takes.tsx'
@@ -50,7 +49,6 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  FilePlus2,
   FolderOpen,
   Keyboard,
   Maximize2,
@@ -64,13 +62,11 @@ import {
   Repeat2,
   SkipBack,
   SkipForward,
-  Square,
   Undo2,
   Upload,
-  Download,
-  Film,
 } from 'lucide-react'
 import {
+  id as newId,
   type Action,
   at,
   blank,
@@ -92,7 +88,7 @@ import {
   type Project,
 } from './model.ts'
 import { SaveStatus, SaveWarning } from './save-status.tsx'
-import { Session, restore, initial, getFiles, savedProjects } from './store.ts'
+import { Session, restore, initial, savedProject } from './store.ts'
 import { backup, unpack, download } from './archive.ts'
 import type { Sources } from './media.ts'
 import { probe } from './probe.ts'
@@ -160,7 +156,7 @@ function App({ s }: { s: Session }) {
   const [toast, setToast] = useState(''),
     [busy, setBusy] = useState(''),
     [modal, setModal] = useState('')
-  const [projects, setProjects] = useState<Awaited<ReturnType<typeof savedProjects>>>([])
+  const [projectRequest, setProjectRequest] = useState<Extract<Transport, { type: 'prepare_project' }>>()
   const clipboard = useRef<{ project: string; clips: Clip[] } | null>(null)
   const scanning = useRef<AbortController | null>(null)
   const archiveFile = useRef<HTMLInputElement>(null)
@@ -240,9 +236,6 @@ function App({ s }: { s: Session }) {
     // A change to the repeat controls also replaces an already-running stream.
     if (engine.running) startPlayback(s.state.project)
   }, [repeat, repeat ? range.a : undefined, repeat ? range.b : undefined])
-  useEffect(() => {
-    if (modal !== 'project' && projects.length) setProjects([])
-  }, [modal, projects.length])
   useEffect(() => {
     marks.current.clear()
     engine.bank.colors?.dispose()
@@ -685,23 +678,60 @@ function App({ s }: { s: Session }) {
       setToast('')
       setOutput(undefined)
     }
-    if (m === 'project') void s.saved().then(savedProjects).then(setProjects).catch(message)
+    if (m === 'project') setProjectRequest(undefined)
   }
   async function restoreProject(
-    read: () => Promise<{ project: Project; files: Sources; selection?: string; head?: number }>,
+    read: () => Promise<{
+      project: Project
+      files: Sources
+      selection?: string
+      head?: number
+      stored?: boolean
+      picked?: string[]
+    }>,
   ) {
     setBusy('원본을 확인하는 중')
     setModal('')
     try {
+      const revision = s.state.revision
       const result = await read()
+      if (s.state.revision !== revision)
+        throw Error('원본을 여는 동안 편집 상태가 바뀌었습니다. 다시 선택하세요.')
       pause()
       setRange({})
       setZoom(1)
       setTemp(undefined)
       setRepeat(false)
-      s.commit(result.project, result.selection || '', result.head || 0, result.files)
+      if (result.stored) Object.assign(s.files, result.files)
+      s.commit(
+        result.project,
+        result.selection || '',
+        result.head || 0,
+        result.stored ? {} : result.files,
+        true,
+        result.picked,
+      )
       await s.saved()
       message('프로젝트를 열었습니다.')
+    } catch (e) {
+      message(e)
+    } finally {
+      setBusy('')
+    }
+  }
+  async function duplicateProject(title: string) {
+    const { project, head, selection, revision, picked } = s.state
+    setBusy('사본을 만드는 중')
+    setModal('')
+    try {
+      // The bundled film has no saved snapshot until its first edit.
+      if (!revision) s.commit(project, selection, head, {}, false, picked)
+      const expected = s.state.revision
+      await s.saved()
+      if (s.state.revision !== expected) throw Error('사본을 준비하는 동안 편집 상태가 바뀌었습니다.')
+      s.commit({ ...project, title, id: newId() }, selection, head, {}, true, picked)
+      await s.saved()
+      message('사본을 열었습니다. 원래 편집본은 최근 프로젝트에 있습니다.')
     } catch (e) {
       message(e)
     } finally {
@@ -792,6 +822,10 @@ function App({ s }: { s: Session }) {
           ),
         )
       }
+      case 'prepare_project':
+        open('project')
+        setProjectRequest(control)
+        return { awaitingSelection: true, reconnectAfterSwitch: true }
       case 'prepare_sample':
         if (fromClick) {
           reset(control.sample)
@@ -1587,80 +1621,33 @@ function App({ s }: { s: Session }) {
         />
       )}
       {modal === 'project' && (
-        <Modal title="프로젝트" close={() => setModal('')}>
-          <p>이 브라우저에 자동 저장됩니다. 다른 기기에서 편집하려면 원본을 포함해 백업하세요.</p>
-          <div className="menu-list">
-            <button onClick={() => reset()}>
-              <FilePlus2 />새 프로젝트
-            </button>
-            <button
-              onClick={() => {
-                try {
-                  versions()
-                } catch (e) {
-                  setModal('')
-                  message(e)
-                }
-              }}
-            >
-              <Smartphone />
-              세로 버전 비교
-            </button>
-            <button
-              onClick={() => {
-                setModal('')
-                chooseFiles()
-              }}
-            >
-              <FolderOpen />
-              파일 가져오기
-            </button>
-            <button
-              onClick={() => {
-                act({ type: 'clear' }, '', 0)
-                setModal('')
-              }}
-            >
-              <Square />
-              시퀀스 비우기
-            </button>
-            <button onClick={() => reset('travel')}>
-              <Film />
-              여행 필름 샘플 열기
-            </button>
-            <button onClick={() => reset('studio')}>
-              <Grid2X2 />
-              멀티캠 실습 열기
-            </button>
-            <button onClick={() => open('exchange')}>
-              <FileOutput />
-              다른 편집기와 교환
-            </button>
-            <button onClick={exportBackup}>
-              <Download />
-              원본 포함 백업
-            </button>
-            <button onClick={() => archiveFile.current?.click()}>
-              <Upload />
-              백업 복원
-            </button>
-          </div>
-          <div className="menu-list">
-            {projects.some((x) => x.project.id !== p.id) && <b>최근 프로젝트</b>}
-            {projects
-              .filter((x) => x.project.id !== p.id)
-              .map((x) => (
-                <button
-                  key={x.project.id}
-                  title={x.project.title}
-                  onClick={() => restoreProject(async () => ({ ...x, files: await getFiles(x) }))}
-                >
-                  <FolderOpen />
-                  {x.project.title} <small className="right">{tc(duration(x.project))}</small>
-                </button>
-              ))}
-          </div>
-        </Modal>
+        <ProjectMenu
+          s={s}
+          request={projectRequest}
+          close={() => setModal('')}
+          reset={reset}
+          versions={() => {
+            try {
+              versions()
+            } catch (e) {
+              setModal('')
+              message(e)
+            }
+          }}
+          choose={() => {
+            setModal('')
+            chooseFiles()
+          }}
+          clear={() => {
+            act({ type: 'clear' }, '', 0)
+            setModal('')
+          }}
+          exchange={() => open('exchange')}
+          backup={exportBackup}
+          restore={() => archiveFile.current?.click()}
+          load={(item) => void restoreProject(() => savedProject(item))}
+          duplicate={duplicateProject}
+        />
       )}
       {modal === 'versions' && (
         <Versions

@@ -14,6 +14,15 @@ const panels = {
 
 export function viewRequest(text: string): Transport | undefined {
   if (text.trim().includes('\n')) return
+  const project = text
+    .trim()
+    .match(/^(?:최근\s*)?(?:(.+?)\s+)?프로젝트\s*(찾기|검색|복제|사본\s*만들기)(?:\s*해줘)?$/)
+  if (project)
+    return {
+      type: 'prepare_project',
+      action: /찾기|검색/.test(project[2]) ? 'find' : 'duplicate',
+      title: project[1]?.trim(),
+    }
   const line = text.trim().replace(/\s+/g, '').replace(/해줘$/, '')
   const seconds = '(\\d+(?:\\.\\d+)?)초'
   const head = line.match(new RegExp('^' + seconds + '(?:로|에)(?:이동|탐색)$'))
@@ -117,6 +126,11 @@ export function describeView(c: Transport, p: Project, head: number): string {
       return '세로 버전 비교 열기'
     case 'review_captions':
       return (c.lane ?? p.tracks?.target ?? 'T1') + ' 자막 가독성 검사 열기'
+    case 'prepare_project':
+      return (
+        (c.action === 'duplicate' ? '프로젝트 사본 이름 확인' : '최근 프로젝트 찾기') +
+        (c.title ? ' · ' + c.title : '')
+      )
     case 'prepare_sample':
       return (c.sample === 'studio' ? '멀티캠 실습' : '여행 필름 샘플') + '을 새 프로젝트로 열기'
     case 'prepare_import':

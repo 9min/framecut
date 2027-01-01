@@ -58,6 +58,7 @@ function onDemand<P extends Props>(load: () => Promise<ComponentType<P>>, side =
     return side ? <aside className="assistant panel" aria-busy="true" /> : null
   }
 }
+export const ProjectMenu = onDemand(() => import('./project-menu.tsx').then((m) => m.ProjectMenu))
 export const CaptionReview = onDemand(() => import('./caption-review-ui.tsx').then((m) => m.CaptionReview))
 export const ExportDialog = onDemand(() => import('./export-ui.tsx').then((m) => m.ExportDialog))
 export const DuckPanel = onDemand(() => import('./duck-ui.tsx').then((m) => m.DuckPanel))
