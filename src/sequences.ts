@@ -8,6 +8,7 @@ export type Sequence = Timeline & { id: string; name: string; frames: number }
 export type Focus = { root: Timeline; path: { via: string; seq: string }[] }
 export type SequenceEdit =
   | { type: 'nest'; ids: string[]; name?: string }
+  | { type: 'independentSequence'; id: string; name?: string }
   | { type: 'openSequence'; id: string }
   | { type: 'closeSequence' }
   | { type: 'placeSequence'; sequence: string; frame: number; lane: (typeof videos)[number] }
@@ -120,7 +121,62 @@ export function validateSequences(p: Project, verify: (q: Project) => void) {
 function instance(s: Sequence, start: number, lane: (typeof videos)[number]): Clip {
   return { ...clip(undefined, start, lane), sequence: s.id, text: s.name, len: s.frames, y: 0, color: 'blue' }
 }
+function copyName(used: Set<string>, base: string) {
+  for (let n = 1; ; n++) {
+    const suffix = ' 사본' + (n === 1 ? '' : ' ' + n)
+    const name = base.slice(0, 80 - suffix.length).trimEnd() + suffix
+    if (!used.has(name)) return name
+  }
+}
+export function independentTarget(p: Project, clipId: string, requested?: string) {
+  const entry = p.clips.find((c) => c.id === clipId)
+  const registry = new Map(definitions(p).map((s) => [s.id, s]))
+  const source = entry?.sequence && registry.get(entry.sequence)
+  if (!entry || !source) throw Error('독립시킬 중첩 시퀀스 클립을 선택하세요.')
+  if (p.locks[entry.lane]) throw Error('트랙 잠금을 먼저 해제하세요.')
+  const used = new Set([...registry.values()].map((s) => s.name))
+  const name = requested === undefined ? copyName(used, source.name) : requested.trim()
+  if (!name || name.length > 80) throw Error('새 시퀀스 이름을 1~80자로 입력하세요.')
+  if (used.has(name)) throw Error('사용 중인 시퀀스 이름입니다.')
+  return { entry, source, name, used, registry }
+}
+function independent(p: Project, a: Extract<SequenceEdit, { type: 'independentSequence' }>): Project {
+  const { entry, source, name, used, registry } = independentTarget(p, a.id, a.name)
+  // Copy each definition once. References shared within the new branch
+  // stay linked to each other, never back to the source branch.
+  const copies = new Map<string, Sequence>()
+  function duplicate(original: Sequence): Sequence {
+    const saved = copies.get(original.id)
+    if (saved) return saved
+    const label = original === source ? name : copyName(used, original.name)
+    used.add(label)
+    const next = { ...original, id: id(), name: label }
+    copies.set(original.id, next)
+    const clipIds = new Map(original.clips.map((c) => [c.id, id()]))
+    const groups = new Map<string, string>()
+    next.clips = original.clips.map((c) => {
+      if (c.group && !groups.has(c.group)) groups.set(c.group, id())
+      const sub = c.sequence ? duplicate(registry.get(c.sequence)!) : undefined
+      return {
+        ...c,
+        id: clipIds.get(c.id)!,
+        group: c.group ? groups.get(c.group) : undefined,
+        exit: c.exit ? { ...c.exit, target: clipIds.get(c.exit.target)! } : undefined,
+        sequence: sub?.id,
+        text: sub?.name ?? c.text,
+      }
+    })
+    return next
+  }
+  const result = duplicate(source)
+  return {
+    ...p,
+    sequences: [...registry.values(), ...copies.values()],
+    clips: p.clips.map((c) => (c === entry ? { ...entry, sequence: result.id, text: result.name } : c)),
+  }
+}
 export function sequenceEdit(p: Project, a: SequenceEdit): Project {
+  if (a.type === 'independentSequence') return independent(p, a)
   const items = definitions(p)
   const path = p.focus?.path ?? []
   if (a.type === 'openSequence') {

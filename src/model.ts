@@ -266,6 +266,7 @@ export const actions = {
   adjustment: '조정 레이어 추가',
   syncRecording: '외부 녹음 정렬',
   nest: '시퀀스 중첩',
+  independentSequence: '시퀀스 독립 사본',
   openSequence: '시퀀스 열기',
   closeSequence: '상위 시퀀스로',
   placeSequence: '시퀀스 배치',
@@ -633,6 +634,7 @@ export function edit(p: Project, a: Action): Project {
       q.clips = alignRecording(p, a)
       break
     case 'nest':
+    case 'independentSequence':
     case 'openSequence':
     case 'closeSequence':
     case 'placeSequence':

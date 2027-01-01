@@ -3,7 +3,7 @@ import { ChevronLeft, Layers, ListVideo, Plus } from 'lucide-react'
 import { tc, type Project, type Action } from './model.ts'
 import { members } from './selection.ts'
 import { Modal } from './ui.tsx'
-import { sequenceEdit } from './sequences.ts'
+import { sequenceEdit, independentTarget } from './sequences.ts'
 import './sequences.css'
 
 export function NestDialog({
@@ -118,5 +118,71 @@ export function SequenceBin({
         </button>
       ))}
     </details>
+  )
+}
+
+export function IndependentDialog({
+  p,
+  id,
+  act,
+  close,
+}: {
+  p: Project
+  id: string
+  act: (a: Action) => boolean
+  close: () => void
+}) {
+  const [name, setName] = useState(() => independentTarget(p, id).name)
+  let issue = ''
+  try {
+    independentTarget(p, id, name)
+  } catch (error) {
+    issue = (error as Error).message
+  }
+  return (
+    <Modal title="이 배치만 따로 편집하기" close={close}>
+      <form
+        className="nest-form"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (!issue && act({ type: 'independentSequence', id, name })) close()
+        }}
+      >
+        <label>
+          이름
+          <input
+            aria-label="독립 사본 이름"
+            maxLength={80}
+            autoFocus
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            onFocus={(e) => e.currentTarget.select()}
+          />
+        </label>
+        <div>
+          <Layers size={16} />
+          하위 시퀀스 포함 · 원본 파일 공유
+        </div>
+        <p>
+          선택한 클립의 위치, 길이와 효과를 유지합니다. 사본을 열어 편집해도 기존 시퀀스는 그대로 남습니다.
+        </p>
+        {p.focus && (
+          <p>지금 열어 둔 상위 시퀀스를 다른 곳에서도 사용하면 그 배치에는 같은 변경이 반영됩니다.</p>
+        )}
+        {issue && (
+          <p role="alert" className="warning">
+            {issue}
+          </p>
+        )}
+        <footer>
+          <button type="button" className="secondary" onClick={close}>
+            취소
+          </button>
+          <button className="primary" disabled={!!issue}>
+            사본으로 교체
+          </button>
+        </footer>
+      </form>
+    </Modal>
   )
 }

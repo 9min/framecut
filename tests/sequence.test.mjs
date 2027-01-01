@@ -89,3 +89,41 @@ test('reject cyclic source graphs, locked tracks and cuts crossing an active tra
   assert.throws(() => edit(q, { type: 'change', id: entry.id, patch: { len: 900 } }))
   assert.throws(() => validate({ ...q, sequences: [] }))
 })
+
+test('independent placement duplicates each descendant once and remaps groups and transition endpoints', () => {
+  const linked = edit(edit(p, { type: 'transition', id: a.id, kind: 'dissolve', frames: 8 }), {
+    type: 'group',
+    ids: [a.id, b.id],
+  })
+  let x = edit(linked, nest)
+  x = edit(x, { type: 'placeSequence', sequence: x.sequences[0].id, lane: 'V1', frame: 148 })
+  x = edit(x, { type: 'nest', ids: x.clips.map((c) => c.id), name: 'Master' })
+  x = edit(x, { type: 'placeSequence', sequence: x.clips[0].sequence, lane: 'V1', frame: 266 })
+  const id = x.clips[1].id
+  x = edit(x, { type: 'change', id, patch: { offset: 12, len: 200, opacity: 75, gain: -3 } })
+  const original = structuredClone(x)
+  const y = parseCommands(x, id, 300, '시퀀스 독립 사본 다른 버전', [id]).project
+  assert.deepEqual(x, original)
+  assert.equal(y.sequences.length, 4)
+  assert.deepEqual(y.clips[0], x.clips[0])
+  const copy = y.sequences.find((c) => c.id === y.clips[1].sequence)
+  assert.deepEqual(y.clips[1], { ...x.clips[1], sequence: copy.id, text: '다른 버전' })
+  assert.notEqual(copy.id, x.clips[0].sequence)
+  assert.equal(copy.clips[0].sequence, copy.clips[1].sequence)
+  const leaf = y.sequences.find((c) => c.id === copy.clips[0].sequence)
+  assert.notEqual(leaf.id, x.sequences[0].id)
+  assert.notEqual(leaf.clips[0].id, a.id)
+  assert.ok(leaf.clips[0].group)
+  assert.equal(leaf.clips[0].group, leaf.clips[1].group)
+  assert.notEqual(leaf.clips[0].group, linked.clips[0].group)
+  assert.equal(leaf.clips[0].exit.target, leaf.clips[1].id)
+  assert.deepEqual([...mediaIds(y)], ['A', 'B'])
+  assert.equal(y.assets, x.assets)
+  const op = { type: 'independentSequence', id }
+  assert.throws(() => edit(x, { ...op, name: 'Master' }), /이름/)
+  assert.throws(() => edit({ ...x, locks: { V1: true } }, op), /잠금/)
+  assert.throws(() => edit(p, { ...op, id: a.id }), /중첩/)
+  const z = edit(edit(x, op), op)
+  assert.equal(z.sequences.length, 6)
+  assert.equal(new Set(z.sequences.map((s) => s.name)).size, 6)
+})

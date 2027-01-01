@@ -54,6 +54,7 @@ const jobs = group.length
       'grade',
       'adjustment',
       'sequence',
+      'independent',
       'sequence-perf',
       'sequence-layers',
       'lifecycle',

@@ -30,7 +30,7 @@ import { openings } from './vertical.ts'
 import { Smartphone } from 'lucide-react'
 import { Multicam } from './multicam-ui.tsx'
 import { RecordingDialog } from './recording-ui.tsx'
-import { NestDialog, SequenceBack } from './sequences-ui.tsx'
+import { IndependentDialog, NestDialog, SequenceBack } from './sequences-ui.tsx'
 import { mediaIds } from './sequences.ts'
 import { cameraRun } from './multicam.ts'
 import { Takes, type Take } from './takes.tsx'
@@ -1405,6 +1405,7 @@ function App({ s }: { s: Session }) {
           ) : (
             <Inspector
               nest={() => open('nest')}
+              independent={() => open('independent')}
               inside={() => item && act({ type: 'openSequence', id: item.id })}
               multicam={multicam}
               duck={() => open('duck')}
@@ -1472,6 +1473,9 @@ function App({ s }: { s: Session }) {
           act={act}
           close={() => setModal('')}
         />
+      )}
+      {modal === 'independent' && item && (
+        <IndependentDialog key={item.id} p={project} id={item.id} act={act} close={() => setModal('')} />
       )}
       {modal === 'nest' && <NestDialog p={project} ids={s.picked} act={act} close={() => setModal('')} />}
       {modal === 'pasteAttributes' && clipboard.current && clipboard.current.project === project.id && (

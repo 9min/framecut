@@ -59,6 +59,7 @@ const labels = {
   overlay: '화면 변형·자막',
   exchange: 'OTIO·EDL',
   'color-engine': 'WebGL2·CPU 합성',
+  independent: '하위 시퀀스 독립 복사와 백업 복원',
   sequence: '중첩 시퀀스 복원과 공유 편집',
   'sequence-layers': '중첩 내부 보정과 외부 영상 분리',
   'sequence-perf': '중첩 3단계 합성과 캔버스 수',

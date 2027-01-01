@@ -41,6 +41,7 @@ import { fill, Icon, NumberBox } from './ui.tsx'
 type Props = {
   nest: () => void
   inside: () => void
+  independent: () => void
   multicam: () => void
   normalize: () => void
   duck: () => void
@@ -69,6 +70,7 @@ type Props = {
 export function Inspector({
   nest,
   inside,
+  independent,
   multicam,
   normalize,
   duck,
@@ -216,6 +218,13 @@ export function Inspector({
                 <small>
                   {seq.clips.length}컷 · {tc(seq.frames)}
                 </small>
+              </button>
+              <button
+                className="secondary wide seq-open"
+                onClick={independent}
+                title="이 배치와 그 안의 시퀀스를 별도로 편집합니다."
+              >
+                <Copy size={15} /> 독립 사본 만들기
               </button>
               <section>
                 <div className="property">
