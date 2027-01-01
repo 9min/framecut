@@ -156,6 +156,17 @@ try {
   assert.equal(await page.getByLabel('원본 시작 프레임').inputValue(), '30')
   assert.equal(await page.getByLabel('원본 끝 프레임').inputValue(), '90')
   await btn('닫기').click()
+  const match = await command({ type: 'match_frame', frame: 124, clipId: ctx.clips[0].id })
+  assert.equal(match.sourceFrame, 124)
+  assert.equal(match.asset, asset)
+  assert.equal(await page.getByLabel('원본 탐색').inputValue(), '124')
+  assert.equal(await page.getByLabel('원본 시작 프레임').inputValue(), '30')
+  await btn('닫기').click()
+  await invoke(
+    'editor_transport',
+    { ...scope, control: { type: 'match_frame', frame: 301, clipId: ctx.clips[0].id } },
+    true,
+  )
   const afterSource = await invoke('editor_context')
   assert.deepEqual(afterSource.viewer.sourceMarks[asset], { a: 30, b: 90 })
   assert.equal(afterSource.revision, revision)

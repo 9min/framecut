@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ChevronLeft, ChevronRight, Play, Pause, RotateCcw, Plus } from 'lucide-react'
+import type { Match } from './match.ts'
+import { LocateFixed, ChevronLeft, ChevronRight, Play, Pause, RotateCcw, Plus } from 'lucide-react'
 import { FPS, clamp, tc, type Asset, type Clip } from './model.ts'
 import { Icon, Modal, NumberBox } from './ui.tsx'
 import { isAudio, type Channel } from './tracks.ts'
@@ -9,6 +10,7 @@ export function sourceClip(c: Clip, span?: Span) {
   return span ? { ...c, offset: span.a, len: span.b - span.a } : c
 }
 export function AssetModal({
+  match,
   targets,
   asset,
   files,
@@ -20,6 +22,7 @@ export function AssetModal({
   overlay,
   marks,
 }: {
+  match?: Match
   targets: Channel[]
   overlay: (s: Span) => void
   proxy: ReactNode
@@ -32,7 +35,7 @@ export function AssetModal({
   marks: Map<string, Span>
 }) {
   const [url, setUrl] = useState(asset.url),
-    [pos, setPos] = useState(0),
+    [pos, setPos] = useState(match?.sourceFrame ?? 0),
     [playing, setPlaying] = useState(false)
   const [destination, choose] = useState<Channel>(asset.kind === 'audio' ? 'A1' : 'V1')
   const available = targets.filter((l) =>
@@ -49,7 +52,7 @@ export function AssetModal({
     const n = clamp(Math.round(f), 0, count - 1)
     const m = media.current
     m?.pause()
-    if (m) m.currentTime = n / FPS
+    if (m) m.currentTime = n / FPS + (n ? 0.00001 : 0)
     setPos(n)
   }
   function mark(first: number, last: number, head: number) {
@@ -154,7 +157,8 @@ export function AssetModal({
     src: url,
     controls: true,
     onLoadedMetadata: () => {
-      if (a) seek(a)
+      const initial = match?.sourceFrame ?? a
+      if (initial) seek(initial)
     },
     onSeeked: () => {
       const m = media.current
@@ -170,6 +174,17 @@ export function AssetModal({
       <div className="source-view">
         <div className="source-info">
           <b>소스 모니터</b>
+          {match && !still && (
+            <button
+              className="source-match"
+              title="찾은 원본 프레임으로 돌아가기"
+              aria-label="찾은 원본 프레임으로 돌아가기"
+              onClick={() => seek(match.sourceFrame)}
+            >
+              <LocateFixed size={13} />
+              {match.lane} {tc(match.timelineFrame)} → 원본 {tc(match.sourceFrame)}
+            </button>
+          )}
           <span>
             {asset.width ? asset.width + ' × ' + asset.height + '　·　' : ''}
             {tc(count)}

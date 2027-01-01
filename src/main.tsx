@@ -1,5 +1,7 @@
 import { DuckPanel } from './duck-ui.tsx'
 import { PeakPanel } from './normalize-ui.tsx'
+import { LocateFixed } from 'lucide-react'
+import { matchSource, type Match } from './match.ts'
 import { ZonePanel } from './zone-ui.tsx'
 import { TrackPanel } from './tracks-ui.tsx'
 import { isAudio, isVideo, layout } from './tracks.ts'
@@ -149,7 +151,24 @@ function App({ s }: { s: Session }) {
   const archiveFile = useRef<HTMLInputElement>(null)
   const [take, setTake] = useState<Take>()
   const marks = useRef(new Map<string, Span>())
-  const [sample, setSample] = useState<Asset>()
+  const [sourceView, setSourceView] = useState<{ asset: Asset; match?: Match }>()
+  const sample = sourceView?.asset
+  function setSample(asset?: Asset, match?: Match) {
+    setSourceView(asset ? { asset, match } : undefined)
+  }
+  function reveal(frame = s.state.head, clipId?: string) {
+    const { asset, match } = matchSource(s.state.project, frame, s.state.selection, clipId)
+    pause()
+    setSample(asset, match)
+    return { awaitingSelection: true, ...match }
+  }
+  function matchFrame() {
+    try {
+      reveal()
+    } catch (err) {
+      message(err)
+    }
+  }
   const [regionOnly, setRegionOnly] = useState(false)
   const [size, setSize] = useState(1080),
     [progress, setProgress] = useState<number>()
@@ -696,6 +715,8 @@ function App({ s }: { s: Session }) {
       case 'open_panel':
         open(control.name)
         return { awaitingSelection: true }
+      case 'match_frame':
+        return reveal(control.frame, control.clipId)
       case 'open_source': {
         const asset = project.assets.find((a) => a.id === control.asset)
         if (!asset) throw Error('미디어를 찾을 수 없습니다.')
@@ -800,7 +821,7 @@ function App({ s }: { s: Session }) {
         KeyS: () => (e.shiftKey ? cutAll() : split()),
         KeyT: () => addText(),
         KeyH: () => setGuides(!guides),
-        KeyF: toggleDirect,
+        KeyF: e.shiftKey ? matchFrame : toggleDirect,
         KeyN: () => setSnap(!snap),
         KeyM: mark,
         KeyI: () => setRange({ ...range, a: s.state.head }),
@@ -1026,6 +1047,12 @@ function App({ s }: { s: Session }) {
             <b>미리보기</b>
             <div className="right" />
             <Meter engine={engine} />
+            <Icon
+              icon={LocateFixed}
+              label="원본 프레임 찾기 (Shift+F)"
+              disabled={!total}
+              onClick={matchFrame}
+            />
             <Icon icon={Scan} label="화면에서 변형 (F)" active={direct} onClick={toggleDirect} />
             <Icon icon={Grid3X3} label="안전 영역 (H)" active={guides} onClick={() => setGuides(!guides)} />
             <Icon icon={SlidersVertical} label="오디오 트랙 믹서" onClick={() => open('mixer')} />
@@ -1294,6 +1321,7 @@ function App({ s }: { s: Session }) {
               '프레임 단위 이동': '← →',
               '10프레임 이동': 'Shift + ← →',
               '이전 · 다음 컷': '↑ ↓',
+              '원본 프레임 찾기': 'Shift + F',
               '분할 · 모든 트랙 분할': 'S / Shift + S',
               '추가 선택 · 전체 선택': 'Shift+클릭 / ⌘·Ctrl+A',
               '그룹 · 해제': '⌘·Ctrl + G / Shift + G',
@@ -1428,6 +1456,7 @@ function App({ s }: { s: Session }) {
       )}
       {sample && (
         <AssetModal
+          match={sourceView.match}
           targets={layout(project).order}
           marks={marks.current}
           overlay={(span) => insert(sample, 'V2', s.state.head, span)}

@@ -3430,3 +3430,19 @@ dialog:has(.peak-panel) {
     grid-template-columns: 1fr;
   }
 }
+
+.source-match {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  color: var(--mint);
+  background: #223731;
+  border: 1px solid #35584e;
+  border-radius: 5px;
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+}
+.source-match:hover {
+  background: #28483e;
+}

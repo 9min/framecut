@@ -30,6 +30,7 @@ const jobs = group.length
       'duck',
       'attributes',
       'source',
+      'match',
       'retime',
       'transition',
       'analysis',
