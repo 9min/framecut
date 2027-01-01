@@ -1,3 +1,4 @@
+import { ReferenceView, useReference } from './reference.tsx'
 import type { ScopeMode, ScopeReading } from './scope-types.ts'
 import {
   CameraAudio,
@@ -200,6 +201,7 @@ function App({ s }: { s: Session }) {
       message('잠기지 않은 영상, 사진 또는 자막 하나를 선택하세요.')
       return
     }
+    if (!direct) comparison.close()
     setDirect(!direct)
   }
   const [temp, setTemp] = useState<Project>()
@@ -343,6 +345,7 @@ function App({ s }: { s: Session }) {
   const currentSequence = project.focus?.path.at(-1)?.seq
   const noteDraft = useRef<import('./notes-panel.tsx').DraftNote | undefined>(undefined)
   const noteScope = JSON.stringify([project.id, currentSequence])
+  const comparison = useReference(engine, total ? noteScope + p.ratio : '', () => setDirect(false), message)
   useEffect(() => {
     setRange({})
     setRepeat(false)
@@ -982,6 +985,9 @@ function App({ s }: { s: Session }) {
       case 'repeat':
         setRepeat(control.on)
         break
+      case 'comparison':
+        comparison.control(control)
+        break
       case 'scopes':
         showScopes(control.mode)
         break
@@ -1154,6 +1160,9 @@ function App({ s }: { s: Session }) {
         KeyS: () => (e.shiftKey ? cutAll() : split()),
         KeyT: () => addText(),
         KeyH: () => setGuides(!guides),
+        KeyB: () => {
+          if (e.shiftKey) comparison.toggle()
+        },
         KeyC: () => {
           if (e.shiftKey) showScopes(left && scopes !== 'off' ? 'off' : 'waveform')
         },
@@ -1179,6 +1188,7 @@ function App({ s }: { s: Session }) {
         Backspace: () => remove(e.shiftKey),
         Delete: () => remove(e.shiftKey),
         Escape: () => {
+          if (comparison.value) return comparison.close()
           setRange({})
           setTemp(undefined)
           setDirect(false)
@@ -1312,6 +1322,7 @@ function App({ s }: { s: Session }) {
               sourceMarks: Object.fromEntries(marks.current),
               playing: engine.running,
               previewRate,
+              comparison: comparison.report(),
               scopes: left && scopes !== 'off' ? { mode: scopes, reading: scopeReading.current } : null,
               playback: playbackReport(engine, project.id),
               repeat,
@@ -1390,6 +1401,8 @@ function App({ s }: { s: Session }) {
           <header>
             <b>미리보기</b>
             <PlaybackHealth
+              comparison={!!comparison.value}
+              compare={comparison.toggle}
               key={project.id}
               engine={engine}
               proxies={proxies.manager}
@@ -1460,7 +1473,10 @@ function App({ s }: { s: Session }) {
               aria-label="영상 미리보기"
               onClick={play}
             />
-            {(direct || guides) && (
+            {comparison.value && (
+              <ReferenceView value={comparison.value} change={comparison.change} seek={seek} total={total} />
+            )}
+            {(direct || guides) && comparison.value?.layout !== 'side' && (
               <Overlay
                 engine={engine}
                 project={p}
@@ -1795,6 +1811,7 @@ function App({ s }: { s: Session }) {
               '멀티캠 편집': 'Shift + M',
               '멀티캠 오디오': 'Shift + U',
               '영상 스코프': 'Shift + C',
+              '기준 화면 비교': 'Shift + B',
               '미리보기 30 / 60 fps': 'Shift + P',
               '내보내기 / 렌더 대기열': 'E / Shift + E',
               '원본 프레임 찾기': 'Shift + F',

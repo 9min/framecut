@@ -1,0 +1,183 @@
+.stage:has(.reference-view) > canvas,
+.reference-view {
+  grid-area: 1/1;
+}
+.reference-view {
+  position: relative;
+  pointer-events: none;
+  width: 100%;
+  height: 100%;
+  z-index: 3;
+  container: reference / size;
+}
+.reference-fit {
+  width: min(100cqw, calc(100cqh * var(--aspect)));
+  aspect-ratio: var(--aspect);
+  position: absolute;
+  inset: 0;
+  margin: auto;
+}
+.reference-still {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.reference-still canvas {
+  display: block;
+  pointer-events: none;
+}
+.reference-view.vertical .reference-still {
+  clip-path: inset(0 calc(100% - var(--split)) 0 0);
+}
+.reference-view.vertical.swap .reference-still {
+  clip-path: inset(0 0 0 var(--split));
+}
+.reference-view.horizontal .reference-still {
+  clip-path: inset(0 0 calc(100% - var(--split)) 0);
+}
+.reference-view.horizontal.swap .reference-still {
+  clip-path: inset(var(--split) 0 0 0);
+}
+.reference-still::after {
+  content: '기준';
+  position: absolute;
+  bottom: 6px;
+  left: 6px;
+  border-radius: 4px;
+  font-size: 10px;
+  padding: 3px 6px;
+  color: #96f5d9;
+  background: #0b151ad9;
+}
+.reference-view.swap .reference-still::after {
+  left: auto;
+  right: 6px;
+}
+.reference-view.horizontal:not(.swap) .reference-still::after {
+  top: 6px;
+  bottom: auto;
+}
+.stage:has(.reference-view.side) > canvas {
+  width: 50%;
+  justify-self: end;
+}
+.stage:has(.reference-view.side.swap) > canvas {
+  justify-self: start;
+}
+.reference-view.side .reference-fit {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+}
+.reference-view.side .reference-still {
+  width: 50%;
+}
+.reference-view.side.swap .reference-still {
+  left: 50%;
+}
+.reference-handle {
+  position: absolute;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  display: grid;
+  place-items: center;
+}
+.vertical .reference-handle {
+  width: 24px;
+  height: 100%;
+  left: var(--split);
+  top: 0;
+  transform: translateX(-50%);
+  cursor: ew-resize;
+}
+.horizontal .reference-handle {
+  height: 24px;
+  width: 100%;
+  top: var(--split);
+  left: 0;
+  transform: translateY(-50%);
+  cursor: ns-resize;
+}
+.reference-handle::before {
+  content: '';
+  width: 2px;
+  height: 100%;
+  position: absolute;
+  background: var(--mint);
+  box-shadow: 0 0 2px #000;
+}
+.horizontal .reference-handle::before {
+  width: 100%;
+  height: 2px;
+}
+.reference-handle span {
+  position: relative;
+  width: 18px;
+  height: 30px;
+  border: 1px solid var(--mint);
+  border-radius: 6px;
+  background: #121e20e8;
+  box-shadow: 0 1px 5px #0006;
+}
+.reference-handle span:before {
+  content: '';
+  position: absolute;
+  inset: 8px 5px;
+  border-inline: 1px solid var(--mint);
+}
+.horizontal .reference-handle span {
+  transform: rotate(90deg);
+}
+.reference-handle:focus-visible span {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.reference-tools {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  top: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 3px;
+  gap: 2px;
+  border-radius: 7px;
+  background: #0d1217eb;
+  box-shadow: 0 2px 8px #0005;
+  border: 1px solid #ffffff30;
+  pointer-events: auto;
+}
+.reference-tools button {
+  height: 25px;
+  min-width: 25px;
+  border-radius: 4px;
+  color: #e4e9ed;
+}
+.reference-tools [aria-pressed='true'] {
+  background: #214138;
+  color: var(--mint);
+}
+.reference-tools .reference-time {
+  font-size: 11px;
+  font-weight: 550;
+  padding: 0 5px;
+  gap: 5px;
+}
+.reference-tools time {
+  font-variant-numeric: tabular-nums;
+  color: var(--mint);
+}
+@container reference (max-width:312px) {
+  .reference-tools .reference-time {
+    font-size: 0;
+    padding: 0;
+    gap: 0;
+  }
+  .reference-tools time {
+    font-size: 10px;
+  }
+  .reference-tools button {
+    min-width: 23px;
+  }
+}

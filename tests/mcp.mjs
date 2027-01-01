@@ -374,6 +374,21 @@ try {
   assert.equal(scopes.reading.pixels, undefined)
   await command({ type: 'scopes', mode: 'off' })
   assert.equal((await invoke('editor_context')).viewer.scopes, null)
+  await command({ type: 'comparison', action: 'capture' })
+  await page.locator('.reference-view.vertical').waitFor()
+  await command({ type: 'comparison', action: 'layout', layout: 'horizontal', position: 28, swap: true })
+  await page.locator('.reference-view.horizontal.swap').waitFor()
+  const reference = (await invoke('editor_context')).viewer.comparison
+  assert.equal(reference.position, 28)
+  assert.equal(reference.layout, 'horizontal')
+  assert.equal(reference.image, undefined)
+  await command({ type: 'comparison', action: 'close' })
+  assert.equal((await invoke('editor_context')).viewer.comparison, null)
+  await invoke(
+    'editor_transport',
+    { ...scope, control: { type: 'comparison', action: 'capture', position: 101 } },
+    true,
+  )
   await command({ type: 'preview_rate', fps: 60 })
   assert.equal((await invoke('editor_context')).viewer.previewRate, 60)
   await command({ type: 'quality', size: 540 })

@@ -49,6 +49,18 @@ export function viewRequest(text: string): Transport | undefined {
     }
     return { type: 'scopes', mode: modes[chart[1].toLowerCase()] ?? 'waveform' }
   }
+  if (/^(?:현재|기준)?화면(?:고정|비교시작|고정하고비교)$/.test(line))
+    return { type: 'comparison', action: 'capture' }
+  if (/^(?:화면)?비교(?:닫기|종료)$/.test(line)) return { type: 'comparison', action: 'close' }
+  if (/^(?:화면)?나란히보기$/.test(line)) return { type: 'comparison', action: 'layout', layout: 'side' }
+  const compare = line.match(/^(좌우|상하)분할(?:비교)?(?:(100|[1-9]?\d)%)?$/)
+  if (compare)
+    return {
+      type: 'comparison',
+      action: 'layout',
+      layout: compare[1] === '좌우' ? 'vertical' : 'horizontal',
+      position: compare[2] ? Number(compare[2]) : 50,
+    }
   const preview = line.match(/^미리보기(?:재생)?(30|60)(?:fps|프레임)$/i)
   if (preview) return { type: 'preview_rate', fps: Number(preview[1]) as 30 | 60 }
   const quality = line.match(/^미리보기(?:해상도)?(360|540|720|1080)p?$/i)
@@ -131,6 +143,19 @@ export function describeView(c: Transport, p: Project, head: number): string {
     case 'repeat':
     case 'snap':
       return { guides: '안전 영역', repeat: '반복 재생', snap: '스냅' }[c.type] + (c.on ? ' 켜기' : ' 끄기')
+    case 'comparison': {
+      if (c.action === 'close') return '화면 비교 닫기'
+      const layout =
+        c.layout && { vertical: '좌우 분할', horizontal: '상하 분할', side: '나란히 보기' }[c.layout]
+      return [
+        c.action === 'capture' ? '현재 화면 고정' : '화면 비교',
+        layout,
+        c.position !== undefined ? c.position + '%' : '',
+        c.swap === undefined ? '' : c.swap ? '기준을 뒤로' : '기준을 앞으로',
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    }
     case 'scopes':
       return c.mode === 'off' ? '영상 스코프 닫기' : scopeNames[c.mode] + ' 열기'
     case 'preview_rate':

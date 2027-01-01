@@ -25,6 +25,8 @@ export function playbackReport(engine: Monitor, id: string) {
 }
 
 type Props = {
+  compare: () => void
+  comparison: boolean
   proxies: ReturnType<typeof useProxies>['manager']
   manageProxies: () => void
   engine: Monitor
@@ -39,6 +41,8 @@ type Props = {
 }
 
 export function PlaybackHealth({
+  compare,
+  comparison,
   engine,
   id,
   playing,
@@ -183,6 +187,17 @@ export function PlaybackHealth({
             </>
           ) : (
             <p>재생하면 프레임 누락과 오디오 예약 지연을 여기에서 확인할 수 있습니다.</p>
+          )}
+          {!!total && (
+            <button
+              className="playback-action"
+              onClick={() => {
+                close()
+                compare()
+              }}
+            >
+              {comparison ? '화면 비교 닫기' : '현재 화면 고정하고 비교'} · Shift+B
+            </button>
           )}
           {!!proxies.assets.length && (
             <button
