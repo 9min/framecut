@@ -52,6 +52,7 @@ node scripts/verify_release.mjs local
 
 | 확인할 작업 | 실행 명령 |
 | --- | --- |
+| 5개 화면 폭에서 미리보기·소스 모니터·구간 편집 폭 확인 | `RUN=layout npm run test:browser -- screens` |
 | 트랙 추가·세로 이동·원본 포함 백업과 OTIO | `RUN=tracks npm run test:browser -- tracks track-move exchange` |
 | 타임라인과 원본 프레임 양방향 검사, 속도 램프와 MCP | `RUN=sources npm run test:browser -- source match retime mcp` |
 | 트랙별 구간 편집과 두 MP4의 프레임 번호, 독립 오디오 비교 | `RUN=zone npm run test:browser -- zone` |
