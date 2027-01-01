@@ -590,7 +590,7 @@ export function edit(p: Project, a: Action): Project {
       return validate({ ...project, clips: q.clips })
     }
     case 'sourceColor':
-      q.assets = sourceColor(p, a)
+      Object.assign(q, sourceColor(p, a))
       break
     case 'applyColorPreset':
       q.clips = applyPreset(p, a)

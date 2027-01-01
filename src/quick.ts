@@ -145,7 +145,7 @@ export function parseCommands(
     )
     const independent = s.match(/^(?:시퀀스\s*)?독립\s*사본(?:\s+(.+))?$/)
     const nest = s.match(/^(?:시퀀스\s*)?중첩(?:\s+(.+))?$/)
-    const sourceGrade = s.match(/^원본 (?:색상 |색 )?(?:프리셋 (.+?) 적용|보정 해제)$/)
+    const sourceGrade = s.match(/^원본(?:으로)? (?:색상 |색 )?(?:프리셋 (.+?) (적용|옮기기)|보정 해제)$/)
     const preset = s.match(/^색상?\s*프리셋\s+(.+?)\s+(저장|덮어쓰기|적용|삭제)$/)
     const gaps = s.match(
       /^(?:([vat][1-8](?:\s+[vat][1-8])*)\s+)?(?:(현재|전체|모든)\s+)?(?:(\d+)\s*프레임\s*이하\s+)?빈\s*구간\s*(?:닫기|제거|삭제)$/i,
@@ -176,7 +176,12 @@ export function parseCommands(
     } else if (sourceGrade) {
       const asset = selected && pictureId(selected)
       if (!asset) throw Error('원본을 보정할 영상이나 사진을 선택하세요.')
-      op = { type: 'sourceColor', asset, name: sourceGrade[1] ?? null }
+      op = {
+        type: 'sourceColor',
+        asset,
+        name: sourceGrade[1] ?? null,
+        moveFrom: sourceGrade[2] === '옮기기' ? selected!.id : undefined,
+      }
     } else if (preset) {
       const name = preset[1],
         command = preset[2]

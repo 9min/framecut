@@ -109,3 +109,41 @@ test('camera correction is an immutable preset snapshot, validated after restore
   after.assets[1].sourceColor = null
   assert.throws(() => validate(after), /프리셋/)
 })
+
+test('promote one correction to the multicam picture, keep geometry and restrict moves to exact matches', () => {
+  const p = initial(),
+    c = p.clips[1]
+  c.grade = { matte: 'ellipse', feather: 23 }
+  c.angle = -21
+  const move = { ...action, moveFrom: c.id }
+  const { project: q, changes } = plan(p, [operation.parse(move)])
+  assert.match(changes[0], /원본으로 이동/)
+  assert.deepEqual(parseCommands(p, c.id, 55, '원본으로 프리셋 푸른 바다 옮기기').project, q)
+  assert.equal(q.assets[1].sourceColor.name, action.name)
+  assert.equal(q.clips[1].brightness, 100)
+  assert.equal(q.clips[1].temperature, 0)
+  assert.equal(q.clips[1].angle, -21)
+  assert.deepEqual(q.clips[1].grade, c.grade)
+  assert.equal(q.clips[3].temperature, -17)
+  assert.equal(c.temperature, -17)
+  assert.throws(() => edit(q, move), /이미 원본/)
+  assert.throws(() => edit(p, { ...move, name: null }), /보정/)
+  assert.throws(() => edit(p, { ...move, moveFrom: p.clips[0].id }), /이 원본/)
+  assert.throws(
+    () => edit(edit(p, { type: 'change', id: c.id, patch: { contrast: 116 } }), move),
+    /같은 색상/,
+  )
+  assert.throws(() => edit(edit(p, { type: 'grade', id: c.id, patch: { pixelSize: 36 } }), move), /모자이크/)
+  assert.throws(() => edit({ ...p, locks: { V1: true } }, move), /잠겨/)
+})
+test('promoting from a shared sequence respects parent locks and persists when closed', () => {
+  const p = initial()
+  const next = edit(p, { type: 'nest', ids: p.clips.map((c) => c.id) })
+  const child = edit(next, { type: 'openSequence', id: next.clips[0].id })
+  const move = { ...action, moveFrom: child.clips[1].id }
+  const locked = { ...child, focus: { ...child.focus, root: { ...child.focus.root, locks: { V1: true } } } }
+  assert.throws(() => edit(locked, move), /잠겨/)
+  const parent = edit(edit(child, move), { type: 'closeSequence' })
+  assert.equal(parent.assets[1].sourceColor.values.temperature, -17)
+  assert.equal(parent.sequences[0].clips[1].temperature, 0)
+})

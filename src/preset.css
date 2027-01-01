@@ -203,6 +203,11 @@ dialog:has(.preset-work) {
 .preset-work dd.changed {
   color: var(--mint);
 }
+.preset-work label.move-source {
+  color: var(--mint);
+  padding: 7px 0;
+  border-top: 1px solid #35393e;
+}
 .preset-footer {
   min-height: 36px;
   margin-top: 3px;

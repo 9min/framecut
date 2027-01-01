@@ -11,7 +11,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { blank, clip, at, edit, tc, type Project } from './model.ts'
-import { pictureId, sourceScope } from './source-color.ts'
+import { pictureId, sourceScope, canMoveColor } from './source-color.ts'
 import { isVideo } from './tracks.ts'
 import { members } from './selection.ts'
 import { capturePreset, type PresetEdit, type ColorPreset } from './color-presets.ts'
@@ -107,6 +107,7 @@ export function ColorPresetDialog({ p, ids, head, files, commit, close, original
   const [selected, choose] = useState('')
   const [target, setTarget] = useState(originalId ?? '')
   const [clearSource, clear] = useState(false)
+  const [moving, moveToSource] = useState(false)
   const [withLut, include] = useState(true)
   const [name, rename] = useState('')
   const [filter, search] = useState('')
@@ -127,7 +128,17 @@ export function ColorPresetDialog({ p, ids, head, files, commit, close, original
   const asset = source && p.assets.find((a) => a.id === pictureId(source))
   const original = asset && asset.id === target ? asset : undefined
   const scope = useMemo(() => original && sourceScope(p, original.id), [p, original])
+  const transferable = !!(
+    !raw &&
+    original &&
+    !original.sourceColor &&
+    active &&
+    !clearSource &&
+    canMoveColor(source, active)
+  )
+  const moveFrom = transferable && moving ? source.id : undefined
   function range(id: string) {
+    moveToSource(false)
     setTarget(id)
     confirm(false)
     clear(false)
@@ -146,7 +157,12 @@ export function ColorPresetDialog({ p, ids, head, files, commit, close, original
     try {
       if (original && (clearSource || active)) {
         return {
-          next: edit(p, { type: 'sourceColor', asset: original.id, name: clearSource ? null : active!.name }),
+          next: edit(p, {
+            type: 'sourceColor',
+            asset: original.id,
+            name: clearSource ? null : active!.name,
+            moveFrom,
+          }),
         }
       }
       if (!active) return {}
@@ -154,7 +170,7 @@ export function ColorPresetDialog({ p, ids, head, files, commit, close, original
     } catch (e) {
       return { reason: (e as Error).message }
     }
-  }, [active, ids, p, original, clearSource])
+  }, [active, ids, p, original, clearSource, moveFrom])
   const preview = useMemo(() => {
     const result = trial.next ?? p
     if (!raw) return result
@@ -168,6 +184,7 @@ export function ColorPresetDialog({ p, ids, head, files, commit, close, original
     return view
   }, [trial.next, p, raw, ungraded])
   function select(name: string) {
+    moveToSource(false)
     compare(false)
     choose(name)
     clear(false)
@@ -471,6 +488,12 @@ export function ColorPresetDialog({ p, ids, head, files, commit, close, original
               </div>
             ))}
           </dl>
+          {transferable && !trial.reason && (
+            <label className="move-source">
+              <input type="checkbox" checked={moving} onChange={(e) => moveToSource(e.target.checked)} />
+              현재 컷의 보정을 원본으로 옮기기
+            </label>
+          )}
           <div className="preset-line preset-footer">
             {removing && active ? (
               <>
@@ -498,7 +521,12 @@ export function ColorPresetDialog({ p, ids, head, files, commit, close, original
                           scope.timelines +
                           '개 · 이 원본을 쓴 ' +
                           scope.count +
-                          '컷과 새 컷에 반영됩니다. 컷별 보정은 유지됩니다.'
+                          '컷과 새 컷에 반영됩니다. ' +
+                          (moveFrom
+                            ? '이 컷에서만 같은 보정을 지웁니다.'
+                            : transferable
+                              ? '현재 컷에는 같은 보정이 두 번 적용됩니다.'
+                              : '컷별 보정은 유지됩니다.')
                       : message || '마스크와 모션, 오디오는 유지됩니다.')}
                 </span>
                 <button
@@ -515,7 +543,9 @@ export function ColorPresetDialog({ p, ids, head, files, commit, close, original
                   {original
                     ? clearSource
                       ? '원본 보정 해제 확인'
-                      : '원본 전체에 적용'
+                      : moveFrom
+                        ? '원본으로 옮기기'
+                        : '원본 전체에 적용'
                     : '영상 ' + targets.length + '개에 적용'}
                 </button>
               </>

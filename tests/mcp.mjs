@@ -68,6 +68,18 @@ try {
     { ...scope, operations: [{ ...blend, patch: { blend: 'destination-out' } }] },
     true,
   )
+  const moveLook = { type: 'sourceColor', asset: ctx.assets[0].id, name: '다큐', moveFrom: ctx.clips[0].id }
+  const chain = [
+    { type: 'change', id: moveLook.moveFrom, patch: { temperature: 14 } },
+    { type: 'saveColorPreset', id: moveLook.moveFrom, name: moveLook.name },
+  ]
+  const promoted = await invoke('edit_preview', { ...scope, operations: [...chain, moveLook] })
+  assert.match(promoted.changes[2], /원본으로 이동/)
+  await invoke(
+    'edit_preview',
+    { ...scope, operations: [...chain, { ...moveLook, asset: ctx.assets[1].id }] },
+    true,
+  )
   const globalLook = await invoke('edit_preview', {
     ...scope,
     operations: [

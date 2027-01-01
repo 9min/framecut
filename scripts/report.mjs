@@ -21,6 +21,7 @@ const total = (key) => results.reduce((s, r) => s + r[key], 0)
 const pairs = proxy.before.samples.map((ms, i) => [ms, proxy.after.samples[i]])
 const max = Math.ceil(Math.max(...pairs.flat()) / 50) * 50
 const labels = {
+  'promote-color': '색 보정과 LUT를 원본으로 이동하고 기존 화면과 마스크, 취소 결과 확인',
   'dense-markers': '5시간 135,000개 마커 표시와 줌, 키보드 탐색, 최대 배율 자석 맞춤',
   'runtime-cache': '편집기 빌드 갱신 뒤 React와 스케줄러의 브라우저 캐시 재사용',
   tempo: 'BPM 배치, 탭 템포와 기존 마커 유지, 구간 선택과 취소',
