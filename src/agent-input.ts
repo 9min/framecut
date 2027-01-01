@@ -104,6 +104,7 @@ export const agentInput = z.strictObject({
             from: scalar,
             to: scalar,
             reverse: z.boolean(),
+            manualRate: z.literal(true).optional(),
             preservePitch: z.boolean().optional(),
           })
           .optional(),

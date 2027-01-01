@@ -97,8 +97,9 @@ export function parseCommands(
     const vertical = s.match(/^(?:선택(?:한)?(?: 클립)?\s*)?(위|아래)\s*트랙(?:으)?로\s*이동$/)
     const move = s.match(/^선택(?:한)?(?: 클립)?\s*([+-]?\d+)\s*(초|프레임)\s*이동$/)
     const speed = s.match(
-      /^속도\s*(\d+)\s*%?(?:\s*(?:에서|→|~)\s*(\d+)\s*%?)?(?:\s*(역재생))?(?:\s*(?:음높이|음정)\s*(유지|해제))?$/,
+      /^속도\s*(\d+(?:\.\d+)?)\s*%?(?:\s*(?:에서|→|~)\s*(\d+(?:\.\d+)?)\s*%?)?(?:\s*(역재생))?(?:\s*(?:음높이|음정)\s*(유지|해제))?$/,
     )
+    const lengthFit = s.match(/^길이\s*맞추기\s*(\d+(?:\.\d+)?)\s*(초|프레임)(?:\s*음높이\s*(유지|해제))?$/)
     const hold = s.match(/^(?:정지\s*(?:화면|프레임)|프레임 고정)\s*([\d.]+)\s*초$/)
     const transition = s.match(
       /^(?:크로스\s*)?(디졸브|검정 딥|흰색 딥|와이프)(?:\s*([\d.]+)\s*(초|프레임))?$/,
@@ -360,6 +361,14 @@ export function parseCommands(
         id: selected.id,
         kind,
         frames: transition?.[2] ? Math.round(+transition[2] * (transition[3] === '초' ? FPS : 1)) : undefined,
+      }
+    } else if (lengthFit) {
+      if (!selected) throw Error('클립을 선택하세요.')
+      op = {
+        type: 'fitDuration',
+        id: selected.id,
+        frames: lengthFit[2] === '초' ? frame(lengthFit[1]) : Number(lengthFit[1]),
+        preservePitch: lengthFit[3] ? lengthFit[3] === '유지' : undefined,
       }
     } else if (speed || hold || s === '역재생' || s === '정방향') {
       if (!selected) throw Error('클립을 선택하세요.')

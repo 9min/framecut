@@ -2,7 +2,7 @@ import { isAudio as isAudioTrack } from './tracks.ts'
 import { useState, useLayoutEffect } from 'react'
 import { Frame } from 'lucide-react'
 import { at, tc, type Clip } from './model.ts'
-import { sourceTime, type SpeedEdit, type HoldEdit } from './retime.ts'
+import { speedForFrames, sourceTime, type SpeedEdit, type HoldEdit } from './retime.ts'
 import { NumberBox } from './ui.tsx'
 export function SpeedFields({
   sound,
@@ -32,7 +32,10 @@ export function SpeedFields({
     setPitch(!!c.clock?.preservePitch)
   }, [c.clock])
   const width = Math.abs(sourceTime(c, c.offset + c.len) - sourceTime(c, c.offset))
+  const minLength = Math.max(1, Math.ceil(width / 4 - 1e-8)),
+    maxLength = Math.min(2592000, Math.floor(width * 4 + 1e-8))
   const unchanged = c.clock?.from === from && c.clock.to === (ramp ? to : from) && c.clock.reverse === reverse
+  const nextLength = unchanged ? c.len : Math.max(1, Math.round((width * 200) / (from + (ramp ? to : from))))
   return (
     <>
       <div>
@@ -56,27 +59,44 @@ export function SpeedFields({
               <NumberBox
                 label="시작 속도"
                 prefix={ramp ? '시작' : '속도'}
-                value={from}
+                value={Number(from.toFixed(4))}
+                step={0.01}
                 min={25}
                 max={400}
                 unit="%"
-                change={(n) => setFrom(Math.round(n))}
+                change={setFrom}
               />
               {ramp && (
                 <NumberBox
                   label="종료 속도"
                   prefix="끝"
-                  value={to}
+                  value={Number(to.toFixed(4))}
+                  step={0.01}
                   min={25}
                   max={400}
                   unit="%"
-                  change={(n) => setTo(Math.round(n))}
+                  change={setTo}
                 />
               )}
-              <time>
-                {tc(unchanged ? c.len : Math.max(1, Math.round((width * 200) / (from + (ramp ? to : from)))))}
-              </time>
+              {ramp && <time>{tc(nextLength)}</time>}
             </div>
+            {!ramp && (
+              <div className="property">
+                {maxLength >= minLength && (
+                  <NumberBox
+                    label="속도 변경 후 프레임 수"
+                    prefix="길이"
+                    value={nextLength}
+                    min={minLength}
+                    max={maxLength}
+                    unit="f"
+                    step={1}
+                    change={(n) => setFrom(speedForFrames(c, Math.round(n)))}
+                  />
+                )}
+                <time>{tc(nextLength)}</time>
+              </div>
+            )}
             <div className="rate-switch">
               <label>
                 <input

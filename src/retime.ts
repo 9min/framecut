@@ -12,6 +12,8 @@ export type Clock = {
   duration: number
   from: number
   to: number
+  // Distinguish editorial speed ramps from exact recorder and camera clocks.
+  manualRate?: true
   reverse: boolean
   preservePitch?: boolean
 }
@@ -24,10 +26,22 @@ export type SpeedEdit = {
   preservePitch?: boolean
   ripple?: boolean
 }
+export type DurationEdit = {
+  type: 'fitDuration'
+  id: string
+  frames: number
+  preservePitch?: boolean
+  reverse?: boolean
+  ripple?: boolean
+}
 export type HoldEdit = { type: 'hold'; id: string; frame: number; frames: number }
 export function rateLabel(r: Clock) {
-  if (r.from === r.to && !Number.isInteger(r.from)) return +r.from.toFixed(4) + '%'
-  return r.from === 0 ? '정지' : (r.reverse ? '◀ ' : '') + r.from + (r.from === r.to ? '' : '→' + r.to) + '%'
+  return r.from === 0
+    ? '정지'
+    : (r.reverse ? '◀ ' : '') +
+        Number(r.from.toFixed(4)) +
+        (r.from === r.to ? '' : '→' + Number(r.to.toFixed(4))) +
+        '%'
 }
 export function sourceTime(c: Clip, position: number) {
   const r = c.clock
@@ -50,7 +64,18 @@ export function pictureTime(c: Clip, position: number, step = 1) {
     step === 1 || step === 0.5 ? (Math.ceil(s / step - 1e-8) - 1) * step : s - 2 * FPS * sampleMargin
   return Math.max(c.clock.lo, before)
 }
-const valid = (n: number) => Number.isInteger(n) && n >= 25 && n <= 400
+const valid = (n: number) => Number.isFinite(n) && n >= 25 && n <= 400
+// A trim can start partway through a speed ramp. Use the two displayed
+// source boundaries rather than the duration of the original clock.
+export function speedForFrames(c: Clip, frames: number) {
+  if (!Number.isSafeInteger(frames) || frames < 1 || frames > 2592000)
+    throw Error('원하는 길이를 프레임 수로 지정하세요.')
+  const span = Math.abs(sourceTime(c, c.offset + c.len) - sourceTime(c, c.offset))
+  const rate = (span * 100) / frames
+  if (!valid(rate) && !(rate >= 25 - 1e-8 && rate <= 400 + 1e-8))
+    throw Error('속도가 25~400%가 되도록 길이를 조절하세요.')
+  return Math.max(25, Math.min(400, rate))
+}
 // An aligned microphone or an exact four-point fit can need fractional rates.
 // Permit them only on a uniform clock that matches the source bounds exactly.
 function calibrated(c: Clip, r: Clock) {
@@ -78,10 +103,13 @@ export function checkClock(c: Clip, frames: number) {
     r.hi > frames ||
     r.lo >= frames ||
     typeof r.reverse !== 'boolean' ||
+    (r.manualRate !== undefined && (r.manualRate !== true || r.from === 0)) ||
+    (!r.manualRate && (!Number.isInteger(r.from) || !Number.isInteger(r.to)) && !calibrated(c, r)) ||
     (r.preservePitch !== undefined && (r.from === 0 || typeof r.preservePitch !== 'boolean')) ||
     (r.from === 0
       ? r.to !== 0 || r.hi !== r.lo || r.reverse || isAudioTrack(c.lane)
-      : ((!valid(r.from) || !valid(r.to)) && !calibrated(c, r)) ||
+      : !valid(r.from) ||
+        !valid(r.to) ||
         r.hi <= r.lo ||
         Math.max(1, Math.round(((r.hi - r.lo) * 200) / (r.from + r.to))) !== r.duration)
   )
@@ -108,6 +136,7 @@ export function retimed(c: Clip, a: SpeedEdit): Clip {
   const len = Math.max(1, Math.round(((hi - lo) * 200) / (from + to)))
   const regular = !reverse && from === 100 && to === 100 && Number.isInteger(lo) && Number.isInteger(hi)
   const clock: Clock | undefined = regular ? undefined : { lo, hi, duration: len, from, to, reverse }
+  if (clock && (!Number.isInteger(from) || !Number.isInteger(to))) clock.manualRate = true
   if (clock && (a.preservePitch ?? c.clock?.preservePitch)) clock.preservePitch = true
   const offset = regular ? lo : 0
   const shift = (pos: number) => offset + Math.round(((pos - c.offset) * len) / c.len)
@@ -138,7 +167,18 @@ export function retimed(c: Clip, a: SpeedEdit): Clip {
     fadeOut: fade(c.fadeOut),
   }
 }
-export function timing(p: Project, c: Clip, a: SpeedEdit | HoldEdit) {
+export function timing(p: Project, c: Clip, a: SpeedEdit | HoldEdit | DurationEdit) {
+  const requested = a.type === 'fitDuration' ? a.frames : undefined
+  if (a.type === 'fitDuration') {
+    a = {
+      type: 'speed',
+      id: a.id,
+      from: speedForFrames(c, a.frames),
+      reverse: a.reverse ?? c.clock?.reverse,
+      preservePitch: a.preservePitch,
+      ripple: a.ripple,
+    }
+  }
   const kind = p.assets.find((x) => x.id === c.asset)?.kind
   if (!kind || kind === 'image') throw Error('영상이나 오디오 클립을 선택하세요.')
   const stop = c.start + c.len
@@ -146,6 +186,8 @@ export function timing(p: Project, c: Clip, a: SpeedEdit | HoldEdit) {
   let delta = 0
   if (a.type === 'speed') {
     const result = retimed(c, a)
+    if (requested !== undefined && result.len !== requested)
+      throw Error('지정한 프레임 수로 조정할 수 없습니다.')
     after.push(result)
     if (a.ripple !== false) delta = result.len - c.len
   } else {

@@ -22,7 +22,7 @@ import { checkGrade, checkLooks, grading, type Look, type Grade, type GradeEdit 
 import { checkStyle, styleClips, type TitleEdit, type TitleStyle } from './titles.ts'
 import { checkMixer, flat, type Mixer, type MixerEdit } from './mixer.ts'
 import { exitEdit, normalizeExits, validateExit, type Exit, type TransitionEdit } from './transitions.ts'
-import { checkClock, timing, type SpeedEdit, type HoldEdit, type Clock } from './retime.ts'
+import { checkClock, timing, type DurationEdit, type SpeedEdit, type HoldEdit, type Clock } from './retime.ts'
 import { batch, type BatchEdit } from './selection.ts'
 import { checkFade, setFade, type FadeEdit } from './fades.ts'
 import { applyPath, type MaskPath } from './mask-path.ts'
@@ -247,6 +247,7 @@ export const actions = {
   captionStyle: '자막 스타일',
   mixer: '믹서',
   transition: '영상 전환',
+  fitDuration: '속도로 길이 맞추기',
   speed: '속도 변경',
   hold: '정지 프레임 삽입',
   group: '그룹 만들기',
@@ -318,6 +319,7 @@ export type Action =
   | TitleEdit
   | MixerEdit
   | TransitionEdit
+  | DurationEdit
   | SpeedEdit
   | HoldEdit
   | BatchEdit
@@ -571,6 +573,7 @@ export function edit(p: Project, a: Action): Project {
       update(c, { exit: exitEdit(p, c, a) })
       break
     }
+    case 'fitDuration':
     case 'speed':
     case 'hold':
       q.clips = timing(p, find(a.id), a)
