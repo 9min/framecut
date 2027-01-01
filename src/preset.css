@@ -1,0 +1,220 @@
+dialog:has(.preset-work) {
+  width: min(860px, 96vw);
+  max-height: calc(100dvh - 24px);
+  overscroll-behavior: contain;
+}
+.preset-work {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  gap: 20px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.preset-work :is(small, dt, .preset-footer span, p) {
+  color: #abb0bb;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.preset-work .preset-line,
+.preset-description,
+.preset-work label,
+.preset-work dl div {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.preset-work .preset-line {
+  min-height: 30px;
+}
+.preset-work .preset-line :is(strong, span[role]),
+.preset-footer > span:first-child {
+  margin-right: auto;
+}
+.preset-work strong {
+  font-weight: 610;
+}
+.preset-work :is(strong, span, small) {
+  min-width: 0;
+}
+.preset-catalog {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-right: 16px;
+  border-right: 1px solid #363840;
+}
+.preset-list {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 190px;
+  overflow: auto;
+  gap: 3px;
+  padding: 2px;
+  min-height: 96px;
+}
+.preset-list p {
+  padding: 0 6px;
+  margin: 4px 0;
+  word-break: keep-all;
+}
+.preset-list button {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  padding: 8px 9px;
+  border-radius: 6px;
+  flex-shrink: 0;
+  gap: 9px;
+}
+.preset-list button small {
+  margin-left: auto;
+  font-size: 10px;
+}
+.preset-list button[aria-pressed='true'] {
+  background: #66e5be1f;
+  color: var(--mint);
+}
+.preset-description > *,
+.preset-list button span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.preset-catalog form {
+  display: grid;
+  gap: 9px;
+  padding-top: 13px;
+  border-top: 1px solid #363840;
+}
+.preset-work label {
+  font-size: 11px;
+  cursor: pointer;
+}
+.preset-work input[type='checkbox'] {
+  accent-color: var(--mint);
+  margin: 0;
+}
+.preset-input {
+  width: 100%;
+  background: #131418;
+  border: 1px solid #3a3e46;
+  border-radius: 6px;
+  padding: 9px 10px;
+}
+.preset-detail {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.preset-description {
+  justify-content: space-between;
+  margin-top: 3px;
+}
+.preset-description small {
+  max-width: 59%;
+}
+.preset-image {
+  display: grid;
+  place-items: center;
+  position: relative;
+  border-radius: 7px;
+  background: #101115;
+  overflow: hidden;
+  height: clamp(172px, min(34vh, 34vw), 318px);
+}
+.preset-image canvas {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  position: absolute;
+}
+.preset-image span {
+  position: absolute;
+  bottom: 10px;
+  left: 11px;
+  background: #101216cc;
+  padding: 5px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+}
+.preset-work dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px 16px;
+  border-radius: 7px;
+  background: #18191d;
+  padding: 12px;
+}
+.preset-work dl div {
+  align-items: stretch;
+  flex-direction: column;
+  gap: 3px;
+}
+.preset-work dd {
+  margin: 0;
+  font-weight: 555;
+  font-size: 13px;
+}
+.preset-work dd.changed {
+  color: var(--mint);
+}
+.preset-footer {
+  min-height: 36px;
+  margin-top: 3px;
+}
+.preset-footer button {
+  flex-shrink: 0;
+}
+.preset-work .preset-footer [role='alert'] {
+  color: #ffa68c;
+}
+@media (max-width: 680px) {
+  .preset-work {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .preset-catalog {
+    padding: 0;
+    border: none;
+    gap: 5px;
+  }
+  .preset-catalog form {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .preset-catalog form strong {
+    display: none;
+  }
+  .preset-catalog form .preset-input {
+    flex: 1;
+    min-width: 100px;
+  }
+  .preset-catalog form .wide {
+    width: auto;
+  }
+  .preset-list {
+    flex-basis: 78px;
+    min-height: 48px;
+  }
+  .preset-image {
+    height: 24vh;
+  }
+  .preset-work dl {
+    gap: 10px 7px;
+    padding: 8px;
+  }
+  .preset-work dt {
+    white-space: nowrap;
+    font-size: 10px;
+  }
+  .preset-work .preset-line {
+    gap: 3px;
+  }
+  .preset-work .preset-footer {
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+}

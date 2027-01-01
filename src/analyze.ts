@@ -150,10 +150,18 @@ export async function balanceFrame(
   const c = p.clips.find((c) => c.id === id)
   if (!c) throw Error('영상을 선택하세요.')
   const { sampleSource } = await import('./balance.ts')
-  const project = sampleSource(p, c, frame)
+  return compositeFrame(sampleSource(p, c, frame), files, frame, signal, true)
+}
+export function compositeFrame(
+  project: Project,
+  files: Sources,
+  frame: number,
+  signal: AbortSignal,
+  transparent = false,
+) {
   const ids = mediaIds(project)
   const src = Object.fromEntries(Object.entries(files).filter(([key]) => ids.has(key)))
-  return runAnalysis<ImageData>(project, src, { type: 'balanceFrame', frame }, signal)
+  return runAnalysis<ImageData>(project, src, { type: 'balanceFrame', frame, transparent }, signal)
 }
 
 export function suggestColor(p: Project, files: Sources, request: ColorTask, signal: AbortSignal) {
@@ -382,7 +390,7 @@ function runAnalysis<T>(
   src: Sources,
   request:
     | MaskTask
-    | { type: 'balanceFrame'; frame: number }
+    | { type: 'balanceFrame'; frame: number; transparent: boolean }
     | ColorTask
     | Exclude<Analysis, { type: 'matchColor' | 'cameraSync' | 'audioSync' | 'trackMask' | 'whiteBalance' }>
     | SyncRequest

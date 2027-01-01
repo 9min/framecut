@@ -112,7 +112,7 @@ self.onmessage = async ({
     files: Sources
     request:
       | MaskTask
-      | { type: 'balanceFrame'; frame: number }
+      | { type: 'balanceFrame'; frame: number; transparent: boolean }
       | import('./match-color.ts').ColorTask
       | Exclude<Analysis, { type: 'matchColor' | 'cameraSync' | 'audioSync' | 'trackMask' | 'whiteBalance' }>
       | SyncRequest
@@ -134,7 +134,13 @@ self.onmessage = async ({
       const [width, height] = fitAspect(project.ratio, 540)
       const surface = new OffscreenCanvas(width, height)
       const ctx = surface.getContext('2d', { willReadFrequently: true })!
-      for await (const frame of frames(project, bank, request.frame, request.frame + 1, true)) {
+      for await (const frame of frames(
+        project,
+        bank,
+        request.frame,
+        request.frame + 1,
+        request.transparent,
+      )) {
         try {
           frame.draw(ctx)
           const pixels = ctx.getImageData(0, 0, width, height)
@@ -144,7 +150,7 @@ self.onmessage = async ({
         }
         return
       }
-      throw Error('화이트 밸런스를 측정할 수 없습니다.')
+      throw Error('미리보기 화면을 가져올 수 없습니다.')
     }
     if (request.type === 'trackMask') {
       const { trackRegion } = await import('./track-region.ts')

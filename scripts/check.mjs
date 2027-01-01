@@ -80,6 +80,7 @@ const jobs = group.length
       'balance',
       'match-color',
       'match-build',
+      'presets',
       'grade',
       'scopes',
       'reference',

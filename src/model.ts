@@ -17,6 +17,13 @@ import { cameraAudio, type CameraAudioEdit } from './camera-audio.ts'
 import { checkAngles, cutCameras, type CameraEdit, type CameraRefine, type Angle } from './multicam.ts'
 import { checkVolume, volumeEdit, type VolumePoint, type VolumeEdit } from './volume.ts'
 import { speedPartner, audioTarget, joinAudio, type DetachEdit, type PairEdit } from './audio-edits.ts'
+import {
+  checkPresets,
+  changePresets,
+  applyPreset,
+  type ColorPreset,
+  type PresetEdit,
+} from './color-presets.ts'
 import { transfer, type PasteAttributes } from './attributes.ts'
 import { validTone, type Tone } from './tone.ts'
 import { checkGrade, checkLooks, grading, type Look, type Grade, type GradeEdit } from './grade.ts'
@@ -112,6 +119,7 @@ export type Project = {
   clips: Clip[]
   tracks?: Layout
   looks?: Look[]
+  colorPresets?: ColorPreset[]
   mixer?: Mixer
   locks: Partial<Record<Lane, boolean>>
   muted: Partial<Record<Lane, boolean>>
@@ -246,6 +254,10 @@ export const actions = {
   pasteAttributes: '속성 붙여넣기',
   grade: '영상 효과',
   importLook: 'LUT 가져오기',
+  saveColorPreset: '색상 프리셋 저장',
+  importColorPreset: '색상 프리셋 가져오기',
+  deleteColorPreset: '색상 프리셋 삭제',
+  applyColorPreset: '색상 프리셋 적용',
   captionStyle: '자막 스타일',
   mixer: '믹서',
   transition: '영상 전환',
@@ -319,6 +331,7 @@ export type Action =
   | SyncEdit
   | DetachEdit
   | PairEdit
+  | PresetEdit
   | PasteAttributes
   | GradeEdit
   | TitleEdit
@@ -354,6 +367,7 @@ function guard(ok: unknown, message: string): asserts ok {
   if (!ok) throw Error(message)
 }
 export function validate(p: Project) {
+  if (p.colorPresets !== undefined) checkPresets(p.colorPresets, new Set(p.looks?.map((l) => l.id)))
   validateTimeline(p)
   validateSequences(p, validateTimeline)
   return p
@@ -496,6 +510,8 @@ function reusePlayback(p: Project, q: Project) {
   return q
 }
 export function edit(p: Project, a: Action): Project {
+  if (a.type === 'saveColorPreset' || a.type === 'deleteColorPreset' || a.type === 'importColorPreset')
+    return reusePlayback(p, changePresets(p, a))
   if (
     a.type === 'addNote' ||
     a.type === 'editNote' ||
@@ -557,6 +573,9 @@ export function edit(p: Project, a: Action): Project {
       q.clips.push(sound)
       return validate({ ...project, clips: q.clips })
     }
+    case 'applyColorPreset':
+      q.clips = applyPreset(p, a)
+      break
     case 'pasteAttributes':
       q.clips = transfer(p, a)
       break

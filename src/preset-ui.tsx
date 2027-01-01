@@ -1,0 +1,384 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import {
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  Eye,
+  FolderOpen,
+  Palette,
+  Plus,
+  Trash2,
+} from 'lucide-react'
+import { at, edit, tc, type Project } from './model.ts'
+import { isVideo } from './tracks.ts'
+import { members } from './selection.ts'
+import { capturePreset, type PresetEdit, type ColorPreset } from './color-presets.ts'
+import { compositeFrame } from './analyze.ts'
+import { presetFile, readPreset } from './preset-file.ts'
+import { download } from './archive.ts'
+import type { Sources } from './media.ts'
+import { Icon, Modal } from './ui.tsx'
+import './preset.css'
+
+const fields = {
+  brightness: '밝기',
+  contrast: '대비',
+  saturation: '채도',
+  exposure: '노출',
+  temperature: '색온도',
+  tint: '색조',
+  shadows: '어두운 영역',
+  highlights: '밝은 영역',
+}
+const describe = (v: ColorPreset, k: keyof typeof fields) => {
+  const n = Number(v.values[k].toFixed(2))
+  if (k === 'brightness' || k === 'contrast' || k === 'saturation') return n + '%'
+  return (n > 0 ? '+' : '') + n + (k === 'exposure' ? ' EV' : '')
+}
+function Preview({ p, files, frame, title }: { p: Project; files: Sources; frame: number; title: string }) {
+  const ref = useRef<HTMLCanvasElement>(null)
+  const [attempt, retry] = useState(0)
+  const [status, set] = useState('loading')
+  useLayoutEffect(() => {
+    set('loading')
+    const ctrl = new AbortController()
+    const timer = setTimeout(async () => {
+      try {
+        const shot = await compositeFrame(p, files, frame, ctrl.signal)
+        const node = ref.current
+        if (!node || ctrl.signal.aborted) return
+        node.width = shot.width
+        node.height = shot.height
+        node.getContext('2d')!.putImageData(shot, 0, 0)
+        set('ready')
+      } catch {
+        if (!ctrl.signal.aborted) set('error')
+      }
+    }, 100)
+    return () => {
+      ctrl.abort()
+      clearTimeout(timer)
+    }
+  }, [p, files, frame, attempt])
+  return (
+    <div className="preset-image" aria-busy={status === 'loading'}>
+      <canvas aria-label={title} ref={ref} hidden={status !== 'ready'} />
+      {status === 'loading' && <small>미리보기 준비 중</small>}
+      {status === 'error' && (
+        <button className="secondary" onClick={() => retry((v) => v + 1)}>
+          미리보기 다시 시도
+        </button>
+      )}
+      <span>{title}</span>
+    </div>
+  )
+}
+type Props = {
+  p: Project
+  ids: string[]
+  head: number
+  files: Sources
+  commit: (p: Project) => void
+  close: () => void
+}
+export function ColorPresetDialog({ p, ids, head, files, commit, close }: Props) {
+  const targets = useMemo(
+    () =>
+      members(p, ids)
+        .filter((c) => isVideo(c.lane))
+        .sort((a, b) => a.start - b.start),
+    [p, ids],
+  )
+  const list = p.colorPresets ?? []
+  const [index, focus] = useState(() =>
+    Math.max(
+      0,
+      targets.findIndex((c) => at(c, head)),
+    ),
+  )
+  const [selected, choose] = useState('')
+  const [withLut, include] = useState(true)
+  const [name, rename] = useState('')
+  const [filter, search] = useState('')
+  const [issue, report] = useState('')
+  const [message, notice] = useState('')
+  const [removing, confirm] = useState(false)
+  const [reading, busy] = useState(false)
+  const input = useRef<HTMLInputElement>(null)
+  const alive = useRef(true)
+  useEffect(() => {
+    alive.current = true
+    return () => {
+      alive.current = false
+    }
+  }, [])
+  const active = list.find((v) => v.name === selected)
+  const source = targets[index] ?? targets[0]
+  const frame = source ? (at(source, head) ? head : source.start + Math.floor(source.len / 2)) : 0
+  const duplicate = list.some((v) => v.name === name.trim())
+  const trial = useMemo(() => {
+    if (!active) return {}
+    try {
+      return { next: edit(p, { type: 'applyColorPreset', ids, name: active.name }) }
+    } catch (e) {
+      return { reason: (e as Error).message }
+    }
+  }, [active, ids, p])
+  function select(name: string) {
+    choose(name)
+    confirm(false)
+    notice('')
+    report('')
+  }
+  function change(a: Exclude<PresetEdit, { type: 'applyColorPreset' }>, label: string) {
+    try {
+      const result = edit(p, a)
+      commit(result)
+      select(a.type === 'deleteColorPreset' ? '' : result.colorPresets!.at(-1)!.name)
+      notice(label)
+      search('')
+      rename('')
+    } catch (e) {
+      report((e as Error).message)
+    }
+  }
+  async function upload(file: File) {
+    busy(true)
+    try {
+      const action = await readPreset(file)
+      if (alive.current) change(action, '프로젝트에 가져왔습니다.')
+    } catch (e) {
+      if (alive.current) report((e as Error).message)
+    } finally {
+      if (alive.current) busy(false)
+    }
+  }
+  if (!source)
+    return (
+      <Modal close={close} title="색상 프리셋">
+        <p>영상을 선택하세요.</p>
+      </Modal>
+    )
+  const current = capturePreset(source, '', withLut)
+  const values = active ?? current
+  const displayed = list.filter((v) => v.name.toLowerCase().includes(filter.trim().toLowerCase()))
+  const lutName = p.looks?.find((l) => l.id === values.lut?.look)?.name
+  return (
+    <Modal close={close} title="색상 프리셋">
+      <div className="preset-work">
+        <div className="preset-catalog">
+          <div className="preset-line">
+            <strong>이 프로젝트</strong>
+            <small>{list.length} / 100</small>
+            <Icon
+              icon={FolderOpen}
+              label="프리셋 파일 가져오기"
+              disabled={reading}
+              onClick={() => input.current?.click()}
+            />
+            <input
+              type="file"
+              accept=".json"
+              aria-label="색상 프리셋 파일"
+              ref={input}
+              hidden
+              onChange={(e) => {
+                const file = e.currentTarget.files?.[0]
+                e.currentTarget.value = ''
+                if (file) void upload(file)
+              }}
+            />
+          </div>
+          {list.length > 5 && (
+            <input
+              className="preset-input"
+              type="search"
+              aria-label="프리셋 찾기"
+              placeholder="이름 검색"
+              value={filter}
+              onChange={(e) => {
+                search(e.target.value)
+                select('')
+              }}
+            />
+          )}
+          <div className="preset-list" role="group" aria-label="저장된 프리셋">
+            <button aria-pressed={!active} onClick={() => select('')}>
+              <Eye size={14} />
+              현재 보정
+            </button>
+            {!displayed.length && (
+              <p>
+                {filter
+                  ? '일치하는 프리셋이 없습니다.'
+                  : '현재 컷의 색상을 저장하면 여기서 다른 컷에 적용할 수 있습니다.'}
+              </p>
+            )}
+            {[...displayed].reverse().map((v) => (
+              <button key={v.name} aria-pressed={v === active} onClick={() => select(v.name)}>
+                <Palette size={14} />
+                <span title={v.name}>{v.name}</span>
+                {v.lut && <small>LUT</small>}
+              </button>
+            ))}
+          </div>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (!reading && name.trim() && !duplicate)
+                change(
+                  { type: 'saveColorPreset', id: source.id, name: name.trim(), withLut },
+                  '현재 보정을 저장했습니다.',
+                )
+            }}
+          >
+            <strong>현재 컷에서 저장</strong>
+            <input
+              className="preset-input"
+              maxLength={60}
+              aria-label="새 프리셋 이름"
+              placeholder="프리셋 이름"
+              value={name}
+              onChange={(e) => {
+                rename(e.target.value)
+                report('')
+                notice('')
+              }}
+            />
+            {source.grade?.look && (
+              <label>
+                <input type="checkbox" checked={withLut} onChange={(e) => include(e.target.checked)} />
+                현재 컷의 LUT 포함
+              </label>
+            )}
+            {duplicate ? (
+              <button
+                className="secondary wide"
+                type="button"
+                disabled={reading}
+                onClick={() =>
+                  change(
+                    { type: 'saveColorPreset', id: source.id, name: name.trim(), withLut, replace: true },
+                    '현재 보정으로 덮어썼습니다.',
+                  )
+                }
+              >
+                같은 이름에 덮어쓰기
+              </button>
+            ) : (
+              <button type="submit" className="secondary wide" disabled={!name.trim() || reading}>
+                <Plus size={15} />
+                프리셋 저장
+              </button>
+            )}
+          </form>
+        </div>
+        <div className="preset-detail">
+          <div className="preset-line">
+            <strong>
+              {source.lane} · {tc(frame)}
+            </strong>
+            {targets.length > 1 && (
+              <>
+                <Icon
+                  label="이전 선택 컷"
+                  icon={ChevronLeft}
+                  disabled={index === 0}
+                  onClick={() => focus(index - 1)}
+                />
+                <span>
+                  {index + 1} / {targets.length}
+                </span>
+                <Icon
+                  label="다음 선택 컷"
+                  icon={ChevronRight}
+                  disabled={index >= targets.length - 1}
+                  onClick={() => focus(index + 1)}
+                />
+              </>
+            )}
+            {active && (
+              <>
+                <Icon
+                  icon={Download}
+                  label="프리셋 파일 저장"
+                  onClick={() =>
+                    download(
+                      presetFile(p, active),
+                      active.name.replace(/[\\/:*?"<>|]/g, '_') + '.framecut-color.json',
+                    )
+                  }
+                />
+                <Icon
+                  icon={Trash2}
+                  disabled={reading}
+                  label="프리셋 삭제"
+                  onClick={() => confirm(!removing)}
+                />
+              </>
+            )}
+          </div>
+          <Preview
+            p={trial.next ?? p}
+            frame={frame}
+            files={files}
+            title={trial.next ? '적용 후' : '현재 보정'}
+          />
+          <div className="preset-description">
+            <strong>{active?.name ?? '현재 보정'}</strong>
+            <small title={lutName}>
+              {values.lut ? 'LUT · ' + lutName + ' · ' + values.lut.amount + '%' : '기존 LUT 유지'}
+            </small>
+          </div>
+          <dl>
+            {(Object.keys(fields) as (keyof typeof fields)[]).map((k) => (
+              <div key={k}>
+                <dt>{fields[k]}</dt>
+                <dd className={values.values[k] !== current.values[k] ? 'changed' : ''}>
+                  {describe(values, k)}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <div className="preset-line preset-footer">
+            {removing && active ? (
+              <>
+                <span>이미 적용한 컷은 그대로 유지됩니다.</span>
+                <button disabled={reading} className="secondary" onClick={() => confirm(false)}>
+                  취소
+                </button>
+                <button
+                  disabled={reading}
+                  className="secondary"
+                  onClick={() => change({ type: 'deleteColorPreset', name: active.name }, '삭제했습니다.')}
+                >
+                  삭제 확인
+                </button>
+              </>
+            ) : (
+              <>
+                <span role={issue || trial.reason ? 'alert' : 'status'}>
+                  {issue || trial.reason || message || '마스크와 모션, 오디오는 유지됩니다.'}
+                </span>
+                <button
+                  className="primary"
+                  disabled={!trial.next || reading}
+                  onClick={() => {
+                    if (trial.next) {
+                      commit(trial.next)
+                      close()
+                    }
+                  }}
+                >
+                  <Check size={15} />
+                  영상 {targets.length}개에 적용
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+    </Modal>
+  )
+}

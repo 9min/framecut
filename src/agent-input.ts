@@ -50,6 +50,25 @@ export const agentInput = z.strictObject({
           .optional(),
       }),
     ),
+    colorPresets: z
+      .array(
+        z.object({
+          name: z.string().max(60),
+          values: z.object({
+            brightness: scalar,
+            contrast: scalar,
+            saturation: scalar,
+            temperature: scalar,
+            tint: scalar,
+            exposure: scalar,
+            highlights: scalar,
+            shadows: scalar,
+          }),
+          lut: z.object({ look: z.string(), amount: scalar }).optional(),
+        }),
+      )
+      .max(100)
+      .optional(),
     looks: z.array(z.object({ id: z.string(), name: z.string(), size: scalar })).optional(),
     tracks: z
       .object({

@@ -26,6 +26,7 @@ import {
   Move,
   RotateCcw,
   SlidersHorizontal,
+  Palette,
   Sun,
   Type,
   Volume2,
@@ -43,6 +44,7 @@ type Props = {
   inside: () => void
   independent: () => void
   expand: () => void
+  presets: () => void
   balance: () => void
   trackMask: () => void
   multicam: () => void
@@ -79,6 +81,7 @@ export function Inspector({
   expand,
   multicam,
   microphones,
+  presets,
   balance,
   trackMask,
   normalize,
@@ -362,6 +365,12 @@ export function Inspector({
               {slider('contrast', '대비', 0, 200)}
               {slider('saturation', '채도', 0, 200)}
             </section>
+          )}
+          {!isAudio && !isText && (
+            <button className="camera-open" onClick={presets} aria-label="색상 프리셋">
+              <Palette size={15} />
+              색상 프리셋<kbd>{p.colorPresets?.length || '저장'}</kbd>
+            </button>
           )}
           {!isAudio && !isText && <ToneUI key={'tone-' + c.id} c={c} patch={patch} balance={balance} />}
           {!isAudio && !isText && <GradeUI key={c.id} c={c} p={p} dispatch={dispatch} />}

@@ -46,7 +46,7 @@ export function parseCube(name: string, text: string): Look {
   for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192))
   return { id: crypto.randomUUID(), name, size, rgb: btoa(binary) }
 }
-export function checkLooks(p: Project) {
+export function checkLooks(p: Pick<Project, 'looks'>) {
   const ids = new Set<string>()
   for (const l of p.looks ?? []) {
     if (
@@ -93,16 +93,18 @@ export function checkGrade(c: Clip, ids: Set<string>) {
   )
     throw Error('잘라낸 뒤 영상이 남도록 여백을 조정하세요.')
 }
+export function storeLook(p: Project, look: Look) {
+  const same = p.looks?.find((l) => l.rgb === look.rgb)
+  if (same) return same.id
+  if ((p.looks || []).reduce((n, l) => n + l.rgb.length, 0) + look.rgb.length > 8 * 1024 * 1024)
+    throw Error('프로젝트당 LUT 저장 한도는 8MB입니다.')
+  p.looks = [...(p.looks || []), look]
+  return look.id
+}
 export function grading(p: Project, c: Clip, a: GradeEdit) {
   const grade = { ...c.grade }
   if (a.type === 'importLook') {
-    const same = p.looks?.find((l) => l.rgb === a.look.rgb)
-    if (!same) {
-      if ((p.looks || []).reduce((n, l) => n + l.rgb.length, 0) + a.look.rgb.length > 8 * 1024 * 1024)
-        throw Error('프로젝트당 LUT 저장 한도는 8MB입니다.')
-      p.looks = [...(p.looks || []), a.look]
-    }
-    grade.look = same?.id || a.look.id
+    grade.look = storeLook(p, a.look)
     grade.amount = 100
   } else {
     for (const [k, v] of Object.entries(a.patch)) {

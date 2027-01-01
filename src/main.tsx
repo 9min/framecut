@@ -25,6 +25,7 @@ import {
   Speech,
   Versions,
   Multicam,
+  ColorPresetDialog,
   MatchColorDialog,
   BalanceDialog,
   MaskTracker,
@@ -1051,6 +1052,11 @@ function App({ s }: { s: Session }) {
         setSnap(control.on)
         break
       case 'open_panel':
+        if (
+          control.name === 'colorPresets' &&
+          !p.clips.some((c) => isVideo(c.lane) && s.picked.includes(c.id))
+        )
+          throw Error('영상을 선택하세요.')
         if (control.name === 'cameraAudio' && !item?.rig) throw Error('멀티캠을 적용한 컷을 선택하세요.')
         if (
           (control.name === 'whiteBalance' || control.name === 'matchColor') &&
@@ -1663,6 +1669,7 @@ function App({ s }: { s: Session }) {
             />
           ) : s.picked.length > 1 ? (
             <SelectionPanel
+              presets={() => open('colorPresets')}
               syncRecording={() => open('recording')}
               nest={() => open('nest')}
               normalize={() => open('normalize')}
@@ -1682,6 +1689,7 @@ function App({ s }: { s: Session }) {
               inside={() => item && act({ type: 'openSequence', id: item.id })}
               multicam={multicam}
               microphones={() => open('cameraAudio')}
+              presets={() => open('colorPresets')}
               balance={() => open('whiteBalance')}
               trackMask={() => open('mask')}
               duck={() => open('duck')}
@@ -1783,6 +1791,21 @@ function App({ s }: { s: Session }) {
               setRange({})
               setModal('')
             }
+          }}
+        />
+      )}
+      {modal === 'colorPresets' && (
+        <ColorPresetDialog
+          p={project}
+          ids={s.picked}
+          head={head}
+          files={s.files}
+          close={() => setModal('')}
+          commit={(next) => {
+            if (s.state.project !== project) throw Error('작업 중 프로젝트가 바뀌었습니다. 다시 선택하세요.')
+            pause()
+            setTemp(undefined)
+            s.commit(next, selection, head)
           }}
         />
       )}

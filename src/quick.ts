@@ -143,7 +143,17 @@ export function parseCommands(
     )
     const independent = s.match(/^(?:시퀀스\s*)?독립\s*사본(?:\s+(.+))?$/)
     const nest = s.match(/^(?:시퀀스\s*)?중첩(?:\s+(.+))?$/)
-    if (replyAction) {
+    const preset = s.match(/^색상?\s*프리셋\s+(.+?)\s+(저장|덮어쓰기|적용|삭제)$/)
+    if (preset) {
+      const name = preset[1],
+        command = preset[2]
+      if (command === '적용') op = { type: 'applyColorPreset', name, ids }
+      else if (command === '삭제') op = { type: 'deleteColorPreset', name }
+      else {
+        if (!selected) throw Error('색상 보정을 저장할 영상을 선택하세요.')
+        op = { type: 'saveColorPreset', name, id: selected.id, replace: command === '덮어쓰기' }
+      }
+    } else if (replyAction) {
       const item = q.notes?.[Number(replyAction[1]) - 1]
       if (!item) throw Error('해당 번호의 검토 메모가 없습니다.')
       op = { type: 'replyNote', id: item.id, text: replyAction[2] }

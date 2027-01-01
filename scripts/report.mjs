@@ -21,6 +21,7 @@ const total = (key) => results.reduce((s, r) => s + r[key], 0)
 const pairs = proxy.before.samples.map((ms, i) => [ms, proxy.after.samples[i]])
 const max = Math.ceil(Math.max(...pairs.flat()) / 50) * 50
 const labels = {
+  presets: '색상 프리셋 저장, LUT와 여러 컷 적용, 프로젝트 간 이동과 실행 취소',
   'match-build': '색 맞춤 도구와 워커의 통신 실패, 복구, 취소 후 재사용',
   'match-color': '장면별 색과 노출 추천, 밝은 영역 보호와 기준 장면·적용 결과 비교',
   'nested-transition': '중첩 양 끝의 전환 5종, 30·60fps 디졸브와 내부 레이어 및 오디오 대조',

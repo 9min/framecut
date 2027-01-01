@@ -60,6 +60,21 @@ try {
   const scope = { projectId, revision }
   const selection = await invoke('editor_select', { ...scope, ids: ctx.clips.map((x) => x.id) })
   assert.equal(selection.selectedIds.length, 2)
+  const palette = await invoke('edit_preview', {
+    ...scope,
+    operations: [
+      { type: 'saveColorPreset', id: ctx.clips[0].id, name: '지중해' },
+      { type: 'applyColorPreset', ids: ctx.clips.map((c) => c.id), name: '지중해' },
+      { type: 'deleteColorPreset', name: '지중해' },
+    ],
+  })
+  assert.match(palette.changes[1], /지중해 · 영상 2개 · 기존 LUT 유지/)
+  assert.match(palette.changes[2], /기존 컷 유지/)
+  await invoke(
+    'edit_preview',
+    { ...scope, operations: [{ type: 'applyColorPreset', ids: [ctx.clips[0].id], name: '지중해' }] },
+    true,
+  )
   const colors = await invoke('editor_analyze', {
     ...scope,
     clipId: ctx.clips[0].id,
@@ -464,6 +479,7 @@ try {
   assert.deepEqual(afterSource.viewer.sourceMarks[asset], { a: 30, b: 90 })
   assert.equal(afterSource.revision, revision)
   for (const [name, label] of [
+    ['colorPresets', '프리셋 파일 가져오기'],
     ['whiteBalance', '색 맞추기'],
     ['mixer', '믹서 재생'],
     ['proxy', '편집기로 돌아가기'],

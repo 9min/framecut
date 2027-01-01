@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import {
+  Palette,
   Copy,
   AudioLines,
   CopyPlus,
@@ -17,6 +18,7 @@ import { recordingPair } from './recording.ts'
 import { AudioPairPanel } from './pair-ui.tsx'
 import { SpeedUI } from './inspector-tools.tsx'
 import { speedPartner } from './audio-edits.ts'
+import { isVideo } from './tracks.ts'
 import { members } from './selection.ts'
 import { Icon } from './ui.tsx'
 
@@ -37,6 +39,7 @@ export function SelectionPanel({
   act,
   seek,
   copy,
+  presets,
   pasteAttributes,
   duplicate,
 }: {
@@ -47,6 +50,7 @@ export function SelectionPanel({
   ids: string[]
   act: (a: Action) => unknown
   seek: (f: number) => void
+  presets: () => void
   pasteAttributes: () => void
   copy: () => void
   duplicate: () => void
@@ -68,6 +72,14 @@ export function SelectionPanel({
         </div>
       </div>
       <div className="scroll">
+        {clips.some((c) => isVideo(c.lane)) && (
+          <section>
+            <button className="secondary wide" onClick={presets}>
+              <Palette size={15} />
+              색상 프리셋
+            </button>
+          </section>
+        )}
         <fieldset disabled={locked}>
           {locked && <p className="warning">잠긴 트랙이 포함되어 있습니다.</p>}
           {recordingPair(p, clips) && (

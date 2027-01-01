@@ -43,9 +43,45 @@ try {
     await barrier
     await route.continue()
   })
+  let blockPreset = true
+  let preset = 0,
+    seenPreview = 0
+  await page.route(/\/assets\/preset-ui-[^/]+\.js(\?.*)?$/, async (route) => {
+    preset++
+    if (blockPreset) return route.abort('internetdisconnected')
+    await route.continue()
+  })
+  await page.route(/\/assets\/analysis.worker-[^/]+\.js(\?.*)?$/, async (route) => {
+    if (++seenPreview === 1) return route.abort('internetdisconnected')
+    await route.continue()
+  })
+  let health = 0
+  await page.route(/\/assets\/playback-detail-[^/]+\.js(\?.*)?$/, async (route) => {
+    if (++health === 1) return route.abort('internetdisconnected')
+    await route.continue()
+  })
   await page.goto('http://127.0.0.1:5195')
   await page.locator('.stage canvas[data-frame]').waitFor()
   assert.equal(assistant + count + lazy.source + lazy.mixer + lazy.nest, 0)
+  assert.equal(health, 0)
+  await click('재생 상태')
+  await click('통계 다시 시도')
+  await click('재생 상태 닫기')
+  await click('재생 상태')
+  await click('재생 상태 닫기')
+  assert.equal(health, 2)
+  assert.equal(preset + seenPreview, 0)
+  await click('색상 프리셋')
+  await page.getByText('도구를 열 수 없습니다', { exact: true }).waitFor()
+  const presetAttempts = preset
+  assert.ok(presetAttempts >= 1)
+  blockPreset = false
+  await click('다시 시도')
+  await click('미리보기 다시 시도')
+  await page.locator('.preset-image canvas').waitFor()
+  await click('닫기')
+  assert.equal(preset, presetAttempts + 1)
+  assert.equal(seenPreview, 2)
   const labels = () => page.locator('.V1 .clip').count()
   const before = await labels()
   await page.keyboard.press('s')
@@ -119,7 +155,17 @@ try {
   assert.equal(lazy.captions, failed + 1)
   assert.equal(await labels(), before + 1)
   assert.deepEqual(errors, [])
-  const summary = { before, after: await labels(), count, assistant, lazy, errors }
+  const summary = {
+    before,
+    after: await labels(),
+    count,
+    assistant,
+    lazy,
+    health,
+    preset,
+    seenPreview,
+    errors,
+  }
   writeFileSync(dir + '/panels.json', JSON.stringify(summary, null, 2))
   console.log('PASS lazy panels', summary)
 } finally {
