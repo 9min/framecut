@@ -4,6 +4,10 @@ import type { Drawable } from './stills.ts'
 type Chroma = NonNullable<Grade['chroma']>
 type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
 export function clipShape(ctx: Context, g: Grade, w: number, h: number) {
+  maskOutline(ctx, g, w, h)
+  ctx.clip()
+}
+export function maskOutline(ctx: Context, g: Grade, w: number, h: number) {
   const { left = 0, right = 0, top = 0, bottom = 0 } = g.crop ?? {}
   const x = w * (left / 100 - 0.5),
     y = h * (top / 100 - 0.5),
@@ -14,7 +18,6 @@ export function clipShape(ctx: Context, g: Grade, w: number, h: number) {
     ctx.ellipse(x + width / 2, y + height / 2, width / 2, height / 2, 0, 0, Math.PI * 2)
   else if (g.matte === 'round') ctx.roundRect(x, y, width, height, Math.min(w, h) * 0.1)
   else ctx.rect(x, y, width, height)
-  ctx.clip()
 }
 const keyRGB = (key?: Chroma) =>
   key ? [1, 3, 5].map((i) => parseInt(key.color.slice(i, i + 2), 16) / 255) : [0, 0, 0]

@@ -70,6 +70,7 @@ const jobs = group.length
       'grade',
       'mosaic',
       'track-mask',
+      'soft-mask',
       'adjustment',
       'sequence',
       'sequence-volume',

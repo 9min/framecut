@@ -342,6 +342,12 @@ function Editor({ p, layer: c, files, head, input, apply }: Props & { input: Pro
               ? '선을 따라 움직이며 영역을 확인하세요. 박스를 끌면 현재 위치에 키프레임을 만듭니다.'
               : '아래 영상에서 추적할 대상을 드래그로 감싸세요. 질감이 보이는 위치에서 시작하면 더 정확합니다.'}
           </p>
+          {(c.grade?.invertMask || !!c.grade?.feather) && (
+            <p>
+              {c.grade?.invertMask ? '영역 바깥에 적용됩니다. ' : ''}
+              {c.grade?.feather ? '페더 ' + c.grade.feather + 'px' : ''}
+            </p>
+          )}
           <fieldset disabled={working}>
             <label>
               모양

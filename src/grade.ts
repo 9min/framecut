@@ -6,6 +6,8 @@ export type Grade = {
   look?: string
   amount?: number
   pixelSize?: number
+  feather?: number
+  invertMask?: boolean
   matte?: 'ellipse' | 'round' | 'none'
   crop?: { left: number; right: number; top: number; bottom: number }
   chroma?: { color: string; tolerance: number; softness: number }
@@ -75,6 +77,8 @@ export function checkGrade(c: Clip, ids: Set<string>) {
     typeof g !== 'object' ||
     (g.look !== undefined && !ids.has(g.look)) ||
     (g.amount !== undefined && !valid(g.amount)) ||
+    (g.feather !== undefined && (!Number.isInteger(g.feather) || g.feather < 0 || g.feather > 108)) ||
+    (g.invertMask !== undefined && typeof g.invertMask !== 'boolean') ||
     (g.pixelSize !== undefined && (!Number.isInteger(g.pixelSize) || g.pixelSize < 4 || g.pixelSize > 216)) ||
     (g.matte !== undefined && !['none', 'ellipse', 'round'].includes(g.matte))
   )
@@ -105,6 +109,14 @@ export function grading(p: Project, c: Clip, a: GradeEdit) {
       if (v == null) delete grade[k as keyof Grade]
       else Object.assign(grade, { [k]: v })
     }
+    // Inverting an uncropped rectangle would hide the entire frame.
+    if (
+      a.patch.invertMask &&
+      a.patch.matte === undefined &&
+      (!grade.matte || grade.matte === 'none') &&
+      !Object.values(grade.crop ?? {}).some(Boolean)
+    )
+      grade.matte = 'ellipse'
   }
   return grade
 }

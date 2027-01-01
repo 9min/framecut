@@ -1,5 +1,6 @@
 import { frameCandidates, timelineIndex, assetIndex, indexSize } from './frame-index.ts'
 import { isAudio, isVideo, layout, isText, textRows } from './tracks.ts'
+import { SoftMask } from './soft-mask.ts'
 import { ColorPipeline, clipShape } from './color-pipeline.ts'
 import { titlePaint } from './titles.ts'
 import { childProject } from './sequences.ts'
@@ -18,6 +19,7 @@ import { editTicks, strideTicks } from './output-rates.ts'
 export type Sources = Record<string, Blob>
 type Source = { input: Input; video?: VideoSampleSink; audio?: AudioSampleSink; origin: number }
 export class Bank {
+  soft?: SoftMask
   colors?: ColorPipeline
   mosaic?: OffscreenCanvas[]
   stills = new ImageCache()
@@ -104,6 +106,7 @@ export class Bank {
     this.colors?.dispose()
     this.colors = undefined
     this.mosaic = undefined
+    this.soft = undefined
     this.stills.evict(0)
     this.map.forEach((p) =>
       p.then(
@@ -171,10 +174,13 @@ function paint(ctx: Context, c: Clip, bank: Bank, p: Project, sample?: Drawable 
     if (corrected)
       ctx.filter =
         'brightness(' + c.brightness + '%) contrast(' + c.contrast + '%) saturate(' + c.saturation + '%)'
+    const g = c.grade
+    const soft = g?.feather || g?.invertMask ? (bank.soft ??= new SoftMask()) : undefined
+    const target = soft?.begin(ctx) ?? ctx
     if (c.adjustment) {
       // The mask moves in sequence coordinates. Keep the underlying picture fixed.
-      clipShape(ctx, c.grade ?? {}, w, h)
-      ctx.resetTransform()
+      if (!soft) clipShape(ctx, g ?? {}, w, h)
+      target.resetTransform()
       let source: OffscreenCanvas | HTMLCanvasElement = ctx.canvas
       if (hasLook) {
         const pipeline = (bank.colors ??= new ColorPipeline())
@@ -192,8 +198,9 @@ function paint(ctx: Context, c: Clip, bank: Bank, p: Project, sample?: Drawable 
         )
         source = input
       }
-      if (block) mosaic(ctx, bank, block, source, w, h, false)
-      else ctx.drawImage(source, 0, 0)
+      if (block) mosaic(target, bank, block, source, w, h, false)
+      else target.drawImage(source, 0, 0)
+      soft?.finish(ctx, g!, w, h)
       ctx.restore()
       return
     }
@@ -204,8 +211,7 @@ function paint(ctx: Context, c: Clip, bank: Bank, p: Project, sample?: Drawable 
     const s = Math.min(w / sample.displayWidth, h / sample.displayHeight)
     const vw = sample.displayWidth * s,
       vh = sample.displayHeight * s
-    const g = c.grade
-    if (g && (g.crop || (g.matte && g.matte !== 'none'))) clipShape(ctx, g, vw, vh)
+    if (!soft && g && (g.crop || (g.matte && g.matte !== 'none'))) clipShape(ctx, g, vw, vh)
     if (g && (g.chroma || (g.look && g.amount !== 0))) {
       const factor = Math.min(sample.displayWidth / vw, Math.max(1, c.scale / 100))
       const canvas = (bank.colors ??= new ColorPipeline()).filter(
@@ -215,10 +221,11 @@ function paint(ctx: Context, c: Clip, bank: Bank, p: Project, sample?: Drawable 
         g,
         p.looks?.find((l) => l.id === g.look),
       )
-      if (block) mosaic(ctx, bank, block, canvas, vw, vh, true)
-      else ctx.drawImage(canvas, -vw / 2, -vh / 2, vw, vh)
-    } else if (block) mosaic(ctx, bank, block, sample, vw, vh, true)
-    else sample.draw(ctx, -vw / 2, -vh / 2, vw, vh)
+      if (block) mosaic(target, bank, block, canvas, vw, vh, true)
+      else target.drawImage(canvas, -vw / 2, -vh / 2, vw, vh)
+    } else if (block) mosaic(target, bank, block, sample, vw, vh, true)
+    else sample.draw(target, -vw / 2, -vh / 2, vw, vh)
+    soft?.finish(ctx, g!, vw, vh)
   }
   ctx.restore()
 }

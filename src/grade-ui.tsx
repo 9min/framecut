@@ -14,6 +14,8 @@ export function GradeUI({ p, c, dispatch }: { p: Project; c: Clip; dispatch: (a:
     g.look,
     g.chroma,
     g.pixelSize,
+    g.feather,
+    g.invertMask,
     g.matte && g.matte !== 'none',
     g.crop && Object.values(g.crop).some(Boolean),
   ].filter(Boolean)
@@ -171,7 +173,11 @@ export function GradeUI({ p, c, dispatch }: { p: Project; c: Clip; dispatch: (a:
                   <button
                     className="secondary"
                     onClick={() =>
-                      patch({ matte: 'ellipse', crop: { left: 36, right: 36, top: 25, bottom: 25 } })
+                      patch({
+                        matte: 'ellipse',
+                        invertMask: null,
+                        crop: { left: 36, right: 36, top: 25, bottom: 25 },
+                      })
                     }
                   >
                     가운데 타원으로 제한
@@ -190,10 +196,44 @@ export function GradeUI({ p, c, dispatch }: { p: Project; c: Clip; dispatch: (a:
                 value={g.matte ?? 'none'}
                 onChange={(e) => patch({ matte: e.target.value as Grade['matte'] })}
               >
-                <option value="none">없음</option>
+                <option value="none">{Object.values(crop).some(Boolean) ? '사각형' : '없음'}</option>
                 <option value="ellipse">타원</option>
                 <option value="round">둥근 사각형</option>
               </select>
+            </div>
+            <div className="mask-edge">
+              <label>
+                <input
+                  type="checkbox"
+                  aria-label="마스크 반전"
+                  checked={!!g.invertMask}
+                  onChange={(e) =>
+                    patch({
+                      invertMask: e.target.checked || null,
+                    })
+                  }
+                />
+                마스크 반전
+              </label>
+              <NumberBox
+                prefix="페더"
+                label="마스크 페더"
+                min={0}
+                max={108}
+                unit="px"
+                value={g.feather ?? 0}
+                change={(v) => patch({ feather: Math.round(v) || null })}
+              />
+              {(g.invertMask || !!g.feather) && (
+                <small>
+                  {g.invertMask
+                    ? c.adjustment
+                      ? '영역 바깥을 보정합니다.'
+                      : '영역 안쪽이 투명해집니다.'
+                    : '영역 안쪽을 유지합니다.'}{' '}
+                  {g.feather ? '페더는 1080px 기준입니다.' : ''}
+                </small>
+              )}
             </div>
             <div className="property">
               <span>자르기</span>
@@ -219,7 +259,16 @@ export function GradeUI({ p, c, dispatch }: { p: Project; c: Clip; dispatch: (a:
             <button
               className="secondary wide"
               onClick={() =>
-                patch({ look: null, amount: null, chroma: null, crop: null, matte: null, pixelSize: null })
+                patch({
+                  look: null,
+                  amount: null,
+                  chroma: null,
+                  crop: null,
+                  matte: null,
+                  pixelSize: null,
+                  feather: null,
+                  invertMask: null,
+                })
               }
             >
               {g.pixelSize

@@ -264,6 +264,15 @@ export function parseCommands(
                 ? ['audio', 'volume', 'fades']
                 : ['grade'],
       }
+    } else if (/^마스크 (?:반전(?: 켜기| 끄기| 해제)?|페더 (?:\d{1,3}|끄기|해제))$/.test(s)) {
+      if (!selected) throw Error('영상이나 조정 레이어를 선택하세요.')
+      const g = selected.grade
+      const off = /끄기|해제/.test(s)
+      const invert = s === '마스크 반전' ? !g?.invertMask : !off
+      const patch = s.includes('페더')
+        ? { feather: off ? null : Number(s.split(' ').at(-1)) || null }
+        : { invertMask: invert || null }
+      op = { type: 'grade', id: selected.id, patch }
     } else if (/^모자이크(?: (?:켜기|끄기|해제|\d{1,3}))?$/.test(s)) {
       if (!selected) throw Error('영상이나 조정 레이어를 선택하세요.')
       const pixelSize = /끄기|해제/.test(s) ? null : Number(s.match(/\d+$/)?.[0] ?? 36)
@@ -285,7 +294,9 @@ export function parseCommands(
           type: 'grade',
           id: selected.id,
           patch: s.includes('마스크')
-            ? { matte: s.startsWith('타원') ? 'ellipse' : null }
+            ? s.startsWith('타원')
+              ? { matte: 'ellipse' }
+              : { matte: null, feather: null, invertMask: null }
             : { chroma: s.endsWith('켜기') ? { color: '#00ff00', tolerance: 25, softness: 10 } : null },
         }
     } else if (theme) {

@@ -349,6 +349,14 @@
 
 영상 클립에 직접 적용하면 그 영상 전체의 세부 묘사를 줄입니다. 레이어의 마스크를 사용하면 지정한 영역 안쪽의 하위 영상만 바뀝니다. 높은 불투명도나 큰 블록만으로 익명성이 보장되지는 않습니다. 특히 이동 중이나 컷 전환 때 가려야 할 정보가 드러나지 않는지 완성 파일을 확인하세요. [Kdenlive의 영역 가리기](https://docs.kdenlive.org/en/effects_and_filters/video_effects/alpha_mask_keying/obscure.html)를 참고했습니다.
 
+#### 배경만 보정하고 경계를 부드럽게 만들기
+
+1. **Shift+L**로 조정 레이어를 올린 뒤 **흑백**을 누릅니다. **색상 LUT · 마스크**에서 타원 또는 둥근 사각형을 선택하고 자르기 값으로 대상에 맞춥니다.
+2. **마스크 반전**을 켜면 영역 바깥쪽이 흑백이 됩니다. 일반 영상 클립에서 반전을 켜면 마스크 안쪽이 투명해져 아래 트랙이 보입니다. 모양과 자르기가 없는 상태에서 반전을 켜면 타원으로 시작합니다.
+3. **페더**로 경계에 섞이는 폭을 조절합니다. 짧은 변 1080px 기준 0~108px입니다. 경계가 퍼지면서 안쪽 효과도 옅어집니다. 위치를 추적한 뒤에도 값을 바꿀 수 있습니다. 모자이크로 정보를 가릴 때는 반전과 페더가 켜져 있는지 확인하세요.
+
+[Kdenlive의 알파 도형](https://docs.kdenlive.org/en/effects_and_filters/video_effects/alpha_mask_keying/alpha_shapes.html)과 [Premiere의 마스크 속성](https://helpx.adobe.com/uk/premiere/desktop/add-video-effects/work-with-masks/adjust-mask-properties.html)을 참고했습니다.
+
 #### 움직이는 대상에 마스크 맞추기
 
 1. **Shift+L**로 조정 레이어를 추가합니다. 한 장면을 2프레임~60초로 잡고, 대상의 무늬와 경계가 뚜렷한 화면에 재생 헤드를 놓습니다.
