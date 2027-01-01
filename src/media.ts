@@ -19,6 +19,7 @@ export type Sources = Record<string, Blob>
 type Source = { input: Input; video?: VideoSampleSink; audio?: AudioSampleSink; origin: number }
 export class Bank {
   colors?: ColorPipeline
+  mosaic?: OffscreenCanvas[]
   stills = new ImageCache()
   proxy?: Bank
   retired: Bank[] = []
@@ -102,6 +103,7 @@ export class Bank {
   dispose() {
     this.colors?.dispose()
     this.colors = undefined
+    this.mosaic = undefined
     this.stills.evict(0)
     this.map.forEach((p) =>
       p.then(
@@ -114,11 +116,50 @@ export class Bank {
 }
 
 type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
+// Block size is relative to a 1080px short edge. The same grid is used in proxies,
+// thumbnails, the program monitor and exports. Never read the main canvas back into JS.
+function mosaic(
+  ctx: Context,
+  bank: Bank,
+  block: number,
+  source: Drawable | HTMLCanvasElement | OffscreenCanvas,
+  w: number,
+  h: number,
+  centered: boolean,
+) {
+  const factor = 1080 / (Math.min(w, h) * block)
+  const cols = clamp(Math.round(w * factor), 1, 1024),
+    rows = clamp(Math.round(h * factor), 1, 1024)
+  // Repeated 2:1 reductions average neighbouring samples even on canvases that
+  // implement large minification with a single bilinear lookup.
+  const levels = (bank.mosaic ??= [])
+  const max = Math.max(cols, rows)
+  let step = max <= 256 ? 4 : max <= 512 ? 2 : 1
+  let grid: OffscreenCanvas
+  for (; ; step /= 2) {
+    const width = cols * step,
+      height = rows * step
+    grid = levels[step] ??= new OffscreenCanvas(width, height)
+    if (grid.width !== width || grid.height !== height) {
+      grid.width = width
+      grid.height = height
+    }
+    const tiny = grid.getContext('2d')!
+    tiny.clearRect(0, 0, width, height)
+    if ('draw' in source) source.draw(tiny, 0, 0, width, height)
+    else tiny.drawImage(source, 0, 0, width, height)
+    if (step === 1) break
+    source = grid
+  }
+  ctx.imageSmoothingEnabled = false
+  ctx.drawImage(grid, centered ? -w / 2 : 0, centered ? -h / 2 : 0, w, h)
+}
 function paint(ctx: Context, c: Clip, bank: Bank, p: Project, sample?: Drawable | null) {
   const { width: w, height: h } = ctx.canvas
   const corrected = c.brightness !== 100 || c.contrast !== 100 || c.saturation !== 100
   const hasLook = c.grade?.look && c.grade.amount !== 0
-  if (c.adjustment && (!c.opacity || (!corrected && !hasLook))) return
+  const block = c.grade?.pixelSize
+  if (c.adjustment && (!c.opacity || (!corrected && !hasLook && !block))) return
   ctx.save()
   ctx.globalAlpha *= c.opacity / 100
   ctx.translate(w * (0.5 + c.x / 100), h * (0.5 + c.y / 100))
@@ -134,6 +175,7 @@ function paint(ctx: Context, c: Clip, bank: Bank, p: Project, sample?: Drawable 
       // The mask moves in sequence coordinates. Keep the underlying picture fixed.
       clipShape(ctx, c.grade ?? {}, w, h)
       ctx.resetTransform()
+      let source: OffscreenCanvas | HTMLCanvasElement = ctx.canvas
       if (hasLook) {
         const pipeline = (bank.colors ??= new ColorPipeline())
         const input = pipeline.filter(
@@ -148,8 +190,10 @@ function paint(ctx: Context, c: Clip, bank: Bank, p: Project, sample?: Drawable 
           c.grade!,
           p.looks?.find((l) => l.id === c.grade!.look),
         )
-        ctx.drawImage(input, 0, 0)
-      } else ctx.drawImage(ctx.canvas, 0, 0)
+        source = input
+      }
+      if (block) mosaic(ctx, bank, block, source, w, h, false)
+      else ctx.drawImage(source, 0, 0)
       ctx.restore()
       return
     }
@@ -171,8 +215,10 @@ function paint(ctx: Context, c: Clip, bank: Bank, p: Project, sample?: Drawable 
         g,
         p.looks?.find((l) => l.id === g.look),
       )
-      ctx.drawImage(canvas, -vw / 2, -vh / 2, vw, vh)
-    } else sample.draw(ctx, -vw / 2, -vh / 2, vw, vh)
+      if (block) mosaic(ctx, bank, block, canvas, vw, vh, true)
+      else ctx.drawImage(canvas, -vw / 2, -vh / 2, vw, vh)
+    } else if (block) mosaic(ctx, bank, block, sample, vw, vh, true)
+    else sample.draw(ctx, -vw / 2, -vh / 2, vw, vh)
   }
   ctx.restore()
 }

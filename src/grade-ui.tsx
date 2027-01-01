@@ -13,6 +13,7 @@ export function GradeUI({ p, c, dispatch }: { p: Project; c: Clip; dispatch: (a:
   const active = [
     g.look,
     g.chroma,
+    g.pixelSize,
     g.matte && g.matte !== 'none',
     g.crop && Object.values(g.crop).some(Boolean),
   ].filter(Boolean)
@@ -139,6 +140,50 @@ export function GradeUI({ p, c, dispatch }: { p: Project; c: Clip; dispatch: (a:
               </>
             )}
             <div className="property">
+              <span>모자이크</span>
+              <select
+                aria-label="모자이크"
+                value={!g.pixelSize ? 0 : [18, 36, 72].includes(g.pixelSize) ? g.pixelSize : 'custom'}
+                onChange={(e) =>
+                  patch({ pixelSize: e.target.value === 'custom' ? 48 : +e.target.value || null })
+                }
+              >
+                <option value={0}>없음</option>
+                <option value={18}>작게 · 18</option>
+                <option value={36}>보통 · 36</option>
+                <option value={72}>크게 · 72</option>
+                <option value="custom">직접 지정</option>
+              </select>
+            </div>
+            {g.pixelSize && (
+              <div className="mosaic-controls">
+                <NumberBox
+                  label="모자이크 블록 크기"
+                  prefix="블록 크기"
+                  unit="px"
+                  min={4}
+                  max={216}
+                  value={g.pixelSize}
+                  change={(v) => patch({ pixelSize: Math.round(v) })}
+                />
+                <small>짧은 변 1080px 기준 · 출력 전 가릴 영역의 모든 프레임을 확인하세요.</small>
+                {c.adjustment ? (
+                  <button
+                    className="secondary"
+                    onClick={() =>
+                      patch({ matte: 'ellipse', crop: { left: 36, right: 36, top: 25, bottom: 25 } })
+                    }
+                  >
+                    가운데 타원으로 제한
+                  </button>
+                ) : (
+                  <small>
+                    일부만 가리려면 위에 조정 레이어를 추가한 뒤 그 레이어에 모자이크를 적용하세요.
+                  </small>
+                )}
+              </div>
+            )}
+            <div className="property">
               <span>마스크</span>
               <select
                 aria-label="마스크 모양"
@@ -173,9 +218,15 @@ export function GradeUI({ p, c, dispatch }: { p: Project; c: Clip; dispatch: (a:
             </div>
             <button
               className="secondary wide"
-              onClick={() => patch({ look: null, amount: null, chroma: null, crop: null, matte: null })}
+              onClick={() =>
+                patch({ look: null, amount: null, chroma: null, crop: null, matte: null, pixelSize: null })
+              }
             >
-              {c.adjustment ? 'LUT · 마스크 · 자르기 초기화' : 'LUT · 키 · 마스크 · 자르기 초기화'}
+              {g.pixelSize
+                ? '모자이크 및 색상 효과 초기화'
+                : c.adjustment
+                  ? 'LUT · 마스크 · 자르기 초기화'
+                  : 'LUT · 키 · 마스크 · 자르기 초기화'}
             </button>
           </div>
         </>

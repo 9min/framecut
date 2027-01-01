@@ -21,6 +21,7 @@ const total = (key) => results.reduce((s, r) => s + r[key], 0)
 const pairs = proxy.before.samples.map((ms, i) => [ms, proxy.after.samples[i]])
 const max = Math.ceil(Math.max(...pairs.flat()) / 50) * 50
 const labels = {
+  mosaic: '부분 모자이크 · 조정 레이어 안팎 120장 검증',
   'render-playback': '렌더링 도중 재생 우선 처리 · MP4 1,200장 보존',
   queue: '렌더 대기열 · 편집 중 여러 버전 출력',
   'sync-drift': '자동 멀티캠 싱크 변화 분석·검증과 채팅·MCP',

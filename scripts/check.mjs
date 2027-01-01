@@ -67,6 +67,7 @@ const jobs = group.length
       'exchange',
       'color-engine',
       'grade',
+      'mosaic',
       'adjustment',
       'sequence',
       'sequence-volume',

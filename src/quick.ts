@@ -259,6 +259,12 @@ export function parseCommands(
                 ? ['audio', 'volume', 'fades']
                 : ['grade'],
       }
+    } else if (/^모자이크(?: (?:켜기|끄기|해제|\d{1,3}))?$/.test(s)) {
+      if (!selected) throw Error('영상이나 조정 레이어를 선택하세요.')
+      const pixelSize = /끄기|해제/.test(s) ? null : Number(s.match(/\d+$/)?.[0] ?? 36)
+      if (pixelSize !== null && (pixelSize < 4 || pixelSize > 216))
+        throw Error('모자이크 크기는 4에서 216 사이입니다.')
+      op = { type: 'grade', id: selected.id, patch: { pixelSize } }
     } else if (custom || /^(크로마 키 (켜기|끄기)|타원 마스크|마스크 해제)$/.test(s)) {
       if (!selected) throw Error('영상을 선택하세요.')
       if (custom) {

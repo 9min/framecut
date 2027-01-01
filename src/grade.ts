@@ -5,6 +5,7 @@ export type Look = { id: string; name: string; size: number; rgb: string }
 export type Grade = {
   look?: string
   amount?: number
+  pixelSize?: number
   matte?: 'ellipse' | 'round' | 'none'
   crop?: { left: number; right: number; top: number; bottom: number }
   chroma?: { color: string; tolerance: number; softness: number }
@@ -74,6 +75,7 @@ export function checkGrade(c: Clip, ids: Set<string>) {
     typeof g !== 'object' ||
     (g.look !== undefined && !ids.has(g.look)) ||
     (g.amount !== undefined && !valid(g.amount)) ||
+    (g.pixelSize !== undefined && (!Number.isInteger(g.pixelSize) || g.pixelSize < 4 || g.pixelSize > 216)) ||
     (g.matte !== undefined && !['none', 'ellipse', 'round'].includes(g.matte))
   )
     throw Error('영상 효과 값을 확인하세요.')

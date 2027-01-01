@@ -63,6 +63,7 @@ export const agentInput = z.strictObject({
           .object({
             look: z.string().optional(),
             amount: scalar.optional(),
+            pixelSize: scalar.optional(),
             matte: z.string().optional(),
             chroma: z.object({ color: z.string(), tolerance: scalar, softness: scalar }).optional(),
             crop: z.object({ left: scalar, right: scalar, top: scalar, bottom: scalar }).optional(),
