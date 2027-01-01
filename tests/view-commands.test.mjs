@@ -27,6 +27,7 @@ test('viewer preview covers every transport command with an explicit action', ()
     '여행 필름 샘플 열기',
     '구간 WAV 내보내기',
     'PNG 내보내기',
+    'T2 자막 가독성 검사',
   ].map(viewRequest)
   assert.deepEqual(samples[0], { type: 'seek', frame: 105 })
   assert.deepEqual(samples[3], { type: 'range', a: 15, b: 60 })

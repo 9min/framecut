@@ -1,4 +1,5 @@
 import {
+  CaptionReview,
   ExportDialog,
   DuckPanel,
   PeakPanel,
@@ -757,10 +758,40 @@ function App({ s }: { s: Session }) {
       message(e)
     }
   }
+  const [reading, setReading] = useState<Extract<Transport, { type: 'review_captions' }>>()
+  function jumpToCaption(c: Clip) {
+    select(c.id)
+    seek(c.start)
+    setAssist(false)
+    if (innerWidth <= 950) setLeft(false)
+    setRight(true)
+  }
   function runControl(control: Transport, fromClick = false) {
     if (busy || modal || document.querySelector('dialog[open]'))
       throw Error('열려 있는 창을 닫거나 현재 작업이 끝난 뒤에 요청하세요.')
     switch (control.type) {
+      case 'review_captions': {
+        const lane = control.lane ?? captionTarget(project)
+        if (!textRows(layout(project)).includes(lane)) throw Error(lane + ' 자막 트랙을 찾을 수 없습니다.')
+        if (fromClick || control.show) {
+          setReading(control)
+          open('captionReview')
+          return { awaitingSelection: true }
+        }
+        return import('./caption-review.ts').then(({ reviewPage }) =>
+          reviewPage(
+            project,
+            lane,
+            {
+              profile: control.profile ?? 'korean',
+              minGap: control.minGap ?? 2,
+              maxCps: control.maxCps,
+              maxWidth: control.maxWidth,
+            },
+            control.offset,
+          ),
+        )
+      }
       case 'prepare_sample':
         if (fromClick) {
           reset(control.sample)
@@ -1136,15 +1167,13 @@ function App({ s }: { s: Session }) {
             adjustment={adjustment}
             speech={() => open('speech')}
             project={project}
+            reviewCaptions={() => {
+              setReading(undefined)
+              open('captionReview')
+            }}
             exportText={exportText}
             importText={importText}
-            jump={(c) => {
-              select(c.id)
-              seek(c.start)
-              setAssist(false)
-              if (innerWidth <= 950) setLeft(false)
-              setRight(true)
-            }}
+            jump={jumpToCaption}
             importFile={chooseFiles}
             insert={(a) => insert(a)}
             addText={addText}
@@ -1702,6 +1731,18 @@ function App({ s }: { s: Session }) {
             setReceipt(undefined)
             setModal('')
           }}
+        />
+      )}
+      {modal === 'captionReview' && (
+        <CaptionReview
+          p={project}
+          initial={reading}
+          act={act}
+          jump={(c) => {
+            setModal('')
+            jumpToCaption(c)
+          }}
+          close={() => setModal('')}
         />
       )}
       {modal === 'export' && (

@@ -48,6 +48,13 @@ export function viewRequest(text: string): Transport | undefined {
       editions: 'all',
     }
   }
+  const review = line.match(/^(T[1-8])?자막(?:가독성)?검사$/i)
+  if (review)
+    return {
+      type: 'review_captions',
+      lane: review[1]?.toUpperCase() as import('./tracks.ts').TextLane | undefined,
+      show: true,
+    }
   const out = line.match(/^(구간)?(MP4|WAV|PNG)내보내기(?:준비)?$/i)
   if (out)
     return {
@@ -108,6 +115,8 @@ export function describeView(c: Transport, p: Project, head: number): string {
       return '음성으로 편집 창 열기'
     case 'compare_vertical':
       return '세로 버전 비교 열기'
+    case 'review_captions':
+      return (c.lane ?? p.tracks?.target ?? 'T1') + ' 자막 가독성 검사 열기'
     case 'prepare_sample':
       return (c.sample === 'studio' ? '멀티캠 실습' : '여행 필름 샘플') + '을 새 프로젝트로 열기'
     case 'prepare_import':

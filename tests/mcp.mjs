@@ -367,6 +367,25 @@ try {
       true,
     )
   }
+  const inspectCaptions = { type: 'review_captions', lane: 'T1', maxWidth: 5 }
+  const audit = await invoke('editor_transport', {
+    projectId,
+    revision: again.revision,
+    control: inspectCaptions,
+  })
+  assert.equal(audit.flagged, 1)
+  assert.deepEqual(audit.rows[0].codes, ['width'])
+  assert.equal(audit.rows[0].suggestion, '컷 너머의\n소리')
+  assert.equal(await page.locator('dialog[open]').count(), 0)
+  const openReview = await invoke('editor_transport', {
+    projectId,
+    revision: again.revision,
+    control: { ...inspectCaptions, show: true },
+  })
+  assert.equal(openReview.awaitingSelection, true)
+  await btn('줄바꿈 적용').waitFor()
+  await page.keyboard.press('Escape')
+  assert.equal((await invoke('editor_context')).revision, again.revision)
   const bundle = await invoke('editor_transport', {
     projectId,
     revision: again.revision,

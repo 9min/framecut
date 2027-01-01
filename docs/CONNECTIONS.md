@@ -36,10 +36,13 @@ B.mp4 음량 -6dB
 | 재생과 위치 | `재생`, `일시 정지`, `3.5초로 이동`, `원본 프레임 찾기` |
 | 구간 | `1초부터 4초까지 구간 설정`, `구간 반복 켜기`, `구간 해제` |
 | 미리보기와 도구 | `미리보기 540p`, `안전 영역 켜기`, `스냅 끄기`, `트랙 관리 열기`, `오디오 믹서 열기` |
+| 가독성 | `자막 가독성 검사`, `T2 자막 검사` |
 | 언어별 출력 | `언어별 MP4 일괄 내보내기`, `구간 언어별 내보내기` |
 | 파일 | `미디어에만 가져오기`, `타임라인에 가져오기`, `구간 WAV 내보내기`, `MP4 내보내기 준비`, `PNG 내보내기` |
 
 `editor_transport`의 `control`에 `{"type":"prepare_sample","sample":"studio"}`를 보내면 [멀티캠 실습](EDITING.md#멀티캠-실습)을 열지 묻습니다. `travel`은 여행 필름입니다. 브라우저에서 프로젝트가 바뀌면 기존 MCP 연결이 끝납니다. `editor_pair`로 새 코드를 발급해 다시 연결한 뒤 `editor_context`로 클립 ID를 확인하세요.
+
+MCP에서 `editor_transport`의 `control`에 `{"type":"review_captions","lane":"T2","profile":"korean","minGap":2}`를 보내면 현재 프로젝트의 문제 자막을 최대 50개 반환합니다. `next` 값이 있으면 `offset`으로 이어서 받습니다. 기준은 `korean`, `children`, `plain` 중에서 고르고 `maxWidth`와 `maxCps`를 조정할 수 있습니다. `show:true`를 추가하면 브라우저에 검사 창을 엽니다. 제안된 줄바꿈은 `edit_preview`의 `change`에서 `patch.text`에 넣어 검토받습니다.
 
 현재 시퀀스에서 언어별 영상과 자막 파일을 한 ZIP으로 받으려면 `editor_transport`의 `control`에 아래 내용을 보냅니다. `clean`은 현재 시퀀스 자막을 끈 MP4입니다. `"editions":"all"`은 숨겨진 언어까지 포함합니다. 저장 전 트랙을 다시 고를 수 있습니다. 언어별 출력에는 `checkAudio`를 켤 수 없습니다.
 

@@ -35,6 +35,7 @@ type LibraryProps = {
   captionAction: (a: TrackEdit | CaptionTrackEdit) => void
   insertSequence: (id: string) => void
   adjustment: () => void
+  reviewCaptions: () => void
   speech: () => void
   importText: (f: File) => Promise<void>
   exportText: (fmt: 'srt' | 'vtt') => void
@@ -57,6 +58,7 @@ export function Library(props: LibraryProps) {
       insertSequence: (id) => ref.current.insertSequence(id),
       captionAction: (a) => ref.current.captionAction(a),
       adjustment: () => ref.current.adjustment(),
+      reviewCaptions: () => ref.current.reviewCaptions(),
       speech: () => ref.current.speech(),
       importText: (file) => ref.current.importText(file),
       exportText: (format) => ref.current.exportText(format),
@@ -79,6 +81,7 @@ const Browser = memo(function Browser({
   insert,
   addText,
   inspect,
+  reviewCaptions,
   speech,
   importText,
   exportText,
@@ -235,6 +238,10 @@ const Browser = memo(function Browser({
                   VTT 저장
                 </button>
               </div>
+              <button className="secondary add-cue" onClick={reviewCaptions}>
+                <ScanEye size={15} />
+                자막 가독성 검사
+              </button>
               <div className="search cue-search">
                 <Search size={14} />
                 <input

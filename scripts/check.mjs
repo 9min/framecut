@@ -28,6 +28,7 @@ const jobs = group.length
       'captions',
       'languages',
       'editions',
+      'caption-review',
       'many-captions',
       'gestures',
       'group',
