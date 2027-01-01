@@ -4,6 +4,7 @@ import { Modal } from './ui.tsx'
 import { FPS, short } from './model.ts'
 import type { ProxyBatch } from './proxy-batch.ts'
 import type { useProxies } from './proxy.tsx'
+import { frameLabel } from './media-info.ts'
 import { proxyBitrate, proxyRate } from './proxy-format.ts'
 import './proxy-manager.css'
 
@@ -120,13 +121,14 @@ export function ProxyManager({ manager, close }: { manager: Manager; close: () =
                         <b>{a.name}</b>
                         <small>
                           {a.width} × {a.height} · {short(a.frames)}
+                          {a.info?.estimatedFps ? ' · 원본 ' + frameLabel(a.info) : ''}
                         </small>
                       </span>
                       <em>
                         {finished ? (
                           <>
                             <Check size={14} />
-                            {ready[a.id] ? proxyRate(ready[a.id]) : rate} fps
+                            사본 {ready[a.id] ? proxyRate(ready[a.id]) : rate} fps
                           </>
                         ) : failed ? (
                           <>

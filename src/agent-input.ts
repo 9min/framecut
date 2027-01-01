@@ -35,6 +35,19 @@ export const agentInput = z.strictObject({
         width: scalar,
         height: scalar,
         hasSound: z.boolean(),
+        info: z
+          .object({
+            bytes: z.number().int().nonnegative(),
+            containerBps: z.number().int().positive().optional(),
+            videoCodec: z.string().max(40).optional(),
+            estimatedFps: z.number().positive().optional(),
+            unevenTiming: z.boolean().optional(),
+            sampledFrames: z.number().int().positive().optional(),
+            audioCodec: z.string().max(40).optional(),
+            sampleRate: z.number().int().positive().optional(),
+            channels: z.number().int().positive().optional(),
+          })
+          .optional(),
       }),
     ),
     looks: z.array(z.object({ id: z.string(), name: z.string(), size: scalar })).optional(),

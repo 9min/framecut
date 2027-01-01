@@ -1,3 +1,4 @@
+import { readInfo } from './media-info.ts'
 import { thumbnail, encodeThumb } from './thumbnails.ts'
 import { id, FPS } from './primitives.ts'
 import type { Asset } from './model.ts'
@@ -65,6 +66,7 @@ async function readAsset(file: File): Promise<Asset> {
     const origin = Math.max(0, await primary.getFirstTimestamp())
     const seconds = (await primary.computeDuration()) - origin
     if (!Number.isFinite(seconds) || seconds <= 0) throw Error('재생 시간을 알 수 없습니다.')
+    const info = readInfo(file.size, seconds, v, a)
     const asset: Asset = {
       id: id(),
       name: file.name,
@@ -96,6 +98,7 @@ async function readAsset(file: File): Promise<Asset> {
       }
       asset.strip = await encodeThumb(thumb, 'image/jpeg', 0.77)
     }
+    asset.info = await info
     // Peak envelopes are built on demand in wave.worker when a clip is placed.
     return asset
   } finally {

@@ -22,6 +22,7 @@ const jobs = group.length
       'takes',
       'ingest',
       'probe',
+      'media-info',
       'multicam',
       'multicam-grid',
       'multicam-trim',

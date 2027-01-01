@@ -1,3 +1,4 @@
+import type { MediaInfo } from './media-info.ts'
 import { checkNotes, changeNotes, rippleNotes, type FrameNote, type NoteEdit } from './notes.ts'
 import {
   sequenceEdit,
@@ -49,6 +50,7 @@ import {
 export { lanes, type Lane } from './tracks.ts'
 export type SourceSound = 'off' | (typeof audios)[number]
 export type Asset = {
+  info?: MediaInfo
   id: string
   name: string
   kind: 'image' | 'video' | 'audio'

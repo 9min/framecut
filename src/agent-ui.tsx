@@ -280,7 +280,7 @@ export function AgentUI({
                 <ShieldCheck size={15} /> {names[provider]}에 보낼 정보
               </b>
               <p>
-                제목, 파일명, 컷과 자막, 재생 위치, 선택한 구간과 클립 정보
+                제목, 파일명, 원본 규격과 크기, 컷과 자막, 재생 위치, 선택한 구간과 클립 정보
                 {request.includeNotes ? '와 검토 메모 및 답글' : ''}, 지시
                 {includeHistory && turns.length ? '와 이전 대화 ' + turns.length + '건' : ''}가 전송됩니다.
                 영상과 음원 원본은 전송되지 않습니다. API 요금이 발생할 수 있습니다.

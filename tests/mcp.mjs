@@ -52,6 +52,10 @@ try {
   await page.locator('.connected').waitFor()
   const ctx = await invoke('editor_context')
   assert.equal(ctx.viewer.playback, null)
+  assert.equal(ctx.assets[0].info.videoCodec, 'avc')
+  assert.equal(ctx.assets[0].info.estimatedFps, 30)
+  assert.equal(ctx.assets[0].info.sampleRate, 48000)
+  assert.equal(ctx.assets[0].sourceTag, undefined)
   const { projectId, revision } = ctx
   const scope = { projectId, revision }
   const selection = await invoke('editor_select', { ...scope, ids: ctx.clips.map((x) => x.id) })

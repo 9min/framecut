@@ -1,0 +1,64 @@
+.source-specs {
+  margin: 8px 0 11px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: #bcc2cc;
+  border: 1px solid var(--line);
+  background: #17181c;
+  border-radius: 6px;
+}
+.source-specs summary {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 11px;
+  list-style: none;
+}
+.source-specs summary::-webkit-details-marker {
+  display: none;
+}
+.source-specs summary b {
+  font-weight: 550;
+  flex: none;
+}
+.source-specs summary span {
+  margin-left: auto;
+  text-align: right;
+  color: var(--mint);
+}
+.source-specs summary svg {
+  flex: none;
+}
+.source-specs[open] summary svg {
+  transform: rotate(180deg);
+}
+.source-specs summary:hover {
+  color: white;
+}
+.source-specs dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(139px, 1fr));
+  gap: 12px;
+  padding: 12px;
+  margin: 0;
+  border-top: 1px solid var(--line);
+}
+.source-specs dd {
+  margin: 3px 0 0;
+  color: #f0f1f3;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.source-specs dt {
+  font-size: 11px;
+  color: #a9afba;
+}
+.source-specs p {
+  font-size: 11px;
+  line-height: 1.6;
+  margin: 0;
+  padding: 0 12px 10px;
+  text-align: left;
+  word-break: keep-all;
+}

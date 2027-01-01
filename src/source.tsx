@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { SourceSpecs } from './source-specs.tsx'
 import type { Match, SourceUse } from './match.ts'
 import { ListVideo, LocateFixed, ChevronLeft, ChevronRight, Play, Pause, RotateCcw, Plus } from 'lucide-react'
 import { FPS, clamp, tc, type Asset, type Project, type SourceSound } from './model.ts'
@@ -221,6 +222,7 @@ export function AssetModal({
             {tc(count)}
           </span>
         </div>
+        {!still && <SourceSpecs key={asset.id} asset={asset} file={files[asset.id]} />}
         {result && (
           <div className="source-uses" aria-label="타임라인 검색 결과">
             <div>
