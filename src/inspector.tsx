@@ -1,4 +1,4 @@
-import { VolumeUI, GradeUI, TransitionUI, SpeedUI } from './inspector-tools.tsx'
+import { ToneUI, VolumeUI, GradeUI, TransitionUI, SpeedUI } from './inspector-tools.tsx'
 import { isAudio as isAudioTrack, layout, isText as captionLane, textRows, type Lane } from './tracks.ts'
 import { AudioPairPanel } from './pair-ui.tsx'
 import type { DetachEdit, PairEdit } from './audio-edits.ts'
@@ -358,6 +358,7 @@ export function Inspector({
               {slider('saturation', '채도', 0, 200)}
             </section>
           )}
+          {!isAudio && !isText && <ToneUI key={'tone-' + c.id} c={c} patch={patch} />}
           {!isAudio && !isText && <GradeUI key={c.id} c={c} p={p} dispatch={dispatch} />}
           {!seq && !c.adjustment && !isAudio && !isText && (
             <TransitionUI c={c} p={p} dispatch={dispatch} seek={seek} />

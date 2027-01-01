@@ -121,7 +121,7 @@ claude mcp add --transport stdio framecut -- "$(command -v node)" "$PWD/scripts/
 - `editor_transport`의 `control`에 `{"type":"prepare_import","destination":"media"}`를 전달하면 편집기에서 원본을 고를 수 있습니다. 즉시 반환되는 `awaitingSelection`은 대기 상태입니다. 직접 **파일 선택**을 누르고 가져오기가 끝나면 `editor_context`로 최신 원본 ID와 리비전을 확인합니다. 대상이 `timeline`이면 V1과 A1 끝에 배치합니다. `{"type":"seek","frame":105}`는 3.5초로 이동합니다.
 - `editor_transport`의 `control`에 `{"type":"match_frame","frame":124}`를 전달하면 시퀀스에서 124번 프레임에 해당하는 원본을 엽니다. `frame`을 생략하면 재생 헤드를 사용합니다. 특정 클립의 `clipId`를 지정할 수 있으며, 결과의 `asset`과 `sourceFrame`으로 원본과 해당 위치를 확인합니다. 기존 소스 IN·OUT은 유지됩니다.
 
-- `editor_transport`의 `control`에 `{"type":"preview_color","on":false}`를 보내면 재생 중인 편집 화면을 멈추고 밝기·대비·채도·LUT를 잠시 끕니다. `on`을 `true`로 보내면 다시 켭니다. `viewer.previewColor`로 확인할 수 있습니다. 내보내기는 항상 보정을 반영합니다.
+- `editor_transport`의 `control`에 `{"type":"preview_color","on":false}`를 보내면 재생 중인 편집 화면을 멈추고 색온도·색조·노출·명암·밝기·대비·채도·LUT를 잠시 끕니다. `on`을 `true`로 보내면 다시 켭니다. `viewer.previewColor`로 확인할 수 있습니다. 내보내기는 항상 보정을 반영합니다.
 - `editor_transport`에서 `{"type":"comparison","action":"capture"}`로 현재 미리보기를 기준으로 고정합니다. `action`을 `layout`으로 바꾸면 기존 기준을 유지한 채 `layout`(좌우 `vertical`·상하 `horizontal`·나란히 `side`), `position`(0~100 정수), `swap`(기준 위치 교환 여부)을 조절합니다. `close`로 닫습니다. `viewer.comparison`은 기준 시각과 해상도, 배치값만 담습니다.
 - `editor_transport`의 `control`에 `{"type":"scopes","mode":"parade"}`를 지정하세요. `waveform`·`parade`·`vectorscope`·`histogram`·`off`를 지원합니다. `editor_context`에서 `viewer.scopes.reading`의 `frame`과 `half`로 최근 측정 시점을 확인하세요. 준비 전에는 값이 비어 있을 수 있습니다. `min`·`mean`·`max`는 0~255 밝기, `black`·`white`는 양 끝의 개수, `samples`는 조사한 픽셀 수입니다. 영상이나 픽셀 배열은 전달하지 않습니다.
 - 새로 가져온 원본은 `editor_context`와 AI 전송 정보의 `assets[].info`에 파일 크기 `bytes`, 파일 전체 평균 비트레이트 `containerBps`, 영상·음향 코덱 `videoCodec`·`audioCodec`, 샘플 레이트 `sampleRate`와 채널 수 `channels`를 포함할 수 있습니다. `estimatedFps`는 앞부분 `sampledFrames`장의 추정 속도입니다. `unevenTiming`이 참이면 간격이 불규칙해 조사 구간 평균을 사용합니다. 원본 경로와 다시 연결할 때 쓰는 비교용 값은 포함하지 않습니다.
@@ -141,6 +141,7 @@ claude mcp add --transport stdio framecut -- "$(command -v node)" "$PWD/scripts/
 | `multicam` | `id`는 기준 영상입니다. `angles`에 동영상 미디어의 `id`와 기준 대비 `delta` 프레임을 넣습니다. 첫 항목은 기준 영상, 차이는 0입니다. `cuts`에는 첫 컷 시작부터 `frame`과 1부터 시작하는 `camera` 번호를 순서대로 넣습니다. |
 | `editor_analyze`에서 `audioSync` | 영상 `clipId`와 `analysis`에 `{"type":"audioSync","audioId":"녹음 클립 ID","fit":true,"muteCamera":true,"link":true}`를 전달합니다. `frame`은 분석할 시퀀스 시각입니다. 세 옵션은 기본적으로 꺼져 있습니다. `syncRecording` 제안에는 프레임 차이 `delta`가 들어갑니다. 양수는 같은 소리가 녹음 원본에서 그만큼 늦은 경우입니다. `edit_apply`는 사용자 승인을 거칩니다. 원본 파형은 로컬에 남습니다. |
 | `editor_analyze`에서 `cameraSync` | 선택한 기준 영상의 `clipId`와 `analysis`의 `camera` 번호(2~4)를 전달합니다. `frame`으로 분석할 시퀀스 위치를 지정할 수 있습니다. `alignment.delta`에 추천 프레임 차이, `score`에 상관도, `overlap`에 비교한 프레임 수가 들어갑니다. |
+| `change`로 색 보정 | `patch`에 `{"temperature":25,"tint":-8,"exposure":0.3,"highlights":-20,"shadows":12}`처럼 필요한 값만 넣습니다. `exposure`는 −4~4 EV, 나머지는 −100~100입니다. 기본값은 0입니다. |
 | `grade`로 경계 보정 | `patch`에 `{"matte":"ellipse","invertMask":true,"feather":36}`을 넣으면 타원 바깥쪽에 적용합니다. 페더는 0~108 사이의 정수입니다. 빠른 명령은 `마스크 반전 켜기`, `마스크 반전 끄기`, `마스크 페더 24`입니다. |
 | `grade`로 모자이크 | `patch`에 `{"pixelSize":36}`을 넣고 적용합니다. 4~216 사이 정수, 해제는 `null`입니다. 빠른 명령은 `모자이크 72`, `모자이크 끄기`입니다. |
 | `adjustment` | `a`부터 `b` 직전까지 적용합니다. `preset`은 `neutral`, `mono`, `soft`, `vivid` 중 하나입니다. `opacity`는 0~100, `lane`을 생략하면 위쪽 영상 트랙에 배치합니다. |

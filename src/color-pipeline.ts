@@ -1,3 +1,5 @@
+import { gains, type Tone } from './tone.ts'
+type Correction = ReturnType<typeof gains>
 import type { Look, Grade } from './grade.ts'
 import type { Drawable } from './stills.ts'
 
@@ -33,11 +35,24 @@ uniform highp sampler3D lut;
 uniform float amount;
 uniform vec3 key;
 uniform vec2 bounds;
+uniform vec3 gain;
+uniform vec2 tones;
+vec3 linearLight(vec3 v){
+ return mix(pow((v+.055)/1.055, vec3(2.4)),v/12.92,lessThanEqual(v,vec3(.04045)));
+}
+vec3 srgb(vec3 v){
+ return mix(1.055*pow(v,vec3(1./2.4))-.055,12.92*v,lessThanEqual(v,vec3(.0031308)));
+}
 out vec4 pixel;
 void main(){
  vec4 c=texelFetch(image,ivec2(gl_FragCoord.xy),0);
  float a=c.a;
  if(bounds.x>=0.)a*=smoothstep(bounds.x,bounds.y,distance(c.rgb,key));
+ if(gain.r>0.){
+  float y=dot(c.rgb,vec3(.2126,.7152,.0722));
+  float stops=tones.x*(1.-smoothstep(0.,.65,y))+tones.y*smoothstep(.35,1.,y);
+  c.rgb=srgb(min(vec3(1.),linearLight(c.rgb)*gain*exp2(stops)));
+ }
  if(amount>0.){
   float n=float(textureSize(lut,0).x);
   c.rgb=mix(c.rgb,texture(lut,(c.rgb*(n-1.)+.5)/n).rgb,amount);
@@ -71,6 +86,8 @@ function makeGPU() {
   const uniform = (name: string) => gl.getUniformLocation(program, name)
   const key = uniform('key'),
     bounds = uniform('bounds'),
+    gain = uniform('gain'),
+    tones = uniform('tones'),
     strength = uniform('amount')
   gl.uniform1i(uniform('image'), 0)
   gl.uniform1i(uniform('lut'), 1)
@@ -99,6 +116,7 @@ function makeGPU() {
       color: number[],
       lo: number,
       hi: number,
+      correction?: Correction,
     ) {
       if (gl.isContextLost()) throw Error('GPU unavailable')
       if (input.width !== canvas.width || input.height !== canvas.height) {
@@ -126,6 +144,10 @@ function makeGPU() {
       }
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true)
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, input)
+      if (correction) {
+        gl.uniform3f(gain, correction.r, correction.g, correction.b)
+        gl.uniform2f(tones, correction.low, correction.high)
+      } else gl.uniform3f(gain, 0, 0, 0)
       gl.uniform1f(strength, cube ? amount : 0)
       gl.uniform3fv(key, color)
       gl.uniform2f(bounds, lo, hi)
@@ -143,6 +165,24 @@ function bytes(l: Look) {
   }
   return a
 }
+// Build the transfer tables once, and only when CPU color correction is
+// needed. Keep the intermediate values unquantized until after the LUT.
+const resolution = 16384
+function transferTables() {
+  const decode = Float32Array.from({ length: 256 }, (_, i) => {
+    const v = i / 255
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
+  })
+  const encode = Float32Array.from({ length: resolution + 1 }, (_, i) => {
+    const v = i / resolution
+    return v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055
+  })
+  return { decode, encode }
+}
+let transfer: ReturnType<typeof transferTables> | undefined
+function smooth(x: number) {
+  return x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x)
+}
 export function cpuColor(
   rgba: Uint8ClampedArray,
   cube: Uint8Array | undefined,
@@ -151,17 +191,34 @@ export function cpuColor(
   color: number[],
   lo: number,
   hi: number,
+  correction?: Correction,
 ) {
+  const tables = correction ? (transfer ??= transferTables()) : undefined
   const stride = n * 3,
     plane = stride * n
   for (let i = 0; i < rgba.length; i += 4) {
-    const r = rgba[i] / 255,
+    let r = rgba[i] / 255,
       g = rgba[i + 1] / 255,
       b = rgba[i + 2] / 255
     if (lo >= 0) {
       const d = Math.sqrt((r - color[0]) ** 2 + (g - color[1]) ** 2 + (b - color[2]) ** 2)
       const x = Math.max(0, Math.min(1, (d - lo) / (hi - lo)))
       rgba[i + 3] *= x * x * (3 - 2 * x)
+    }
+    if (correction && tables) {
+      const { decode, encode } = tables
+      const y = 0.2126 * r + 0.7152 * g + 0.0722 * b
+      const shift = correction.low * (1 - smooth(y / 0.65)) + correction.high * smooth((y - 0.35) / 0.65)
+      const f = resolution * (shift ? 2 ** shift : 1)
+      r = encode[Math.min(resolution, Math.round(decode[rgba[i]] * correction.r * f))]
+      g = encode[Math.min(resolution, Math.round(decode[rgba[i + 1]] * correction.g * f))]
+      b = encode[Math.min(resolution, Math.round(decode[rgba[i + 2]] * correction.b * f))]
+      if (!cube || amount === 0) {
+        rgba[i] = r * 255
+        rgba[i + 1] = g * 255
+        rgba[i + 2] = b * 255
+        continue
+      }
     }
     if (!cube || amount === 0) continue
     const x = r * (n - 1),
@@ -180,10 +237,12 @@ export function cpuColor(
         (cube[k] * (1 - fx) + cube[k + 3] * fx) * (1 - fy) +
         (cube[k + stride] * (1 - fx) + cube[k + stride + 3] * fx) * fy
       k += plane
-      const b =
+      const upper =
         (cube[k] * (1 - fx) + cube[k + 3] * fx) * (1 - fy) +
         (cube[k + stride] * (1 - fx) + cube[k + stride + 3] * fx) * fy
-      rgba[i + j] = rgba[i + j] * (1 - amount) + (a * (1 - fz) + b * fz) * amount
+      rgba[i + j] =
+        (correction ? 255 * (j === 0 ? r : j === 1 ? g : b) : rgba[i + j]) * (1 - amount) +
+        (a * (1 - fz) + upper * fz) * amount
     }
   }
 }
@@ -199,7 +258,7 @@ export class ColorPipeline {
     this.scratch.width = 1
     this.scratch.height = 1
   }
-  filter(sample: Drawable, w: number, h: number, g: Grade, l?: Look) {
+  filter(sample: Drawable, w: number, h: number, g: Grade, l?: Look, tone?: Tone) {
     const canvas = this.scratch
     const width = Math.max(1, Math.round(w)),
       height = Math.max(1, Math.round(h))
@@ -214,19 +273,20 @@ export class ColorPipeline {
       color = keyRGB(k)
     const lo = k ? k.tolerance / 100 : -1,
       hi = lo + Math.max(0.001, (k?.softness ?? 0) / 100)
+    const correction = tone ? gains(tone) : undefined
     const cube = l ? bytes(l) : undefined,
       n = l?.size ?? 0,
       amount = (g.amount ?? 100) / 100
     if (this.gpu) {
       try {
-        return this.gpu.render(canvas, cube, n, amount, color, lo, hi)
+        return this.gpu.render(canvas, cube, n, amount, color, lo, hi, correction)
       } catch {
         this.gpu.dispose()
         this.gpu = undefined
       }
     }
     const pic = ctx.getImageData(0, 0, width, height)
-    cpuColor(pic.data, cube, n, amount, color, lo, hi)
+    cpuColor(pic.data, cube, n, amount, color, lo, hi, correction)
     ctx.putImageData(pic, 0, 0)
     return canvas
   }

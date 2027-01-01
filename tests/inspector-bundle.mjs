@@ -58,13 +58,15 @@ try {
   assert.equal(await rate.inputValue(), '100')
   await page.locator('.transition-ui summary').click()
   await page.locator('.transition-ui select').waitFor()
+  await page.locator('.tone summary').click()
+  await page.getByLabel('노출 값', { exact: true }).waitFor()
   await page.locator('.A1 .clip').first().click()
   await page.locator('.volume-ui summary').click()
   await page.locator('.volume-ui svg[role=img]').waitFor()
   assert.equal(requests, 2)
   assert.equal(await clips.count(), count)
   assert.deepEqual(errors, [])
-  const metrics = { startupRequests: 0, requests, failures: 1, sections: 4, clips: count, draft: true }
+  const metrics = { startupRequests: 0, requests, failures: 1, sections: 5, clips: count, draft: true }
   writeFileSync(folder + '/inspector-bundle.json', JSON.stringify(metrics, null, 2))
   console.log('PASS inspector-bundle', metrics)
 } catch (error) {

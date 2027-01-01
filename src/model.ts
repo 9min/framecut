@@ -17,6 +17,7 @@ import { checkAngles, cutCameras, type CameraEdit, type CameraRefine, type Angle
 import { checkVolume, volumeEdit, type VolumePoint, type VolumeEdit } from './volume.ts'
 import { audioTarget, joinAudio, type DetachEdit, type PairEdit } from './audio-edits.ts'
 import { transfer, type PasteAttributes } from './attributes.ts'
+import { validTone, type Tone } from './tone.ts'
 import { checkGrade, checkLooks, grading, type Look, type Grade, type GradeEdit } from './grade.ts'
 import { checkStyle, styleClips, type TitleEdit, type TitleStyle } from './titles.ts'
 import { checkMixer, flat, type Mixer, type MixerEdit } from './mixer.ts'
@@ -64,7 +65,7 @@ export type Asset = {
   peaks?: number[]
   url?: string
 }
-export type Clip = {
+export type Clip = Tone & {
   id: string
   exit?: Exit
   clock?: Clock
@@ -387,6 +388,7 @@ function validateTimeline(p: Project) {
       checkAngles(c, assets, c.rig)
       guard(!c.visual || c.rig.some((a) => sameAngle(a, c.visual!)), '멀티캠 원본을 확인하세요.')
     }
+    guard(validTone(c, isVideo(c.lane)), '색온도·색조·명암은 −100~100, 노출은 −4~4 EV로 영상에만 지정하세요.')
     checkGrade(c, lookIds)
     checkStyle(c)
     validateExit(c)

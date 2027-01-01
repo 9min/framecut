@@ -1,12 +1,14 @@
 import type { ComponentProps, ComponentType } from 'react'
-import { ChevronDown, Frame, Gauge, Palette, Blend } from 'lucide-react'
+import './tone.css'
+import { hasTone } from './tone.ts'
+import { SlidersHorizontal, ChevronDown, Frame, Gauge, Palette, Blend } from 'lucide-react'
 import { rateLabel } from './retime.ts'
 import { tc } from './model.ts'
 import { transitionNames } from './transitions.ts'
 import { InspectorSection } from './inspector-section.tsx'
 import { deferred } from './deferred.tsx'
 
-// All four sections share one request. Only a section the creator opens
+// All five sections share one request. Only a section the creator opens
 // mounts its controls, retaining pending values when folded again.
 function fields<P extends object>(load: () => Promise<ComponentType<P>>) {
   return deferred(load, (status, retry) => {
@@ -21,6 +23,24 @@ function fields<P extends object>(load: () => Promise<ComponentType<P>>) {
       )
     return status === 'slow' ? <p role="status">속성을 불러오고 있습니다.</p> : null
   })
+}
+
+const ToneFields = fields(() => import('./inspector-fields.ts').then((m) => m.ToneFields))
+export function ToneUI(props: ComponentProps<typeof ToneFields>) {
+  return (
+    <InspectorSection
+      className="edit-tool tone"
+      heading={
+        <>
+          <SlidersHorizontal size={16} />
+          색온도 · 노출<span>{hasTone(props.c) ? '적용 중' : '기본'}</span>
+          <ChevronDown size={14} />
+        </>
+      }
+    >
+      {() => <ToneFields {...props} />}
+    </InspectorSection>
+  )
 }
 
 const GradeFields = fields(() => import('./inspector-fields.ts').then((m) => m.GradeFields))

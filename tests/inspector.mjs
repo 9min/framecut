@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { project } from './edit-kit.mjs'
 await project('inspector', async ({ page, click, input }) => {
   await click('클립 A.mp4')
-  const sections = ['.grades', '.transition-ui', '.retime', '.volume-ui']
+  const sections = ['.tone', '.grades', '.transition-ui', '.retime', '.volume-ui']
   const fields = () => page.locator(sections.map((s) => s + ' > :not(summary)').join(',')).count()
   for (const section of sections) await page.locator(section + ' summary').waitFor()
   assert.equal(await fields(), 0)

@@ -1,3 +1,4 @@
+import { hasTone } from './tone.ts'
 import { useState, useEffect, useRef, useMemo, type PointerEvent } from 'react'
 import { ChevronLeft, ChevronRight, Scan, Undo2, Redo2 } from 'lucide-react'
 import { clamp, stop, tc, fitAspect, type Clip, type Project } from './model.ts'
@@ -73,7 +74,8 @@ function Editor({ p, layer: c, files, head, input, apply }: Props & { input: Pro
   const [box, setBox] = useState(() => startingBox(c, f))
   const [shape, setShape] = useState<Shape>(c.grade?.matte ?? 'ellipse')
   const existing = c.grade?.pixelSize
-  const neutral = !c.grade?.look && c.saturation === 100 && c.brightness === 100 && c.contrast === 100
+  const neutral =
+    !hasTone(c) && !c.grade?.look && c.saturation === 100 && c.brightness === 100 && c.contrast === 100
   const [block, setBlock] = useState(existing ?? (neutral ? 36 : 0))
   const [result, setResult] = useState<TrackingResult>()
   const [steps, setSteps] = useState<MaskPath[]>([]),

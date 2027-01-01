@@ -1,6 +1,7 @@
 import { frameCandidates, timelineIndex, assetIndex, indexSize } from './frame-index.ts'
 import { isAudio, isVideo, layout, isText, textRows } from './tracks.ts'
 import { SoftMask } from './soft-mask.ts'
+import { hasTone } from './tone.ts'
 import { ColorPipeline, clipShape } from './color-pipeline.ts'
 import { titlePaint } from './titles.ts'
 import { childProject } from './sequences.ts'
@@ -162,10 +163,11 @@ function mosaic(
 }
 function paint(ctx: Context, c: Clip, bank: Bank, p: Project, sample?: Drawable | null) {
   const { width: w, height: h } = ctx.canvas
+  const tone = !bank.bypassColor && hasTone(c) ? c : undefined
   const corrected = !bank.bypassColor && (c.brightness !== 100 || c.contrast !== 100 || c.saturation !== 100)
   const hasLook = !bank.bypassColor && c.grade?.look && c.grade.amount !== 0
   const block = c.grade?.pixelSize
-  if (c.adjustment && (!c.opacity || (!corrected && !hasLook && !block))) return
+  if (c.adjustment && (!c.opacity || (!corrected && !hasLook && !tone && !block))) return
   ctx.save()
   ctx.globalAlpha *= c.opacity / 100
   ctx.translate(w * (0.5 + c.x / 100), h * (0.5 + c.y / 100))
@@ -185,7 +187,7 @@ function paint(ctx: Context, c: Clip, bank: Bank, p: Project, sample?: Drawable 
       if (!soft) clipShape(ctx, g ?? {}, w, h)
       target.resetTransform()
       let source: OffscreenCanvas | HTMLCanvasElement = ctx.canvas
-      if (hasLook) {
+      if (hasLook || tone) {
         const pipeline = (bank.colors ??= new ColorPipeline())
         const input = pipeline.filter(
           {
@@ -196,8 +198,9 @@ function paint(ctx: Context, c: Clip, bank: Bank, p: Project, sample?: Drawable 
           },
           w,
           h,
-          c.grade!,
-          p.looks?.find((l) => l.id === c.grade!.look),
+          g ?? {},
+          hasLook ? p.looks?.find((l) => l.id === g!.look) : undefined,
+          tone,
         )
         source = input
       }
@@ -215,14 +218,15 @@ function paint(ctx: Context, c: Clip, bank: Bank, p: Project, sample?: Drawable 
     const vw = sample.displayWidth * s,
       vh = sample.displayHeight * s
     if (!soft && g && (g.crop || (g.matte && g.matte !== 'none'))) clipShape(ctx, g, vw, vh)
-    if (g && (g.chroma || hasLook)) {
+    if (g?.chroma || hasLook || tone) {
       const factor = Math.min(sample.displayWidth / vw, Math.max(1, c.scale / 100))
       const canvas = (bank.colors ??= new ColorPipeline()).filter(
         sample,
         vw * factor,
         vh * factor,
-        g,
-        hasLook ? p.looks?.find((l) => l.id === g.look) : undefined,
+        g ?? {},
+        hasLook ? p.looks?.find((l) => l.id === g!.look) : undefined,
+        tone,
       )
       if (block) mosaic(target, bank, block, canvas, vw, vh, true)
       else target.drawImage(canvas, -vw / 2, -vh / 2, vw, vh)
@@ -335,6 +339,7 @@ export async function* frames(
         !frame.isolated &&
         !c.motion?.length &&
         !c.grade &&
+        !hasTone(c) &&
         c.opacity === 100 &&
         c.scale === 100 &&
         !c.x &&

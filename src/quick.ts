@@ -91,7 +91,7 @@ export function parseCommands(
       /^([\d.]+)\s*초(?:에|에서)?\s*(?:키프레임\s*)?(크기|회전|불투명도)\s*([+-]?[\d.]+)\s*(?:%|°|도)?$/,
     )
     const property = s.match(
-      /^(?:(.+?)\s+)?(음량|크기|회전|채도|밝기|대비|불투명도)\s*([+-]?[\d.]+)\s*(?:dB|%|도|°)?$/i,
+      /^(?:(.+?)\s+)?(음량|크기|회전|채도|밝기|대비|불투명도|노출|색온도|색조|밝은 영역|어두운 영역|하이라이트|그림자)\s*([+-]?[\d.]+)\s*(?:dB|%|도|°|EV)?$/i,
     )
     const vertical = s.match(/^(?:선택(?:한)?(?: 클립)?\s*)?(위|아래)\s*트랙(?:으)?로\s*이동$/)
     const move = s.match(/^선택(?:한)?(?: 클립)?\s*([+-]?\d+)\s*(초|프레임)\s*이동$/)
@@ -444,6 +444,13 @@ export function parseCommands(
           크기: 'scale',
           회전: 'angle',
           채도: 'saturation',
+          노출: 'exposure',
+          색온도: 'temperature',
+          색조: 'tint',
+          '밝은 영역': 'highlights',
+          '어두운 영역': 'shadows',
+          하이라이트: 'highlights',
+          그림자: 'shadows',
           밝기: 'brightness',
           대비: 'contrast',
           불투명도: 'opacity',

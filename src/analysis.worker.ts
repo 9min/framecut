@@ -1,3 +1,4 @@
+import { neutralTone } from './tone.ts'
 import { fitAspect } from './model.ts'
 import type { MaskTask } from './mask-path.ts'
 import { estimate, type SyncRequest } from './sync-audio.ts'
@@ -49,6 +50,7 @@ async function scenes(project: Project, bank: Bank, request: Extract<Analysis, {
       {
         ...c,
         grade: undefined,
+        ...neutralTone,
         angle: 0,
         opacity: 100,
         x: 0,

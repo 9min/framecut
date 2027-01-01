@@ -1,3 +1,4 @@
+import { hasTone } from './tone.ts'
 import { duration, stop, tc, type Clip, type Project, type Range } from './model.ts'
 import { clones } from './selection.ts'
 import { isAudio, isText, layout, rows, changeTracks, type Lane } from './tracks.ts'
@@ -85,6 +86,7 @@ export function expansion(p: Project, clipId: string) {
   if (entry.disabled || p.muted[entry.lane]) throw Error('시퀀스 배치와 트랙을 먼저 켜세요.')
   if (
     entry.motion?.length ||
+    hasTone(entry) ||
     entry.grade ||
     entry.opacity !== 100 ||
     entry.scale !== 100 ||

@@ -69,6 +69,7 @@ const jobs = group.length
       'exchange',
       'nested-otio',
       'color-engine',
+      'tone',
       'grade',
       'scopes',
       'reference',

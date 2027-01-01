@@ -303,11 +303,19 @@ try {
   const temp = await invoke('edit_preview', {
     ...scope,
     operations: [
-      { type: 'change', id: ctx.clips[0].id, patch: { brightness: 72 } },
+      {
+        type: 'change',
+        id: ctx.clips[0].id,
+        patch: { brightness: 72, temperature: 45, tint: -5, exposure: 0.7, shadows: 11, highlights: -21 },
+      },
       { type: 'pasteAttributes', sourceId: ctx.clips[0].id, ids: [ctx.clips[1].id], fields: ['color'] },
     ],
   })
   assert.equal(temp.result.clips[1].brightness, 72)
+  assert.equal(temp.result.clips[1].temperature, 45)
+  assert.equal(temp.result.clips[1].exposure, 0.7)
+  assert.match(temp.changes[0], /색온도 → 45/)
+  assert.match(temp.changes[0], /노출\(EV\) → 0.7/)
   await command({ type: 'guides', on: true })
   await command({ type: 'snap', on: false })
   await page.locator('[aria-label="안전 영역 (H)"].active').waitFor()

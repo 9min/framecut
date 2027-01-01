@@ -71,6 +71,7 @@ export function NumberBox({
   min,
   max,
   change,
+  step,
   prefix,
 }: {
   label: string
@@ -79,6 +80,7 @@ export function NumberBox({
   min: number
   max: number
   change: (n: number) => void
+  step?: number
   prefix?: string
 }) {
   const [text, setText] = useState(String(value))
@@ -92,6 +94,7 @@ export function NumberBox({
         min={min}
         max={max}
         value={text}
+        step={step}
         onFocus={(e) => e.target.select()}
         onChange={(e) => setText(e.target.value)}
         onBlur={() => {
