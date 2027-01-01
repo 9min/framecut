@@ -356,6 +356,27 @@ try {
     },
     true,
   )
+  for (const editions of [['T8'], ['T1', 'T1']]) {
+    await invoke(
+      'editor_transport',
+      {
+        projectId,
+        revision: again.revision,
+        control: { type: 'prepare_export', size: 1080, useRange: false, editions },
+      },
+      true,
+    )
+  }
+  const bundle = await invoke('editor_transport', {
+    projectId,
+    revision: again.revision,
+    control: { type: 'prepare_export', size: 1080, useRange: false, editions: ['T1', 'clean'] },
+  })
+  assert.equal(bundle.awaitingSave, true)
+  await btn('ZIP으로 저장 · 영상 2개').waitFor()
+  assert.ok(await page.getByLabel('T1 출력').isChecked())
+  assert.ok(await page.getByLabel('현재 자막 제외 · MP4').isChecked())
+  await page.keyboard.press('Escape')
   const delivery = await invoke('editor_transport', {
     projectId,
     revision: again.revision,

@@ -1,0 +1,95 @@
+.edition-list {
+  margin: 16px 0 0;
+  padding: 10px 12px;
+  border: 1px solid #ffffff22;
+  border-radius: 8px;
+  min-width: 0;
+}
+.edition-list legend {
+  color: #bfc4cf;
+  font-size: 12px;
+  padding: 0 5px;
+}
+.edition-list label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  color: #eef1f5;
+  cursor: pointer;
+}
+.edition-list input {
+  accent-color: var(--mint);
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+.edition-list label span {
+  color: var(--mint);
+  font:
+    600 12px ui-monospace,
+    monospace;
+}
+.edition-list b {
+  font-weight: 520;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.edition-list small {
+  margin-left: auto;
+  flex-shrink: 0;
+  color: #b7c1d1;
+}
+.edition-list p,
+.edition-status {
+  font-size: 12px;
+  line-height: 1.55;
+  color: #aeb6c4;
+  margin: 8px 0 0;
+  overflow-wrap: anywhere;
+}
+.edition-status {
+  color: var(--mint);
+}
+.output-name {
+  overflow-wrap: anywhere;
+}
+
+dialog:has(.edition-list) {
+  width: min(468px, 94vw);
+}
+@media (max-height: 800px) {
+  dialog:has(.edition-list) section {
+    padding-block: 14px;
+  }
+  dialog:has(.edition-list) .output-name {
+    padding: 8px 12px;
+    margin: 8px 0;
+  }
+  dialog:has(.edition-list) .export-options {
+    margin-top: 6px;
+    gap: 0;
+  }
+  dialog:has(.edition-list) .export-options > div {
+    min-height: 26px;
+  }
+  dialog:has(.edition-list) .export-options select {
+    margin: 4px 0;
+  }
+  dialog:has(.edition-list) .edition-list {
+    margin-top: 10px;
+    padding: 6px 12px;
+  }
+  .save-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    background: #1e2025;
+    display: flow-root;
+    padding-bottom: 6px;
+  }
+  .save-actions button.wide {
+    margin-top: 9px;
+  }
+}

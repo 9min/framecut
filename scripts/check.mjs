@@ -27,6 +27,7 @@ const jobs = group.length
       'recording',
       'captions',
       'languages',
+      'editions',
       'many-captions',
       'gestures',
       'group',

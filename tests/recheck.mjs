@@ -16,8 +16,33 @@ import { compare } from '../scripts/compare.mjs'
 // Compare committed application sources with identical dependencies, test
 // runner and playback sequence. Neither the working tree nor HEAD changes.
 const task = process.argv[2]
-if (task && !['live-cuts', 'many-captions', 'proxy', 'layers', 'startup'].includes(task))
-  throw Error('live-cuts, many-captions, proxy, layers 또는 startup을 지정하세요.')
+const measurements = {
+  'live-cuts': [
+    'p95',
+    'maxGap',
+    'drawn',
+    'missed',
+    'underruns',
+    'TaskDuration',
+    'ScriptDuration',
+    'LayoutDuration',
+    'RecalcStyleDuration',
+  ],
+  'many-captions': ['open', 'p50', 'p95', 'narrow', 'reset', 'scroll', 'nodes'],
+  layers: ['p50', 'p95', 'max'],
+  startup: ['firstUI', 'firstFrame', 'js'],
+  proxy: ['originalP50', 'originalP95', 'proxyP50', 'proxyP95', 'generate'],
+  'output-load': [
+    'elapsed',
+    'appCalls',
+    'TaskDuration',
+    'ScriptDuration',
+    'LayoutDuration',
+    'RecalcStyleDuration',
+  ],
+}
+if (task && !Object.hasOwn(measurements, task))
+  throw Error('지원하는 검사 · ' + Object.keys(measurements).join(', '))
 const base = process.env.BASE_REF
 const run = process.env.RUN
 if (!base || !/^[0-9a-f]{7,40}$/i.test(base) || !run || !/^[\w-]+$/.test(run))
@@ -65,6 +90,7 @@ try {
       'live-cuts.mjs',
       'many-captions.mjs',
       'proxy.mjs',
+      'output-load.mjs',
       'layers.mjs',
       'startup.mjs',
     ])
@@ -122,26 +148,7 @@ try {
     groups[i].push(sample)
   }
   if (task) {
-    const keys =
-      task === 'live-cuts'
-        ? [
-            'p95',
-            'maxGap',
-            'drawn',
-            'missed',
-            'underruns',
-            'TaskDuration',
-            'ScriptDuration',
-            'LayoutDuration',
-            'RecalcStyleDuration',
-          ]
-        : task === 'layers'
-          ? ['p50', 'p95', 'max']
-          : task === 'startup'
-            ? ['firstUI', 'firstFrame', 'js']
-            : task === 'proxy'
-              ? ['originalP50', 'originalP95', 'proxyP50', 'proxyP95', 'generate']
-              : ['open', 'p50', 'p95', 'narrow', 'reset', 'scroll', 'nodes']
+    const keys = measurements[task]
     const medians = keys.map((key) => {
       const [baseline, current] = groups.map((g) => g.map((s) => s[key]).toSorted((a, b) => a - b)[1])
       return { key, baseline, current, change: baseline === 0 ? null : 100 * (current / baseline - 1) }

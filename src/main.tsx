@@ -1,4 +1,5 @@
 import {
+  ExportDialog,
   DuckPanel,
   PeakPanel,
   TrackPanel,
@@ -18,7 +19,7 @@ import { PlaybackHealth, playbackReport } from './playback-health.tsx'
 import { LocateFixed } from 'lucide-react'
 import { matchSource, sourceUses, type Match } from './match.ts'
 import { isAudio, isVideo, layout, followers, captionTarget, textRows } from './tracks.ts'
-import { formats, type Format } from './delivery.ts'
+import { checkEditions, editions } from './language-delivery.ts'
 import { Meter, MixerPanel } from './mixer-ui.tsx'
 import { FileOutput } from 'lucide-react'
 import { Overlay } from './overlay.tsx'
@@ -38,7 +39,6 @@ import { Command } from 'lucide-react'
 import { openings } from './vertical.ts'
 import { Smartphone } from 'lucide-react'
 import { IndependentDialog, NestDialog, SequenceBack } from './sequences-ui.tsx'
-import { mediaIds } from './sequences.ts'
 import { cameraRun } from './multicam.ts'
 import type { Take } from './takes.tsx'
 import { Pairing } from './pairing.tsx'
@@ -183,9 +183,9 @@ function App({ s }: { s: Session }) {
       message(err)
     }
   }
-  const [regionOnly, setRegionOnly] = useState(false)
-  const [size, setSize] = useState(1080),
-    [progress, setProgress] = useState<number>()
+  const [output, setOutput] = useState<Extract<Transport, { type: 'prepare_export' }>>()
+  const [size, setSize] = useState(1080)
+  const progress = useRef<number | undefined>(undefined)
   const [assist, setAssist] = useState(false)
   function toggleAssistant() {
     pause()
@@ -193,8 +193,6 @@ function App({ s }: { s: Session }) {
     setAssist(!assist)
     setRight(true)
   }
-  const [format, setFormat] = useState<Format>('mp4')
-  const [checkAudio, setCheckAudio] = useState(false)
   const [receipt, setReceipt] = useState<Receipt>()
   const [review, setReview] = useState<{ id: string; revision: number; result: ReviewResult }>()
   const [quality, setQuality] = useState(720),
@@ -204,18 +202,12 @@ function App({ s }: { s: Session }) {
   const [dropping, setDropping] = useState<'' | 'media' | 'timeline'>('')
   const stage = useRef<HTMLDivElement>(null),
     file = useRef<HTMLInputElement>(null),
-    worker = useRef<Worker | null>(null),
     messageTimer = useRef(0)
   const total = duration(p)
   const region =
     range.a !== undefined && range.b !== undefined && range.b > range.a && range.b <= total
       ? { a: range.a, b: range.b }
       : undefined
-  const frame = Math.max(0, Math.min(head, total - 1))
-  const span = format === 'png' ? { a: frame, b: frame + 1 } : regionOnly ? region : undefined
-  const exportName =
-    project.title + (span ? '_' + span.a + (format === 'png' ? '' : '-' + span.b) : '') + '.' + format
-  const exportFrames = span ? span.b - span.a : total
   const [width, height] = fitAspect(p.ratio, quality)
   const proxies = useProxies(
     engine,
@@ -674,75 +666,6 @@ function App({ s }: { s: Session }) {
         : (cuts.find((n) => n > s.state.head) ?? total),
     )
   }
-  function cancel() {
-    worker.current?.terminate()
-    worker.current = null
-    setProgress(undefined)
-  }
-  async function saveToDisk() {
-    try {
-      const picker = (
-        window as Window & {
-          showSaveFilePicker?: (o: {
-            suggestedName: string
-            types: unknown[]
-          }) => Promise<FileSystemFileHandle>
-        }
-      ).showSaveFilePicker
-      if (!picker) return
-      const handle = await picker({
-        suggestedName: exportName,
-        types: [{ description: format.toUpperCase(), accept: { [formats[format]]: ['.' + format] } }],
-      })
-      render(handle)
-    } catch (e) {
-      if (!(e instanceof DOMException && e.name === 'AbortError')) message(e)
-    }
-  }
-  function render(handle?: FileSystemFileHandle) {
-    if (worker.current || !total) return
-    pause()
-    setProgress(0)
-    const w = new Worker(new URL('./export.worker.ts', import.meta.url), { type: 'module' })
-    worker.current = w
-    w.onerror = (e) => {
-      message(e.message)
-      cancel()
-    }
-    w.onmessage = ({ data }) => {
-      if (data.error) {
-        message(data.error)
-        cancel()
-        return
-      }
-      if (data.buffer || data.saved) {
-        const file = data.buffer ? new Blob([data.buffer], { type: formats[format] }) : undefined
-        if (file) download(file, exportName)
-        cancel()
-        setReview(undefined)
-        const source = file ?? handle
-        if (checkAudio && format !== 'png' && source) {
-          setReceipt({
-            source,
-            projectId: project.id,
-            revision,
-            name: handle?.name ?? exportName,
-            before: data.before,
-            format,
-            start: span?.a ?? 0,
-            frames: exportFrames,
-          })
-          setModal('review')
-        } else {
-          setModal('')
-          message(format.toUpperCase() + ' 내보내기를 마쳤습니다.')
-        }
-      } else setProgress(data.progress)
-    }
-    const sourceIds = mediaIds(project)
-    const files = Object.fromEntries(Object.entries(s.files).filter(([key]) => sourceIds.has(key)))
-    w.postMessage({ p: project, files, size, handle, span, format, checkAudio })
-  }
   function multicam() {
     try {
       if (!item || project.locks[item.lane]) throw Error('잠기지 않은 기준 영상 하나를 선택하세요.')
@@ -759,10 +682,8 @@ function App({ s }: { s: Session }) {
     setModal(m)
     if (m === 'export') {
       setToast('')
-      setFormat('mp4')
-      setCheckAudio(false)
+      setOutput(undefined)
     }
-    setRegionOnly(false)
     if (m === 'project') void s.saved().then(savedProjects).then(setProjects).catch(message)
   }
   async function restoreProject(
@@ -837,7 +758,7 @@ function App({ s }: { s: Session }) {
     }
   }
   function runControl(control: Transport, fromClick = false) {
-    if (busy || document.querySelector('dialog[open]'))
+    if (busy || modal || document.querySelector('dialog[open]'))
       throw Error('열려 있는 창을 닫거나 현재 작업이 끝난 뒤에 요청하세요.')
     switch (control.type) {
       case 'prepare_sample':
@@ -927,10 +848,18 @@ function App({ s }: { s: Session }) {
           throw Error('PNG는 현재 프레임만 저장할 수 있습니다.')
         if (control.format === 'png' && control.checkAudio)
           throw Error('음량 검수는 MP4와 WAV에서만 사용할 수 있습니다.')
+        if (control.editions) {
+          if ((control.format && control.format !== 'mp4') || control.checkAudio)
+            throw Error('언어별 출력은 MP4에서 음량 검수를 끄고 사용하세요.')
+          const span = control.useRange ? region! : { a: 0, b: total }
+          checkEditions(
+            project,
+            span,
+            control.editions === 'all' ? editions(project, span) : control.editions,
+          )
+        }
         open('export')
-        setCheckAudio(!!control.checkAudio)
-        setFormat(control.format ?? 'mp4')
-        setRegionOnly(control.useRange)
+        setOutput(control)
         setSize(control.size)
         return { awaitingSave: true }
     }
@@ -1164,7 +1093,7 @@ function App({ s }: { s: Session }) {
               playback: playbackReport(engine, project.id),
               repeat,
               quality,
-              exportProgress: progress,
+              exportProgress: progress.current,
               outputAudio:
                 review?.id === project.id && review.revision === revision ? review.result : undefined,
             }),
@@ -1776,138 +1705,28 @@ function App({ s }: { s: Session }) {
         />
       )}
       {modal === 'export' && (
-        <Modal
-          title="영상 내보내기"
-          close={() => {
-            if (worker.current) cancel()
-            setModal('')
+        <ExportDialog
+          project={project}
+          sources={s.files}
+          revision={revision}
+          head={head}
+          region={region}
+          initial={output}
+          size={size}
+          setSize={setSize}
+          meter={progress}
+          close={() => setModal('')}
+          done={(label, receipt) => {
+            setReview(undefined)
+            if (receipt) {
+              setReceipt(receipt)
+              setModal('review')
+            } else {
+              setModal('')
+              message(label + ' 내보내기를 마쳤습니다.')
+            }
           }}
-        >
-          <div className="method output-formats">
-            {(['mp4', 'wav', 'png'] as const).map((v, i) => (
-              <button
-                key={v}
-                className={format === v ? 'current' : ''}
-                aria-pressed={format === v}
-                disabled={progress !== undefined}
-                onClick={() => setFormat(v)}
-              >
-                {['MP4 영상', 'WAV 오디오', 'PNG 현재 프레임'][i]}
-              </button>
-            ))}
-          </div>
-          <p className="output-name">{exportName}</p>
-          <div className="export-options">
-            {format !== 'png' && region && (
-              <label>
-                범위
-                <select
-                  aria-label="내보내기 범위"
-                  value={regionOnly ? 'region' : 'all'}
-                  disabled={progress !== undefined}
-                  onChange={(e) => setRegionOnly(e.target.value === 'region')}
-                >
-                  <option value="all">전체 시퀀스</option>
-                  <option value="region">I/O 선택 구간</option>
-                </select>
-              </label>
-            )}
-            {format !== 'wav' && (
-              <label>
-                해상도
-                <select
-                  aria-label="해상도"
-                  value={size}
-                  disabled={progress !== undefined}
-                  onChange={(e) => setSize(+e.target.value)}
-                >
-                  {[2160, 1080, 720].map((n) => (
-                    <option key={n} value={n}>
-                      {fitAspect(p.ratio, n).join(' × ')}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            {format === 'png' ? (
-              <div>
-                현재 프레임<span>{tc(frame)}</span>
-              </div>
-            ) : (
-              <div>
-                재생 시간<span>{tc(exportFrames)} · 30 fps</span>
-              </div>
-            )}
-            {format === 'wav' ? (
-              <>
-                <div>
-                  오디오<span>PCM 24비트 · 48kHz 스테레오</span>
-                </div>
-                <div>
-                  예상 용량<span>{((44 + exportFrames * 9600) / 1e6).toFixed(2)} MB</span>
-                </div>
-              </>
-            ) : (
-              format === 'mp4' && (
-                <>
-                  <div>
-                    비디오<span>MP4 · H.264 · {size === 2160 ? '40' : size === 1080 ? '12' : '6'} Mbps</span>
-                  </div>
-                  <div>
-                    예상 용량
-                    <span>
-                      약{' '}
-                      {Math.max(
-                        0.1,
-                        ((exportFrames / 30) * ((size === 2160 ? 40 : size === 1080 ? 12 : 6) + 0.192)) / 8,
-                      ).toFixed(1)}{' '}
-                      MB
-                    </span>
-                  </div>
-                </>
-              )
-            )}
-          </div>
-          {format !== 'png' && (
-            <label className="check-export">
-              <input
-                type="checkbox"
-                checked={checkAudio}
-                disabled={progress !== undefined}
-                onChange={(e) => setCheckAudio(e.target.checked)}
-              />
-              <span>출력 후 음량 검수</span>
-              <small>LUFS · 트루 피크</small>
-            </label>
-          )}
-          {format !== 'png' && ((format === 'mp4' && size === 2160) || exportFrames > 30 * 300) && (
-            <p className="export-hint">
-              긴 영상은 디스크에 바로 쓰면 메모리를 아낄 수 있습니다. 4K 지원 여부는 기기의 인코더에 따라
-              달라집니다.
-            </p>
-          )}
-          {progress === undefined ? (
-            <>
-              <button className="primary wide" onClick={() => render()}>
-                <Download />
-                {format.toUpperCase()}로 저장
-              </button>
-              {'showSaveFilePicker' in window && (
-                <button className="secondary wide" onClick={saveToDisk}>
-                  폴더 지정 · 디스크에 바로 쓰기
-                </button>
-              )}
-            </>
-          ) : (
-            <>
-              <progress max={1} value={progress} />
-              <button className="secondary wide" onClick={cancel}>
-                내보내기 취소 · {Math.round(progress * 100)}%
-              </button>
-            </>
-          )}
-          {toast && <p role="alert">{toast}</p>}
-        </Modal>
+        />
       )}
       {dropping && (
         <div className="dropping" onDragLeave={() => setDropping('')}>

@@ -39,6 +39,15 @@ export function viewRequest(text: string): Transport | undefined {
     return { type: 'prepare_sample', sample: 'studio' }
   if (line === '여행필름샘플열기') return { type: 'prepare_sample', sample: 'travel' }
   if (line === '세로버전비교') return { type: 'compare_vertical' }
+  if (/^(?:구간)?(?:언어|자막트랙)별(?:MP4)?(?:일괄)?내보내기(?:준비)?$/i.test(line)) {
+    return {
+      type: 'prepare_export',
+      format: 'mp4',
+      size: 1080,
+      useRange: line.startsWith('구간'),
+      editions: 'all',
+    }
+  }
   const out = line.match(/^(구간)?(MP4|WAV|PNG)내보내기(?:준비)?$/i)
   if (out)
     return {
@@ -112,6 +121,14 @@ export function describeView(c: Transport, p: Project, head: number): string {
         (c.format ?? 'mp4').toUpperCase(),
         c.format === 'wav' ? '오디오' : c.size + 'p',
         c.useRange ? '선택 구간' : '전체',
+        ...(c.editions
+          ? [
+              'ZIP',
+              c.editions === 'all'
+                ? '숨긴 트랙 포함 · 언어별'
+                : c.editions.map((v) => (v === 'clean' ? '현재 자막 제외' : v)).join(', '),
+            ]
+          : []),
         ...(c.checkAudio ? ['음량 검수'] : []),
       ].join(' · ')
   }
