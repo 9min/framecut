@@ -67,6 +67,7 @@ const jobs = group.length
       'bitrate',
       'pitch',
       'audio-plan',
+      'audio-levels',
       'loudness',
       'postflight',
       'queue',

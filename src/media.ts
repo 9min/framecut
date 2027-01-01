@@ -15,7 +15,7 @@ import { pictureTime, sampleMargin } from './retime.ts'
 import { timedAudio, type PitchBuffer } from './speed-audio.ts'
 export { inspect } from './inspect-file.ts'
 import { ImageCache, type Drawable } from './stills.ts'
-import { fadeLevel } from './fades.ts'
+import { fillLevels } from './audio-levels.ts'
 import { pose } from './motion.ts'
 import type { Input, AudioSampleSink, VideoSampleSink, AudioSample, VideoSample } from 'mediabunny'
 import { at, clamp, duration, FPS, SR, SPF, stop, type Asset, type Clip, type Project } from './model.ts'
@@ -704,6 +704,7 @@ export async function* mix(
 ) {
   const readers = new Map<string, Reader>()
   const cache = new Map<string, PitchBuffer>()
+  let gains: Float64Array | undefined
   let levels: SequenceLevels | undefined
   let left = new Float32Array(0),
     right = new Float32Array(0)
@@ -713,7 +714,13 @@ export async function* mix(
         n = (next - f) * SPF
       const samples = new Float32Array(n * 2)
       for (const { clip: c, asset, gain, level: node } of plan.block(f, next)) {
-        const envelope = node ? (levels ??= new SequenceLevels()).block(node, f, n) : undefined
+        let envelope = node ? (levels ??= new SequenceLevels()).block(node, f, n) : undefined
+        const source = f - c.start + c.offset
+        if (c.volume || (c.fadeIn && source < c.fadeIn.b) || (c.fadeOut && source + next - f > c.fadeOut.a)) {
+          gains ??= new Float64Array(6 * SPF)
+          fillLevels(gains, c, source, n, envelope)
+          envelope = gains
+        }
         if (c.clock) {
           const src = await bank.get(asset)
           await timedAudio(c, src.audio!, src.origin, f, next, samples, gain, cache, envelope)
@@ -730,7 +737,6 @@ export async function* mix(
           }
           readers.set(c.id, r)
         }
-        const animated = c.volume || c.fadeIn || c.fadeOut
         const cut = Math.min(next, stop(c)) * SPF
         for (;;) {
           const a: AudioSample | void = r.sample || (await r.it.next()).value
@@ -754,9 +760,7 @@ export async function* mix(
             const native = a.sampleRate === SR
             for (let i = lo; i < hi; i++) {
               const dest = (i - f * SPF) * 2
-              const level =
-                (animated ? fadeLevel(c, i / SPF - c.start + c.offset) : 1) *
-                (envelope ? envelope[i - f * SPF] : 1)
+              const level = envelope ? envelope[i - f * SPF] : 1
               if (native) {
                 samples[dest] += gain[0] * level * left[i - begin]
                 samples[dest + 1] += gain[1] * level * other[i - begin]

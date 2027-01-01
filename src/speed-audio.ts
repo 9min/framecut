@@ -2,7 +2,6 @@ import type { AudioSampleSink } from 'mediabunny'
 import { SR, SPF, type Clip } from './model.ts'
 import { stretchRange, stretch } from './stretch.ts'
 import { sourceTime } from './retime.ts'
-import { fadeLevel } from './fades.ts'
 
 export type PitchBuffer = { start: number; samples: Float32Array }
 // A single ascending PCM read works for reverse playback too.
@@ -21,7 +20,6 @@ export async function timedAudio(
     last = Math.min(end, c.start + c.len)
   const a = c.offset + first - c.start,
     b = a + last - first
-  const withGain = c.volume || c.fadeIn || c.fadeOut
   if (c.clock!.preservePitch && (c.clock!.from !== 100 || c.clock!.to !== 100)) {
     for (let pos = a * SPF; pos < b * SPF;) {
       const start = Math.floor(pos / SR) * SR
@@ -36,7 +34,7 @@ export async function timedAudio(
       const end = Math.min(b * SPF, start + pcm.length / 2)
       for (; pos < end; pos++) {
         const index = ((first - from) * SPF + pos - a * SPF) * 2
-        const level = (withGain ? fadeLevel(c, pos / SPF) : 1) * (envelope ? envelope[index / 2] : 1)
+        const level = envelope ? envelope[index / 2] : 1
         out[index] += pcm[(pos - start) * 2] * gain[0] * level
         out[index + 1] += pcm[(pos - start) * 2 + 1] * gain[1] * level
       }
@@ -53,7 +51,7 @@ export async function timedAudio(
     const t = a + i / SPF
     const x = Math.max(0, sourceTime(c, t) * SPF - begin - (reverse ? 1 : 0)),
       j = Math.floor(x)
-    const level = (withGain ? fadeLevel(c, t) : 1) * (envelope ? envelope[(first - from) * SPF + i] : 1)
+    const level = envelope ? envelope[(first - from) * SPF + i] : 1
     for (let ch = 0; ch < 2; ch++) {
       const v = pcm[j * 2 + ch]
       out[((first - from) * SPF + i) * 2 + ch] +=

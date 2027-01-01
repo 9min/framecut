@@ -1,5 +1,5 @@
-import { fadeLevel } from './fades.ts'
-import { SPF, type Clip } from './model.ts'
+import { fillLevels } from './audio-levels.ts'
+import type { Clip } from './model.ts'
 
 // A sequence clip's envelopes run on its source clock. base is the root timeline
 // frame at which frame zero of that source would play, even when it was trimmed.
@@ -25,9 +25,7 @@ export class SequenceLevels {
     const index = this.cache.size
     let samples = this.pool[index]
     if (!samples || samples.length < length) samples = this.pool[index] = new Float64Array(length)
-    const start = frame - node.base
-    for (let i = 0; i < length; i++)
-      samples[i] = fadeLevel(node.clip, start + i / SPF) * (outer ? outer[i] : 1)
+    fillLevels(samples, node.clip, frame - node.base, length, outer)
     this.cache.set(node, samples)
     return samples
   }

@@ -24,6 +24,7 @@ const total = (key) => results.reduce((s, r) => s + r[key], 0)
 const pairs = proxy.before.samples.map((ms, i) => [ms, proxy.after.samples[i]])
 const max = Math.ceil(Math.max(...pairs.flat()) / 50) * 50
 const labels = {
+  'audio-levels': '48kHz 음량 키 230만 샘플의 직접 계산과 블록 처리 대조',
   crossfade: '두 트랙의 교차 페이드 · WAV, MP4의 좌우 레벨과 전력 합, 선택과 취소, 채팅',
   'fade-shapes': '오디오 페이드 곡선 선택과 복원, 분할 후 WAV의 타이밍과 레벨 비교',
   'mcp-pages': '9,000컷과 135,000마커를 MCP로 나눠 읽고 미리보기와 승인, 오래된 페이지 거절 확인',
