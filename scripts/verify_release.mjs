@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { preview } from 'vite'
+import { referenceLoudness } from './measure-output.mjs'
 
 const run = process.argv[2]
 if (!run || !/^[\w-]+$/.test(run)) throw Error('검사할 회차를 지정하세요.')
@@ -186,12 +187,40 @@ try {
     await page.keyboard.press('Escape')
     await report.waitFor({ state: 'hidden' })
   }
+  const exportsChecked = []
+  if (suite.some((t) => t.name === 'postflight')) {
+    for (const ext of ['wav', 'mp4']) {
+      await press('내보내기')
+      if (ext === 'wav') await press('WAV 오디오')
+      const option = page.getByLabel('출력 후 음량 검수')
+      assert.ok(!(await option.isChecked()))
+      await option.check()
+      const target = join(files, 'dolomiti.' + ext)
+      const job = page.waitForEvent('download', { timeout: 95000 })
+      await press(ext.toUpperCase() + '로 저장')
+      await (await job).saveAs(target)
+      const value = async (key) =>
+        parseFloat((await page.locator('[data-output="' + key + '"]').innerText()).replace('−', '-'))
+      const measured = { integrated: await value('integrated'), peak: await value('peak') }
+      const ff = referenceLoudness(target)
+      const samples = Number(await page.locator('[data-samples]').getAttribute('data-samples'))
+      const summary = { ext, measured, ff, samples }
+      console.log('Dolomiti', summary)
+      assert.ok(Math.abs(measured.integrated - ff.integrated) <= 0.11, JSON.stringify(summary))
+      assert.ok(Math.abs(measured.peak - ff.peak) <= 0.25, JSON.stringify(summary))
+      assert.ok(samples >= 30 * 48000 && samples <= 30.08 * 48000)
+      await page.locator('dialog').screenshot({ path: join(root, 'review-' + ext + '.png') })
+      await press('편집기로 돌아가기')
+      exportsChecked.push(summary)
+    }
+  }
   assert.deepEqual(remote, [])
   assert.deepEqual(errors, [])
   const result = {
     run,
     reportSeries: full.results.length,
     reportLinks: links.length,
+    exportsChecked,
     passed: suite.length,
     staticProject: 'Dolomiti',
     frame,

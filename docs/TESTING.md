@@ -55,7 +55,7 @@ BASE_RUN=before RUN=after node tests/retention.mjs
 
 ## ZIP과 결과 검수
 
-전체 검사와 성능 보고서를 마친 동일 회차에서 다음 명령을 실행합니다. Python 3과 Chrome을 사용합니다. 소스 ZIP, 정적 웹 ZIP과 결과 보고서 ZIP을 만듭니다. `Framecut-report.zip`은 폴더째 압축을 풀고 `performance.html`을 열면 동영상 및 음량 비교를 포함한 결과를 볼 수 있습니다. 검수 스크립트는 5197·5198번 포트에 임시 로컬 서버를 열어 구간 편집 영상 두 개의 같은 4초 지점과 성능 그래프의 세 회차를 확인합니다. 웹 ZIP에서는 예제 프로젝트를 복원하고 다시 열어 재생합니다. 검사 후 임시 서버와 압축을 푼 검사 사본을 정리합니다.
+전체 검사와 성능 보고서를 마친 동일 회차에서 다음 명령을 실행합니다. Python 3, Chrome과 FFmpeg를 사용합니다. 소스 ZIP, 정적 웹 ZIP과 결과 보고서 ZIP을 만듭니다. `Framecut-report.zip`은 폴더째 압축을 풀고 `performance.html`을 열면 동영상 및 음량 비교를 포함한 결과를 볼 수 있습니다. 검수 스크립트는 5197·5198번 포트에 임시 로컬 서버를 열어 구간 편집 영상 두 개의 같은 4초 지점과 성능 그래프의 세 회차를 확인합니다. 웹 ZIP에서는 예제 프로젝트를 복원하고 다시 열어 재생합니다. 전체 검사에 `postflight`가 포함되면 복원한 30초 필름을 WAV와 MP4로 다시 내보냅니다. 검수 창의 통합 음량과 트루 피크를 FFmpeg 결과와 대조하고 `release.json`에 기록합니다. 검사 후 임시 서버와 압축을 푼 검사 사본을 정리합니다.
 
 ```sh
 python3 scripts/package_release.py local
@@ -74,6 +74,7 @@ node scripts/verify_release.mjs local
 | 트랙별 구간 편집과 두 MP4의 프레임 번호, 독립 오디오 비교 | `RUN=zone npm run test:browser -- zone` |
 | 구간 반복, 실시간 트림과 실제 출력 직전 음향 | `RUN=continuous npm run test:browser -- loop live-edit` |
 | 분리 음원 싱크·재결합, 리플·삽입 동기화 | `RUN=sync npm run test:browser -- pair sync` |
+| 출력 MP4·WAV 재분석, FFmpeg 대조, 오디오 트랙 없는 영상과 직접 쓰기 | `RUN=delivery npm run test:browser -- postflight` |
 | 2배속과 음높이 보정, 통합 음량과 트루 피크 | `RUN=mix npm run test:browser -- pitch loudness` |
 | 8트랙·4,096클립 게인과 처리 대상 검색 | `RUN=plan npm run test:browser -- audio-plan` |
 | 게인, 페이드, 정규화, 덕킹과 내장 음향 분리 | `RUN=sound npm run test:browser -- detach normalize volume duck mixer fades` |
