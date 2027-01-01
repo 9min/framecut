@@ -199,6 +199,7 @@ claude mcp add --transport stdio framecut -- "$(command -v node)" "$PWD/scripts/
 | `editor_analyze`에서 `audioSync` | 영상 `clipId`와 `analysis`에 `{"type":"audioSync","audioId":"녹음 클립 ID","fit":true,"muteCamera":true,"link":true}`를 전달합니다. `frame`은 분석할 시퀀스 시각입니다. 세 옵션은 기본적으로 꺼져 있습니다. `syncRecording` 제안에는 프레임 차이 `delta`가 들어갑니다. 양수는 같은 소리가 녹음 원본에서 그만큼 늦은 경우입니다. `edit_apply`는 사용자 승인을 거칩니다. 원본 파형은 로컬에 남습니다. |
 | `editor_analyze`에서 `cameraSync` | 선택한 기준 영상의 `clipId`와 `analysis`의 `camera` 번호(2~4)를 전달합니다. `frame`으로 분석할 시퀀스 위치를 지정할 수 있습니다. `alignment.delta`에 추천 프레임 차이, `score`에 상관도, `overlap`에 비교한 프레임 수가 들어갑니다. |
 | `change`로 색 보정 | `patch`에 `{"temperature":25,"tint":-8,"exposure":0.3,"highlights":-20,"shadows":12}`처럼 필요한 값만 넣습니다. `exposure`는 −4~4 EV, 나머지는 −100~100입니다. 기본값은 0입니다. |
+| `grade`로 다각형 적용 | `patch`에 `{"polygon":[{"x":10,"y":80},{"x":50,"y":10},{"x":90,"y":80}]}`을 지정합니다. 자른 영역의 왼쪽 위를 (0, 0), 오른쪽 아래를 (100, 100)으로 봅니다. 서로 다른 점 3~64개를 순서대로 주고 첫 점은 반복하지 않습니다. `{"polygon":null}`로 해제합니다. `editor_transport`의 `control`에 `{"type":"open_panel","name":"polygon"}`을 주면 편집 창을 엽니다. |
 | `grade`로 경계 보정 | `patch`에 `{"matte":"ellipse","invertMask":true,"feather":36}`을 넣으면 타원 바깥쪽에 적용합니다. 페더는 0~108 사이의 정수입니다. 빠른 명령은 `마스크 반전 켜기`, `마스크 반전 끄기`, `마스크 페더 24`입니다. |
 | `grade`로 모자이크 | `patch`에 `{"pixelSize":36}`을 넣고 적용합니다. 4~216 사이 정수, 해제는 `null`입니다. 빠른 명령은 `모자이크 72`, `모자이크 끄기`입니다. |
 | `adjustment` | `a`부터 `b` 직전까지 적용합니다. `preset`은 `neutral`, `mono`, `soft`, `vivid` 중 하나입니다. `opacity`는 0~100, `lane`을 생략하면 위쪽 영상 트랙에 배치합니다. |

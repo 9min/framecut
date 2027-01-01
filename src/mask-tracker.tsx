@@ -417,7 +417,7 @@ function Editor({ p, layer: c, files, head, input, apply }: Props & { input: Pro
             {replace && (
               <label className="mask-replace">
                 <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
-                기존 모션 키·회전·크기 교체
+                기존 모션 키·회전·크기{c.grade?.polygon ? '·다각형 영역' : ''} 교체
               </label>
             )}
           </fieldset>

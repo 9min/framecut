@@ -7,6 +7,8 @@ type Mask = { image: OffscreenCanvas; x: number; y: number }
 // Rasterize in local clip coordinates. A pan, roll or tracked position only
 // moves the cached alpha mask. Never blur the footage or read its pixels back.
 export class SoftMask {
+  private outlines = new WeakMap<NonNullable<Grade['polygon']>, number>()
+  private serial = 0
   private masks = new Map<string, Mask>()
   private surface = new OffscreenCanvas(1, 1)
   private context = this.surface.getContext('2d')!
@@ -24,7 +26,19 @@ export class SoftMask {
   }
   private raster(g: Grade, w: number, h: number) {
     const r = g.crop
-    const key = [w, h, g.feather, g.matte, r?.left, r?.top, r?.right, r?.bottom].join('/')
+    // Immutable polygon paths share the cached raster across motion frames.
+    if (g.polygon && !this.outlines.has(g.polygon)) this.outlines.set(g.polygon, ++this.serial)
+    const key = [
+      w,
+      h,
+      g.feather,
+      g.matte,
+      g.polygon && this.outlines.get(g.polygon),
+      r?.left,
+      r?.top,
+      r?.right,
+      r?.bottom,
+    ].join('/')
     const hit = this.masks.get(key)
     if (hit) {
       this.masks.delete(key)

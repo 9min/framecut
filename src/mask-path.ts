@@ -60,12 +60,13 @@ export function maskRegion(c: Clip, frame: number): MaskRegion {
   }
 }
 export function maskReplacement(c: Clip) {
-  return !!c.motion?.length || c.angle !== 0 || c.scale !== 100
+  return !!c.grade?.polygon || !!c.motion?.length || c.angle !== 0 || c.scale !== 100
 }
 
 export function applyPath(c: Clip, a: MaskPath): Partial<Clip> {
   if (!c.adjustment) throw Error('마스크 경로는 조정 레이어에서 사용하세요.')
-  if (maskReplacement(c) && !a.replace) throw Error('기존 모션과 회전·크기를 교체할지 확인하세요.')
+  if (maskReplacement(c) && !a.replace)
+    throw Error('기존 모션과 회전·크기, 다각형 영역을 교체할지 확인하세요.')
   if (
     ![a.width, a.height].every((v) => v >= 2 && v <= 100) ||
     !['ellipse', 'round', 'none'].includes(a.shape) ||
@@ -79,6 +80,7 @@ export function applyPath(c: Clip, a: MaskPath): Partial<Clip> {
     ...c.grade,
     ...(a.pixelSize !== undefined ? { pixelSize: a.pixelSize } : {}),
     matte: a.shape,
+    polygon: undefined,
     crop: { left: padX, right: padX, top: padY, bottom: padY },
   }
   let previous = c.start - 1

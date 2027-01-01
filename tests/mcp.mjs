@@ -255,6 +255,25 @@ try {
   })
   assert.match(layer.changes[0], /조정 레이어 추가 · V2.*흑백 75%/)
   assert.equal(layer.framesAfter, 600)
+  const polygon = [
+    { x: 10, y: 90 },
+    { x: 50, y: 15 },
+    { x: 90, y: 90 },
+  ]
+  const shape = await invoke('edit_preview', {
+    ...scope,
+    operations: [{ type: 'grade', id: ctx.clips[0].id, patch: { polygon, feather: 17 } }],
+  })
+  assert.match(shape.changes[0], /다각형 마스크 3점/)
+  assert.deepEqual(shape.result.clips[0].grade.polygon, polygon)
+  await invoke(
+    'edit_preview',
+    {
+      ...scope,
+      operations: [{ type: 'grade', id: ctx.clips[0].id, patch: { polygon: [...polygon, polygon[0]] } }],
+    },
+    true,
+  )
   const sequence = {
     type: 'multicam',
     id: ctx.clips[0].id,

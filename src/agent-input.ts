@@ -112,6 +112,11 @@ export const agentInput = z.strictObject({
             feather: scalar.optional(),
             invertMask: z.boolean().optional(),
             matte: z.string().optional(),
+            polygon: z
+              .array(z.object({ x: scalar, y: scalar }))
+              .min(3)
+              .max(64)
+              .optional(),
             chroma: z.object({ color: z.string(), tolerance: scalar, softness: scalar }).optional(),
             crop: z.object({ left: scalar, right: scalar, top: scalar, bottom: scalar }).optional(),
           })

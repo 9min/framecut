@@ -16,7 +16,13 @@ export function maskOutline(ctx: Context, g: Grade, w: number, h: number) {
     width = w * (1 - (left + right) / 100),
     height = h * (1 - (top + bottom) / 100)
   ctx.beginPath()
-  if (g.matte === 'ellipse')
+  if (g.polygon) {
+    const points = g.polygon
+    ctx.moveTo(x + (width * points[0].x) / 100, y + (height * points[0].y) / 100)
+    for (let i = 1; i < points.length; i++)
+      ctx.lineTo(x + (width * points[i].x) / 100, y + (height * points[i].y) / 100)
+    ctx.closePath()
+  } else if (g.matte === 'ellipse')
     ctx.ellipse(x + width / 2, y + height / 2, width / 2, height / 2, 0, 0, Math.PI * 2)
   else if (g.matte === 'round') ctx.roundRect(x, y, width, height, Math.min(w, h) * 0.1)
   else ctx.rect(x, y, width, height)

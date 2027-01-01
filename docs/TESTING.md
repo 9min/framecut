@@ -121,6 +121,7 @@ node scripts/verify_release.mjs local
 | 두 장면의 색 맞추기, 밝은 영역 보호, 390px 화면, 작업 취소와 정적 빌드 복구 | `npm run build && RUN=match npm run test:browser -- match-color match-build mcp` |
 | 회색 표본, 보정 전후, 잘린 신호 판별·레이어·명령·좁은 화면 | `RUN=neutral npm run test:browser -- balance mcp` |
 | SDR 5개 항목, CPU와 WebGL 2, LUT·조정 레이어·중첩·MP4 150장 대조 | `RUN=tone npm run test:browser -- tone color-engine mcp` |
+| 다각형 그리기·점 이동·반전·페더·작은 창, 복원 후 MP4의 60프레임과 MCP | `RUN=outline npm run test:browser -- polygon soft-mask track-mask mcp` |
 | 보정 전후·중첩·MP4 픽셀 대조, 크로마 키·마스크·모자이크 유지 | `RUN=color npm run test:browser -- preview-color grade mosaic mcp` |
 | 비교 화면 세 방식의 표시 픽셀·분할선 조작·해상도 전환·출력 600장 확인 | `RUN=compare npm run test:browser -- reference mcp` |
 | 영상 스코프 네 종류, 좁은 창, 작업 스레드 종료와 배포용 파일 복구 | `npm run build && RUN=scope npm run test:browser -- scopes mcp` |

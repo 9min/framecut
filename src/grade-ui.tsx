@@ -1,9 +1,19 @@
 import { useRef, useState } from 'react'
-import { Upload, RotateCcw } from 'lucide-react'
+import { Upload, RotateCcw, Pentagon } from 'lucide-react'
 import { parseCube, type Grade, type GradeEdit } from './grade.ts'
 import type { Project, Clip } from './model.ts'
 import { NumberBox, Icon } from './ui.tsx'
-export function GradeFields({ p, c, dispatch }: { p: Project; c: Clip; dispatch: (a: GradeEdit) => void }) {
+export function GradeFields({
+  p,
+  c,
+  dispatch,
+  polygon,
+}: {
+  p: Project
+  c: Clip
+  dispatch: (a: GradeEdit) => void
+  polygon: () => void
+}) {
   const file = useRef<HTMLInputElement>(null)
   const [error, report] = useState('')
   const g = c.grade || {},
@@ -167,14 +177,26 @@ export function GradeFields({ p, c, dispatch }: { p: Project; c: Clip; dispatch:
           <span>마스크</span>
           <select
             aria-label="마스크 모양"
-            value={g.matte ?? 'none'}
-            onChange={(e) => patch({ matte: e.target.value as Grade['matte'] })}
+            value={g.polygon ? 'polygon' : (g.matte ?? 'none')}
+            onChange={(e) =>
+              e.target.value === 'polygon' ? polygon() : patch({ matte: e.target.value as Grade['matte'] })
+            }
           >
             <option value="none">{Object.values(crop).some(Boolean) ? '사각형' : '없음'}</option>
             <option value="ellipse">타원</option>
             <option value="round">둥근 사각형</option>
+            <option value="polygon">다각형</option>
           </select>
         </div>
+        <button
+          className="secondary wide"
+          disabled={!!p.locks[c.lane] || !!p.muted[c.lane] || c.disabled}
+          onClick={polygon}
+          aria-label="다각형 마스크 편집"
+        >
+          <Pentagon size={14} />
+          {g.polygon ? '다각형 편집 · ' + g.polygon.length + '점' : '다각형 마스크 그리기'}
+        </button>
         <div className="mask-edge">
           <label>
             <input

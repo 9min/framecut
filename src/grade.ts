@@ -1,3 +1,4 @@
+import { polygonIssue, type Vertex } from './polygon.ts'
 import { isVideo } from './tracks.ts'
 import type { Project, Clip } from './model.ts'
 
@@ -9,6 +10,7 @@ export type Grade = {
   feather?: number
   invertMask?: boolean
   matte?: 'ellipse' | 'round' | 'none'
+  polygon?: Vertex[]
   crop?: { left: number; right: number; top: number; bottom: number }
   chroma?: { color: string; tolerance: number; softness: number }
 }
@@ -83,6 +85,11 @@ export function checkGrade(c: Clip, ids: Set<string>) {
     (g.matte !== undefined && !['none', 'ellipse', 'round'].includes(g.matte))
   )
     throw Error('영상 효과 값을 확인하세요.')
+  if (g.polygon !== undefined) {
+    const issue = polygonIssue(g.polygon)
+    if (issue) throw Error(issue)
+    if (g.matte && g.matte !== 'none') throw Error('마스크 모양을 하나만 선택하세요.')
+  }
   const k = g.chroma,
     r = g.crop
   if (k && (!/^#[\da-f]{6}$/i.test(k.color) || !valid(k.tolerance) || !valid(k.softness)))
@@ -111,9 +118,22 @@ export function grading(p: Project, c: Clip, a: GradeEdit) {
       if (v == null) delete grade[k as keyof Grade]
       else Object.assign(grade, { [k]: v })
     }
+    if (a.patch.polygon) {
+      if (a.patch.matte && a.patch.matte !== 'none') throw Error('마스크 모양을 하나만 선택하세요.')
+      delete grade.matte
+    } else if (a.patch.matte !== undefined) delete grade.polygon
+    if (
+      !grade.polygon &&
+      (!grade.matte || grade.matte === 'none') &&
+      !Object.values(grade.crop ?? {}).some(Boolean) &&
+      (a.patch.polygon === null || a.patch.matte !== undefined) &&
+      !a.patch.invertMask
+    )
+      delete grade.invertMask
     // Inverting an uncropped rectangle would hide the entire frame.
     if (
       a.patch.invertMask &&
+      !grade.polygon &&
       a.patch.matte === undefined &&
       (!grade.matte || grade.matte === 'none') &&
       !Object.values(grade.crop ?? {}).some(Boolean)

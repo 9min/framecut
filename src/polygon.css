@@ -1,0 +1,130 @@
+dialog:has(.poly-edit) {
+  width: min(940px, 96vw);
+}
+.poly-edit {
+  font-size: 13px;
+  word-break: keep-all;
+}
+.poly-head,
+.poly-scrub,
+.poly-options,
+.poly-options > div,
+.poly-options label,
+.poly-edit footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.poly-head {
+  margin: 0 0 10px;
+}
+.poly-head > span {
+  margin-right: auto;
+  white-space: nowrap;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #b2bfc8;
+}
+.poly-head button {
+  flex: none;
+}
+.poly-head button[aria-pressed='true'] {
+  background: #18483d;
+  color: var(--mint);
+}
+.poly-stage {
+  margin: auto;
+  position: relative;
+  overflow: hidden;
+  background: #080a0d;
+  border-radius: 5px;
+}
+.poly-stage canvas,
+.poly-stage svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  position: absolute;
+  inset: 0;
+}
+.poly-stage svg {
+  cursor: crosshair;
+  touch-action: none;
+  outline-offset: -2px;
+}
+.poly-stage small {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  color: #fff;
+  background: #181d21c9;
+  padding: 4px 8px;
+  border-radius: 5px;
+}
+.poly-stage circle[data-point]:hover {
+  stroke: #fff;
+  stroke-width: 2px;
+}
+.poly-scrub {
+  margin: 10px 0;
+  color: var(--mint);
+  font-variant-numeric: tabular-nums;
+}
+.poly-scrub input {
+  flex: 1;
+  min-width: 30px;
+}
+.poly-options {
+  background: #161a1f;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.poly-options > div {
+  gap: 7px;
+  white-space: nowrap;
+}
+.poly-options svg,
+.poly-options b {
+  color: var(--mint);
+}
+.poly-options .number {
+  width: auto;
+  gap: 4px;
+}
+.poly-options .number input {
+  width: 63px;
+}
+.poly-tip {
+  color: #b6beca;
+  line-height: 1.6;
+  min-height: 1.6em;
+  margin: 12px 0;
+  font-size: 12px;
+}
+.poly-edit footer button:first-child {
+  margin-right: auto;
+}
+@media (max-width: 600px) {
+  .poly-options {
+    padding: 8px;
+  }
+  .poly-edit footer {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .poly-head,
+  .poly-options > div {
+    gap: 4px;
+  }
+  .poly-stage circle[data-point] {
+    r: 18px;
+    stroke-width: 20px;
+  }
+  .poly-stage circle:not([data-point]) {
+    stroke-width: 2px;
+  }
+}

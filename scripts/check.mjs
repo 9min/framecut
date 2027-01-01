@@ -106,6 +106,7 @@ const jobs = group.length
       'mosaic',
       'track-mask',
       'soft-mask',
+      'polygon',
       'adjustment',
       'sequence',
       'nested-transition',

@@ -33,6 +33,7 @@ import {
   MatchColorDialog,
   BalanceDialog,
   MaskTracker,
+  PolygonPanel,
   RecordingDialog,
   DeliveryReview,
   FrameNotes,
@@ -1118,7 +1119,7 @@ function App({ s }: { s: Session }) {
           throw Error('영상을 선택하세요.')
         if (control.name === 'cameraAudio' && !item?.rig) throw Error('멀티캠을 적용한 컷을 선택하세요.')
         if (
-          (control.name === 'whiteBalance' || control.name === 'matchColor') &&
+          (control.name === 'whiteBalance' || control.name === 'polygon' || control.name === 'matchColor') &&
           (!item || !isVideo(item.lane) || p.locks[item.lane] || item.disabled || p.muted[item.lane])
         )
           throw Error('보이는 영상이나 조정 레이어를 선택하세요.')
@@ -1787,6 +1788,7 @@ function App({ s }: { s: Session }) {
               presets={() => open('colorPresets')}
               balance={() => open('whiteBalance')}
               trackMask={() => open('mask')}
+              polygon={() => open('polygon')}
               duck={() => open('duck')}
               normalize={() => open('normalize')}
               copy={() => copySelected(false)}
@@ -1975,6 +1977,19 @@ function App({ s }: { s: Session }) {
           close={() => setModal('')}
           apply={(part, f) => {
             if (act({ type: 'change', id: item.id, patch: part }, item.id, f)) setModal('')
+          }}
+        />
+      )}
+      {modal === 'polygon' && item && isVideo(item.lane) && (
+        <PolygonPanel
+          key={revision}
+          p={project}
+          c={item}
+          head={head}
+          files={s.files}
+          close={() => setModal('')}
+          apply={(op, f) => {
+            if (act(op, item.id, f)) setModal('')
           }}
         />
       )}

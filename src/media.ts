@@ -225,7 +225,7 @@ function paint(ctx: Context, c: Clip, bank: Bank, p: Project, sample?: Drawable 
     const s = Math.min(w / sample.displayWidth, h / sample.displayHeight)
     const vw = sample.displayWidth * s,
       vh = sample.displayHeight * s
-    if (!soft && g && (g.crop || (g.matte && g.matte !== 'none'))) clipShape(ctx, g, vw, vh)
+    if (!soft && g && (g.polygon || g.crop || (g.matte && g.matte !== 'none'))) clipShape(ctx, g, vw, vh)
     if (g?.chroma || hasLook || tone) {
       const factor = Math.min(sample.displayWidth / vw, Math.max(1, c.scale / 100))
       const canvas = (bank.colors ??= new ColorPipeline()).filter(

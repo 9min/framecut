@@ -405,6 +405,18 @@ export function parseCommands(
                   ? ['audio', 'volume', 'fades']
                   : ['grade'],
       }
+    } else if (/^다각형 마스크\s+/.test(s)) {
+      if (!selected) throw Error('영상이나 조정 레이어를 선택하세요.')
+      const polygon = s
+        .replace(/^다각형 마스크\s+/, '')
+        .trim()
+        .split(/\s+/)
+        .map((token) => {
+          const pair = token.match(/^(\d+(?:\.\d+)?),(\d+(?:\.\d+)?)$/)
+          if (!pair) throw Error('좌표는 20,70처럼 쉼표로 구분하고 점을 띄어 쓰세요.')
+          return { x: Number(pair[1]), y: Number(pair[2]) }
+        })
+      op = { type: 'grade', id: selected.id, patch: { polygon } }
     } else if (/^마스크 (?:반전(?: 켜기| 끄기| 해제)?|페더 (?:\d{1,3}|끄기|해제))$/.test(s)) {
       if (!selected) throw Error('영상이나 조정 레이어를 선택하세요.')
       const g = selected.grade

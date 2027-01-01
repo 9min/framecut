@@ -18,6 +18,7 @@ const panels = {
   montage: '마커에 자동 배치',
   markerList: '마커 목록',
   mask: '마스크 추적',
+  polygon: '다각형 마스크',
   colorPresets: '색상 프리셋',
   matchColor: '색 맞추기',
   whiteBalance: '화이트 밸런스',
