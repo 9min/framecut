@@ -65,6 +65,16 @@ try {
   assert.equal(peak.operations[0].patch.gain, peak.peak.next)
   assert.ok(Math.abs(peak.peak.db - peak.peak.gain + peak.peak.next + 6) < 0.002)
   assert.equal((await invoke('editor_context')).revision, revision)
+  const master = await invoke('editor_loudness', { ...scope, measurement: { targetLufs: -26, ceiling: -2 } })
+  assert.ok(master.reading.integrated < 0 && master.reading.truePeak > master.reading.integrated)
+  assert.equal(master.operations.length, 1)
+  assert.equal(master.operations[0].bus, 'master')
+  assert.ok(master.suggestion.peak <= -2 + 1e-7)
+  const sample = await invoke('editor_loudness', { ...scope, measurement: { range: { a: 0, b: 30 } } })
+  assert.equal(sample.operations.length, 0)
+  assert.equal(sample.reading.blocks, 7)
+  await invoke('editor_loudness', { ...scope, measurement: { range: { a: 70, b: 10 } } }, true)
+  assert.equal((await invoke('editor_context')).revision, revision)
   const pitch = await invoke('edit_preview', {
     ...scope,
     operations: [{ type: 'speed', id: ctx.clips[0].id, from: 125, preservePitch: true }],

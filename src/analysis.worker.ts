@@ -2,7 +2,9 @@ import { duckEnvelope } from './duck.ts'
 import { isAudio } from './tracks.ts'
 import { samplePeak, reading, peakPlan, possible } from './normalize.ts'
 import { Bank, mix, frames, type Sources } from './media.ts'
-import { stop, SPF, type Project } from './model.ts'
+import { LoudnessMeter } from './loudness.ts'
+import { audioPlan } from './audio-plan.ts'
+import { stop, SPF, type Project, type Range } from './model.ts'
 import { silences } from './quick.ts'
 import type { Op, Analysis } from './commands.ts'
 
@@ -96,11 +98,33 @@ async function scenes(project: Project, bank: Bank, request: Extract<Analysis, {
   if (!ops.length) throw Error('이미 모든 장면에 마커가 있습니다.')
   return ops
 }
-self.onmessage = async ({ data }: { data: { project: Project; files: Sources; request: Analysis } }) => {
+self.onmessage = async ({
+  data,
+}: {
+  data: { project: Project; files: Sources; request: Analysis | { type: 'loudness'; range: Range } }
+}) => {
   const bank = new Bank()
   bank.files = data.files
   const { project, request } = data
   try {
+    if (request.type === 'loudness') {
+      const { a, b } = request.range
+      const meter = new LoudnessMeter()
+      const plan = audioPlan(project, a, b)
+      let done = 0,
+        updated = 0
+      if (plan.count)
+        for await (const { samples } of mix(project, bank, a, b, plan)) {
+          meter.push(samples)
+          done += samples.length / (2 * SPF)
+          if (performance.now() - updated > 75) {
+            self.postMessage({ progress: done / (b - a) })
+            updated = performance.now()
+          }
+        }
+      self.postMessage({ reading: meter.finish(request.range) })
+      return
+    }
     if (request.type === 'duck') {
       const [target, ...clips] = project.clips
       if (!possible(project, target)) throw Error('소리를 줄일 클립의 음소거와 잠금을 확인하세요.')

@@ -1,7 +1,8 @@
 import { controlClips, type DuckResult } from './duck.ts'
 import type { Channel } from './tracks.ts'
 import type { PeakResult } from './normalize.ts'
-import type { Project } from './model.ts'
+import { duration, stop, type Project, type Range } from './model.ts'
+import type { Reading } from './loudness.ts'
 import type { Sources } from './media.ts'
 import type { Op, Analysis } from './commands.ts'
 
@@ -79,8 +80,67 @@ export function analyze(
     looks: undefined,
     muted: {},
   }
+  return runAnalysis<{ ops: Op[]; peaks?: PeakResult[]; duck?: DuckResult }>(
+    project,
+    src,
+    request,
+    signal,
+    progress,
+  )
+}
+
+export function measureMaster(
+  p: Project,
+  files: Sources,
+  signal: AbortSignal,
+  span?: Range,
+  progress?: (n: number) => void,
+) {
+  const range = span ?? { a: 0, b: duration(p) }
+  if (
+    !Number.isSafeInteger(range.a) ||
+    !Number.isSafeInteger(range.b) ||
+    range.a < 0 ||
+    range.b > duration(p) ||
+    range.b <= range.a
+  )
+    throw Error('측정 구간을 확인하세요.')
+  const clips = p.clips.filter(
+    (c) =>
+      c.start < range.b &&
+      stop(c) > range.a &&
+      c.asset &&
+      !c.disabled &&
+      !c.muted &&
+      !p.muted[c.lane] &&
+      c.clock?.from !== 0,
+  )
+  const ids = new Set(clips.map((c) => c.asset))
+  const src: Sources = {}
+  const assets = p.assets
+    .filter((a) => a.hasSound && ids.has(a.id))
+    .map((a) => {
+      if (files[a.id]) src[a.id] = files[a.id]
+      return { ...a, poster: '', strip: '', peaks: undefined }
+    })
+  return runAnalysis<{ reading: Reading }>(
+    { ...p, clips, assets, looks: undefined },
+    src,
+    { type: 'loudness', range },
+    signal,
+    progress,
+  )
+}
+
+function runAnalysis<T>(
+  project: Project,
+  src: Sources,
+  request: Analysis | { type: 'loudness'; range: Range },
+  signal: AbortSignal,
+  progress?: (n: number) => void,
+) {
   signal.throwIfAborted()
-  return new Promise<{ ops: Op[]; peaks?: PeakResult[]; duck?: DuckResult }>((resolve, reject) => {
+  return new Promise<T>((resolve, reject) => {
     const w = new Worker(new URL('./analysis.worker.ts', import.meta.url), { type: 'module' })
     function close() {
       signal.removeEventListener('abort', cancel)
@@ -102,7 +162,7 @@ export function analyze(
       }
       close()
       if (data.error) reject(Error(data.error))
-      else resolve({ ops: data.ops, peaks: data.peaks, duck: data.duck })
+      else resolve(data)
     }
     try {
       w.postMessage({ project, files: src, request })

@@ -4,7 +4,9 @@ import { layout } from './tracks.ts'
 import { flat, type Strip, type MixerEdit } from './mixer.ts'
 import type { Monitor } from './playback.ts'
 import { Icon, Modal, NumberBox, fill } from './ui.tsx'
-import type { Project } from './model.ts'
+import type { Project, Range } from './model.ts'
+import type { Sources } from './media.ts'
+import { LoudnessPanel } from './loudness-ui.tsx'
 
 export function Meter({ engine, large = false }: { engine: Monitor; large?: boolean }) {
   const meter = useRef<HTMLDivElement>(null)
@@ -76,6 +78,7 @@ function Fader({
         type="range"
         min={min}
         max={max}
+        step={max === 12 ? 0.1 : 1}
         value={n}
         style={fill((100 * (n - min)) / (max - min))}
         onChange={(e) => set(+e.target.value)}
@@ -97,6 +100,9 @@ function Fader({
 }
 export function MixerPanel({
   p,
+  range,
+  files,
+  seek,
   engine,
   play,
   playing,
@@ -104,6 +110,9 @@ export function MixerPanel({
   close,
 }: {
   p: Project
+  range?: Range
+  files: Sources
+  seek: (frame: number) => void
   engine: Monitor
   play: () => void
   playing: boolean
@@ -166,9 +175,16 @@ export function MixerPanel({
             </fieldset>
           )
         })}
+        <LoudnessPanel
+          p={p}
+          range={range}
+          files={files}
+          seek={seek}
+          apply={(gain) => act({ type: 'mixer', bus: 'master', patch: { gain } })}
+        />
         <p>
-          <SlidersVertical size={14} /> 소리에만 적용됩니다. 재생 중 값을 확정하면 해당 위치부터 다시
-          듣습니다. 피크가 0 dBFS를 넘으면 마스터 게인을 낮추세요.
+          <SlidersVertical size={14} /> 재생 중에도 게인과 밸런스를 조절할 수 있습니다. 출력 코덱에 따라 최종
+          피크가 달라질 수 있습니다.
         </p>
       </div>
     </Modal>

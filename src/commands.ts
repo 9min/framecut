@@ -244,6 +244,14 @@ const analysis = z.discriminatedUnion('type', [
 ])
 export type Analysis = z.infer<typeof analysis>
 export const schemas = {
+  editor_loudness: z.strictObject({
+    ...scope,
+    measurement: z.strictObject({
+      range: z.strictObject({ a: frame, b: frame }).optional(),
+      targetLufs: z.number().min(-36).max(-5).optional(),
+      ceiling: z.number().min(-12).max(0).optional(),
+    }),
+  }),
   editor_analyze: z.strictObject({ ...scope, clipId: key, analysis }),
   editor_select: z.strictObject({ ...scope, ids: z.array(key).max(3000) }),
   editor_transport: z.strictObject({ ...scope, control: transport }),
@@ -257,6 +265,8 @@ export const schemas = {
 export type Op = z.infer<typeof operation>
 export type Call = keyof typeof schemas
 export const hints: Record<Call, string> = {
+  editor_loudness:
+    'Measure integrated loudness (LUFS) and 4x true peak (dBTP) on the stereo master locally, without writing. Pass measurement {} or optional range {a,b} in 30fps frames. For the whole sequence suggest master gain using targetLufs (default -16) and ceiling (default -1 dBTP). Review operations via edit_preview.',
   editor_select:
     'Select clip IDs in the editor including their linked group members. Empty array clears the selection.',
   editor_analyze:

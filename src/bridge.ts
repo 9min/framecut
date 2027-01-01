@@ -1,6 +1,8 @@
 import { plan, schemas, summarize, type Call } from './commands.ts'
 import { duration, type Project } from './model.ts'
 import type { Session } from './store.ts'
+import { analyze, measureMaster } from './analyze.ts'
+import { loudnessGain } from './loudness.ts'
 export type Approval = { changes: string[]; before: number; after: number; accept: (value: boolean) => void }
 import type { Transport } from './commands.ts'
 export type MonitorControls = { run: (t: Transport) => unknown; read: () => unknown }
@@ -80,7 +82,7 @@ export function connect(code: string, options: Options) {
       s.notify()
       return { selection: s.state.selection, selectedIds: s.picked }
     }
-    if ('analysis' in args) {
+    if ('analysis' in args || 'measurement' in args) {
       if (analysis) throw Error('분석이 진행 중입니다.')
       const job = new AbortController()
       analysis = job
@@ -89,7 +91,17 @@ export function connect(code: string, options: Options) {
         45000,
       )
       try {
-        const { analyze } = await import('./analyze.ts')
+        if ('measurement' in args) {
+          const { range, targetLufs = -16, ceiling = -1 } = args.measurement
+          const { reading } = await measureMaster(s.state.project, s.files, job.signal, range)
+          check(args.projectId, args.revision)
+          const suggestion = range ? undefined : loudnessGain(s.state.project, reading, targetLufs, ceiling)
+          const operations =
+            suggestion && !suggestion.unsafe && suggestion.current !== suggestion.gain
+              ? [{ type: 'mixer', bus: 'master', patch: { gain: suggestion.gain } }]
+              : []
+          return { reading, suggestion, operations }
+        }
         const { ops, peaks, duck } = await analyze(
           s.state.project,
           args.clipId,

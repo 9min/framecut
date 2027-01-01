@@ -3,7 +3,8 @@ import { ArrowUp, AudioLines, Check, Command, Undo2, X } from 'lucide-react'
 import { duration, tc, type Project } from './model.ts'
 import type { Op } from './commands.ts'
 import type { Session } from './store.ts'
-import { analyze as detect, analysisRequest } from './analyze.ts'
+import { loudnessGain, measurement, unit } from './loudness.ts'
+import { analyze as detect, analysisRequest, measureMaster } from './analyze.ts'
 import { peakClips, summary as peakSummary } from './normalize.ts'
 import { AgentUI } from './agent-ui.tsx'
 import { Icon } from './ui.tsx'
@@ -71,6 +72,49 @@ export function Assistant({
     const controller = new AbortController()
     abort.current = controller
     try {
+      const master =
+        !audio &&
+        !scene &&
+        text
+          .trim()
+          .match(
+            /^마스터\s*(?:음량\s*)?(?:측정|([-−]?\d+(?:\.\d+)?)\s*LUFS(?:\s*트루\s*피크\s*([-−]?\d+(?:\.\d+)?)\s*(?:dBTP)?)?)$/i,
+          )
+      if (master) {
+        const { reading } = await measureMaster(p, s.files, controller.signal, undefined, setProgress)
+        if (revision !== s.state.revision) throw Error('프로젝트가 바뀌었습니다. 다시 측정하세요.')
+        const line = measurement(reading)
+        if (!master[1]) {
+          setLog([...log.slice(-1), line])
+          return
+        }
+        const change = loudnessGain(
+          p,
+          reading,
+          Number(master[1].replace('−', '-')),
+          master[2] ? Number(master[2].replace('−', '-')) : -1,
+        )
+        if (!change || change.unsafe) throw Error(line + ' · 측정 길이, 무음과 게인 한도를 확인하세요.')
+        if (change.gain === change.current) {
+          setLog([...log.slice(-1), line + ' · 변경 없음'])
+          return
+        }
+        const { plan } = await import('./commands.ts')
+        const result = plan(p, [{ type: 'mixer', bus: 'master', patch: { gain: change.gain } }])
+        setProposal({
+          ...result,
+          revision,
+          message:
+            line +
+            '\n예상 ' +
+            unit(change.expected) +
+            ' LUFS / ' +
+            unit(change.peak) +
+            ' dBTP' +
+            (change.limited ? ' · 피크 또는 게인 한도 우선' : ''),
+        })
+        return
+      }
       const request = audio
         ? { type: 'silence' as const, minimum: threshold, padding }
         : scene

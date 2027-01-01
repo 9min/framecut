@@ -1305,6 +1305,9 @@ function App({ s }: { s: Session }) {
       {modal === 'tracks' && <TrackPanel p={project} act={act} close={() => setModal('')} />}
       {modal === 'mixer' && (
         <MixerPanel
+          range={region}
+          seek={seek}
+          files={s.files}
           p={project}
           engine={engine}
           play={play}

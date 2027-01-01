@@ -1,0 +1,161 @@
+.loudness {
+  margin: 16px 0 8px;
+  padding: 12px 14px;
+  background: #15171b;
+  border: 1px solid #353840;
+  border-radius: 7px;
+  font-variant-numeric: tabular-nums;
+}
+.loudness small,
+.loud-values {
+  color: #afb5bf;
+  font-size: 12px;
+}
+.loud-bar,
+.loud-cue,
+.loud-goal,
+.loud-values {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.loud-bar {
+  margin-bottom: 6px;
+}
+.loud-bar svg,
+.loud-cue button {
+  color: var(--mint);
+}
+.loud-bar select {
+  background: #272a30;
+  color: inherit;
+  padding: 5px;
+  border: 1px solid #40434a;
+  border-radius: 5px;
+  font-size: 12px;
+}
+.loudness progress {
+  width: 100%;
+  accent-color: var(--mint);
+}
+.loud-bar button,
+.loud-goal button,
+.loud-cue button {
+  margin-left: auto;
+}
+.loud-values {
+  margin: 8px 0 10px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+.loud-values div + div {
+  border-left: 1px solid #393c42;
+  padding-left: 15px;
+}
+.loud-values strong {
+  display: block;
+  color: #f5f7fb;
+  font-size: 21px;
+  letter-spacing: -0.02em;
+  margin: 3px 0;
+}
+.loud-values small {
+  font-size: 11px;
+  font-weight: 500;
+}
+.loud-values .hot,
+.loudness [role='alert'] {
+  color: #ffa776;
+}
+.loud-trace {
+  display: block;
+  width: 100%;
+  height: 53px;
+  background: #101216;
+}
+.loud-trace rect {
+  fill: #4a9282;
+}
+.loud-trace path {
+  stroke: #d5ffe9;
+  stroke-dasharray: 4 4;
+}
+.loud-cue {
+  margin-top: 4px;
+}
+.loud-cue button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  padding: 6px;
+}
+.loud-goal {
+  border-top: 1px solid #32353c;
+  margin: 8px 0;
+  padding-top: 12px;
+}
+.loud-goal .number {
+  min-width: 120px;
+  max-width: 170px;
+  flex: 1;
+}
+.mix-board .loud-result {
+  margin: 0;
+}
+@media (max-width: 550px) {
+  .loud-values strong {
+    font-size: 17px;
+  }
+  .loud-values small {
+    display: block;
+  }
+  .loud-values div + div {
+    padding-left: 8px;
+  }
+  .loud-goal button {
+    width: 100%;
+  }
+  .loud-bar strong {
+    font-size: 13px;
+  }
+  .loudness {
+    padding: 10px;
+  }
+}
+
+.mix-board > p {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.mix-board > p svg {
+  flex: none;
+}
+.loud-history {
+  display: block;
+  position: relative;
+  padding: 0;
+  width: 100%;
+  height: auto;
+  cursor: crosshair;
+  overflow: hidden;
+  border-radius: 4px;
+}
+.loud-history span {
+  background: #14171bf2;
+  color: #fff;
+  font-size: 12px;
+  padding: 3px 6px;
+  border-radius: 4px;
+  position: absolute;
+  top: 5px;
+  pointer-events: none;
+}
+.loud-history:hover rect {
+  fill: #64b49e;
+}
+.loud-history:focus-visible {
+  outline: 1px solid var(--mint);
+}

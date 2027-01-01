@@ -35,6 +35,7 @@ const jobs = group.length
       'retime',
       'pitch',
       'audio-plan',
+      'loudness',
       'transition',
       'analysis',
       'mixer',
