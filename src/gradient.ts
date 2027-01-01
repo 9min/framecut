@@ -44,7 +44,7 @@ export function gradientName(g: Gradient) {
   )
 }
 type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
-export function ramp(ctx: Context, g: Gradient, w: number, h: number) {
+export function ramp(ctx: Context, g: Gradient, w: number, h: number, pad = 0) {
   ctx.save()
   ctx.translate(-w / 2, -h / 2)
   ctx.scale(w / 100, h / 100)
@@ -55,6 +55,6 @@ export function ramp(ctx: Context, g: Gradient, w: number, h: number) {
   gradient.addColorStop(g.hold / 100, g.reverse ? '#0000' : '#000')
   gradient.addColorStop(1, g.reverse ? '#000' : '#0000')
   ctx.fillStyle = gradient
-  ctx.fillRect(0, 0, 100, 100)
+  ctx.fillRect(-pad, -pad, 100 + pad * 2, 100 + pad * 2)
   ctx.restore()
 }

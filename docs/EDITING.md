@@ -744,6 +744,8 @@
 
 Kdenlive의 [알파 그라데이션](https://docs.kdenlive.org/en/effects_and_filters/video_effects/alpha_mask_keying/alpha_gradient.html)과 [비네팅](https://docs.kdenlive.org/en/effects_and_filters/video_effects/generate/vignette.html)을 참고했습니다.
 
+페더와 고정 그라데이션을 겹치면 재생과 출력에서 같은 마스크를 최대 4개 재사용합니다. 키가 있거나 경계가 급격한 경우, 회전이나 소수 픽셀 경계가 있는 경우에는 그라데이션을 화면 해상도에서 매번 계산합니다.
+
 #### 그라데이션을 시간에 따라 이동하기
 
 1. 클립 안에서 시작할 프레임을 고릅니다. 그라데이션의 두 점을 놓고 마름모 모양 **그라데이션 키 추가**를 누릅니다.

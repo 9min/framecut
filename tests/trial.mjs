@@ -5,6 +5,7 @@ if (
     'large',
     'dense-markers',
     'dense-selection',
+    'mask-rate',
     'gestures',
     'multicam-dense',
     'retained',

@@ -114,6 +114,7 @@ const jobs = group.length
       'soft-mask',
       'gradient',
       'gradient-keys',
+      'mask-rate',
       'polygon',
       'adjustment',
       'sequence',
