@@ -65,7 +65,7 @@ export async function project(name, test, files = ['A', 'B']) {
     return { output, at, codes }
   }
   try {
-    await page.goto('http://127.0.0.1:5180')
+    await page.goto(process.env.FRAMECUT_RECHECK === '1' ? 'http://127.0.0.1:5194' : 'http://127.0.0.1:5180')
     await page.waitForSelector('canvas[data-frame]')
     await click('프로젝트 메뉴')
     await click('새 프로젝트')

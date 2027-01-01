@@ -11,6 +11,7 @@ if (
     'stepping',
     'live',
     'live-cuts',
+    'live-mix',
     'many-captions',
     'proxy',
     'frame-index',

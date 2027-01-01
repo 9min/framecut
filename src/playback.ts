@@ -1,4 +1,4 @@
-import { type Project, type Range, FPS, duration, samePlayback, stop } from './model.ts'
+import { type Project, type Range, FPS, duration, samePlayback, samePictures, stop } from './model.ts'
 import { timelineIndex, indexSize } from './frame-index.ts'
 import { pacedFrame } from './paced-frame.ts'
 import { position, handoff } from './repeat.ts'
@@ -51,6 +51,7 @@ export class Monitor {
     firstMissed: null as number | null,
     cycles: 0,
     handoffs: 0,
+    audioHandoffs: 0,
     switchMs: [] as number[],
     canceled: 0,
     retries: 0,
@@ -202,6 +203,7 @@ export class Monitor {
       maxGap: 0,
       underruns: 0,
       handoffs: 0,
+      audioHandoffs: 0,
       canceled: 0,
       retries: 0,
       switchMs: [] as number[],
@@ -214,7 +216,7 @@ export class Monitor {
       this.onError(String(e))
       this.onEnd()
     }
-    const create = (project: Project, a: number, b: number, span?: Range) =>
+    const create = (project: Project, a: number, b: number, span?: Range, soundOnly = false) =>
       new PlayQueue(
         ac,
         this.bank,
@@ -226,6 +228,7 @@ export class Monitor {
         span,
         this.canvas,
         step,
+        soundOnly,
       )
     type Revision = { project: Project; end: number; span?: Range; requested: number }
     let active = create(p, from, end, loop)
@@ -270,8 +273,10 @@ export class Monitor {
         Math.max(active.from, Math.ceil((ac.currentTime - epoch + lead) * FPS))
       const replace = (job: Revision, lead = 0.033) => {
         const { project, end: limit, requested, span } = job
+        const soundOnly = !loop && !span && limit === active.end && samePictures(active.project, project)
         let boundary = nextFrame(lead)
         if (
+          !soundOnly &&
           lead < 0.085 &&
           (loop ||
             span ||
@@ -296,7 +301,7 @@ export class Monitor {
           this.seek(project, Math.min(limit, position(Math.floor(Math.max(last, active.from)), loop)))
           return
         }
-        const candidate = (preparing = create(project, next.from, limit, span))
+        const candidate = (preparing = create(project, next.from, limit, span, soundOnly))
         void candidate
           .prepare(2)
           .then(() => {
@@ -370,8 +375,11 @@ export class Monitor {
         }
         if (armed && clock + 1e-10 >= armed.at) {
           // Account for dropped outgoing frames before rebasing the queue index.
-          countMissed(armed.boundary)
-          last = armed.from - step
+          if (armed.queue.inheritVideo(active)) stats.audioHandoffs++
+          else {
+            countMissed(armed.boundary)
+            last = armed.from - step
+          }
           completed += armed.cycles
           epoch = armed.epoch
           loop = armed.span

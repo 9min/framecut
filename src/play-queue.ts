@@ -7,50 +7,16 @@ type Packet = { samples: Float32Array; timestamp: number; cycle?: number }
 export type Meter = (l: number, r: number, reset?: boolean) => void
 type ScheduleStats = { underruns: number }
 
-// Each revision has independent readers, queued frames and a gain node. All
-// queues use the same audio clock, including stretches with no audible clip.
-export class PlayQueue {
+class PictureStream {
   readonly pictures: Frame[] = []
-  readonly levels = new Map<number, [number, number]>()
-  readonly bus: GainNode
-  private readonly source: ReturnType<typeof frames>
-  private readonly sound?: AsyncGenerator<Packet, void, unknown>
-  private readonly players = new Set<AudioBufferSourceNode>()
-  private primed?: Packet
-  private repeatedLevels?: { start: number; len: number }
-  private scheduled = -Infinity
-  private scheduling = false
   private filling = false
   private done = false
-  private exhausted = false
-  closed = false
-
+  private closed = false
   constructor(
-    private ac: AudioContext,
-    bank: Bank,
-    readonly project: Project,
-    readonly from: number,
-    readonly end: number,
-    private meters: Set<Meter>,
+    private source: ReturnType<typeof frames>,
     private report: (error: unknown) => void,
-    repeat: Range | undefined,
-    canvas: HTMLCanvasElement | null,
-    step = 1,
-  ) {
-    this.source = repeat
-      ? repeatedFrames(project, bank, from, repeat, canvas, step)
-      : frames(project, bank, from, end, false, step)
-    const plan = audioPlan(project, repeat?.a ?? from, repeat?.b ?? end)
-    if (plan.count)
-      this.sound = repeat ? repeatedSound(project, bank, from, repeat) : mix(project, bank, from, end, plan)
-    this.bus = ac.createGain()
-    this.bus.connect(ac.destination)
-  }
-  async prepare(count = 5) {
-    const [, audio] = await Promise.all([this.fill(count), this.sound?.next()])
-    if (audio?.value && !this.closed) this.primed = audio.value
-  }
-  private async fill(count = 5) {
+  ) {}
+  async fill(count = 5) {
     if (this.filling || this.done || this.closed) return
     this.filling = true
     try {
@@ -70,12 +36,77 @@ export class PlayQueue {
       this.filling = false
     }
   }
-  pump(epoch: number, stats: ScheduleStats) {
-    if (this.closed) return
+
+  pump() {
     if (!this.filling && !this.done && this.pictures.length < 5)
       void this.fill().catch((e) => {
         if (!this.closed) this.report(e)
       })
+  }
+  close() {
+    this.closed = true
+    this.pictures.splice(0).forEach((frame) => frame.close())
+    void this.source.return(undefined).catch(this.report)
+  }
+}
+// Each sound revision schedules independently against the same output clock.
+export class PlayQueue {
+  private video?: PictureStream
+  get pictures() {
+    return this.video!.pictures
+  }
+  // Only transfer ownership when the sound becomes audible. A canceled
+  // edit cannot close the active frames or disrupt a pending decode.
+  inheritVideo(previous: PlayQueue) {
+    if (this.video) return false
+    this.video = previous.video
+    previous.video = undefined
+    return true
+  }
+  readonly levels = new Map<number, [number, number]>()
+  readonly bus: GainNode
+  private readonly sound?: AsyncGenerator<Packet, void, unknown>
+  private readonly players = new Set<AudioBufferSourceNode>()
+  private primed?: Packet
+  private repeatedLevels?: { start: number; len: number }
+  private scheduled = -Infinity
+  private scheduling = false
+  private exhausted = false
+  closed = false
+
+  constructor(
+    private ac: AudioContext,
+    bank: Bank,
+    readonly project: Project,
+    readonly from: number,
+    readonly end: number,
+    private meters: Set<Meter>,
+    private report: (error: unknown) => void,
+    repeat: Range | undefined,
+    canvas: HTMLCanvasElement | null,
+    step = 1,
+    soundOnly = false,
+  ) {
+    if (!soundOnly)
+      this.video = new PictureStream(
+        repeat
+          ? repeatedFrames(project, bank, from, repeat, canvas, step)
+          : frames(project, bank, from, end, false, step),
+        this.report,
+      )
+    const plan = audioPlan(project, repeat?.a ?? from, repeat?.b ?? end)
+    if (plan.count)
+      this.sound = repeat ? repeatedSound(project, bank, from, repeat) : mix(project, bank, from, end, plan)
+    this.bus = ac.createGain()
+    this.bus.connect(ac.destination)
+  }
+  async prepare(count = 5) {
+    const [, audio] = await Promise.all([this.video?.fill(count), this.sound?.next()])
+    if (audio?.value && !this.closed) this.primed = audio.value
+  }
+  pump(epoch: number, stats: ScheduleStats) {
+    if (this.closed) return
+    this.video?.pump()
     if (this.sound && !this.exhausted && !this.scheduling && this.ac.currentTime + 0.4 > this.scheduled)
       void this.schedule(epoch, stats).catch((e) => {
         if (!this.closed) this.report(e)
@@ -168,8 +199,7 @@ export class PlayQueue {
     this.players.clear()
     this.levels.clear()
     this.primed = undefined
-    this.pictures.splice(0).forEach((frame) => frame.close())
-    void this.source.return(undefined).catch(this.report)
+    this.video?.close()
     if (this.sound) void this.sound.return(undefined).catch(this.report)
   }
 }

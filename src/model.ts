@@ -521,6 +521,26 @@ function validateTimeline(p: Project) {
 // A plain cut retains source timestamps, gain, fades and keyframes. Shortening a
 // nearby transition changes the actual pictures, so it must invalidate playback.
 const renderGroups = new WeakMap<Project, object>()
+// A stricter test is needed for sound: mixer edits change playback but can
+// retain the picture stream across a revision, including undo and redo.
+const pictureGroups = new WeakMap<Project, object>()
+export function samePictures(a: Project, b: Project) {
+  return a === b || (pictureGroups.has(a) && pictureGroups.get(a) === pictureGroups.get(b))
+}
+// Call only where edits are known to leave every rendered picture unchanged.
+export function reusePictures(p: Project, q: Project) {
+  const group = pictureGroups.get(p) ?? {}
+  pictureGroups.set(p, group)
+  pictureGroups.set(q, group)
+  return q
+}
+function editsAudio(a: Action) {
+  if (a.type === 'change')
+    return Object.keys(a.patch).every((k) =>
+      ['gain', 'muted', 'audioChannels', 'fadeIn', 'fadeOut', 'volume'].includes(k),
+    )
+  return a.type === 'mixer' || a.type === 'volume' || a.type === 'fade' || a.type === 'audioCrossfade'
+}
 export function samePlayback(a: Project, b: Project) {
   return a === b || (renderGroups.has(a) && renderGroups.get(a) === renderGroups.get(b))
 }
@@ -559,7 +579,7 @@ function reusePlayback(p: Project, q: Project) {
   const token = renderGroups.get(p) ?? {}
   renderGroups.set(p, token)
   renderGroups.set(q, token)
-  return q
+  return reusePictures(p, q)
 }
 export function edit(p: Project, a: Action): Project {
   if (a.type === 'saveColorPreset' || a.type === 'deleteColorPreset' || a.type === 'importColorPreset')
@@ -642,7 +662,7 @@ export function edit(p: Project, a: Action): Project {
         update(source, { muted: true })
         q.clips.push(sound)
       }
-      return validate({ ...project, clips: q.clips })
+      return reusePictures(p, validate({ ...project, clips: q.clips }))
     }
     case 'sourceColor':
       Object.assign(q, sourceColor(p, a))
@@ -816,9 +836,9 @@ export function edit(p: Project, a: Action): Project {
     case 'flattenCamera':
       return validate(flattenCamera(p, a))
     case 'followCameraAudio':
-      return validate(followCameraAudio(p, a).project)
+      return reusePictures(p, validate(followCameraAudio(p, a).project))
     case 'cameraAudio':
-      return validate(cameraAudio(p, a).project)
+      return reusePictures(p, validate(cameraAudio(p, a).project))
     case 'cameraRoll':
     case 'cameraReplace':
     case 'multicam':
@@ -1012,6 +1032,7 @@ export function edit(p: Project, a: Action): Project {
     q.tracks = { ...q.tracks, order: ['V2', ...q.tracks.order] }
   normalizeExits(q)
   validate(q)
+  if (editsAudio(a)) return reusePictures(p, q)
   return preservesPlayback(p, q, a) ? reusePlayback(p, q) : q
 }
 

@@ -36,6 +36,7 @@ const measurements = {
     'RecalcStyleDuration',
   ],
   live: ['p95', 'commitP95', 'frameP95', 'frameP99', 'over50', 'maxGap', 'drawn', 'missed', 'underruns'],
+  'live-mix': ['opens', 'p50', 'p95', 'missed', 'starved', 'underruns', 'maxGap'],
   'live-cuts': [
     'p95',
     'maxGap',
@@ -116,6 +117,9 @@ try {
       'dual.mjs',
       'trial.mjs',
       'live-cuts.mjs',
+      'live-mix.mjs',
+      'audio-tap.mjs',
+      'edit-kit.mjs',
       'many-captions.mjs',
       'proxy.mjs',
       'output-load.mjs',
@@ -156,13 +160,15 @@ try {
               proxyP95: sample.after.p95,
               generate: sample.generate,
             }
-          : task === 'startup'
-            ? {
-                firstUI: sample.map((x) => x.firstUI).toSorted((a, b) => a - b)[2],
-                firstFrame: sample.map((x) => x.firstFrame).toSorted((a, b) => a - b)[2],
-                js: sample[0].js.reduce((a, b) => a + b, 0),
-              }
-            : sample,
+          : task === 'live-mix'
+            ? sample.summary
+            : task === 'startup'
+              ? {
+                  firstUI: sample.map((x) => x.firstUI).toSorted((a, b) => a - b)[2],
+                  firstFrame: sample.map((x) => x.firstFrame).toSorted((a, b) => a - b)[2],
+                  js: sample[0].js.reduce((a, b) => a + b, 0),
+                }
+              : sample,
       )
       continue
     }

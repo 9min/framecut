@@ -2,7 +2,7 @@
 
 **한국어로 컷을 편집하고 자막을 넣어 MP4로 내보내는 브라우저 영상 편집기입니다.** 타임라인과 미리보기에서 직접 편집하거나, 채팅으로 여러 변경을 제안받아 한 번에 적용할 수 있습니다. 설치 후 기본 편집과 출력에는 AI 계정이 필요 없습니다.
 
-[바로 시작하기](#바로-시작하기) · [편집 가이드](docs/EDITING.md) · [Codex·Claude와 MCP 연결](docs/CONNECTIONS.md) · [성능 측정](docs/PERFORMANCE.md) · [개발과 검증](docs/TESTING.md)
+[바로 시작하기](#바로-시작하기) · [편집 가이드](docs/EDITING.md) · [Codex·Claude와 MCP 연결](docs/CONNECTIONS.md) · [성능 측정](docs/PERFORMANCE.md) · [재생 중 소리 편집](docs/PERFORMANCE.md#소리를-편집할-때-영상-디코더-재사용) · [개발과 검증](docs/TESTING.md)
 
 ![Framecut에서 여행 필름을 편집하는 화면. 왼쪽에는 원본 미디어, 가운데에는 영상과 제목, 오른쪽에는 전환 속성, 아래에는 자막과 영상, 음악 타임라인이 보입니다.](docs/images/framecut.png)
 

@@ -126,6 +126,7 @@ const jobs = group.length
       'shuttle',
       'live-cuts',
       'live-edit',
+      'live-mix',
       'live-uhd',
       'live-ingest',
       'loop',
