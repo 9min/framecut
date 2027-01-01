@@ -497,7 +497,13 @@ const DetailedClip = memo(function DetailedClip({
     >
       <span className="clip-title">
         {c.group ? <Link2 size={12} /> : <I size={12} />}
-        {c.clock && <strong>{rateLabel(c.clock)}</strong>} {a?.name || c.text}
+        {c.clock && <strong>{rateLabel(c.clock)}</strong>}
+        {!c.muted && c.audioChannels && c.audioChannels !== 'stereo' && (
+          <strong className="audio-tag">
+            {{ left: 'L', right: 'R', mono: 'L+R', swap: 'R/L' }[c.audioChannels]}
+          </strong>
+        )}
+        {a?.name || c.text}
         {isGhost && (
           <b>
             {c.lane} · {tc(c.start)} · {c.len}f

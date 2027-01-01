@@ -28,6 +28,7 @@ export function Icon({
       type="button"
       title={label}
       aria-label={label}
+      aria-pressed={active}
       style={style}
       disabled={disabled}
       className={'icon ' + className + (active ? ' active' : '')}

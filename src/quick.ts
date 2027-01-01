@@ -332,6 +332,9 @@ export function parseCommands(
         mode: sync[2] === '리플' ? 'ripple' : 'insert',
         on: sync[3] === '켜기',
       }
+    } else if (/^(?:오디오\s*)?(?:좌우(?:\s*채널)?|스테레오)\s*분리$/.test(s)) {
+      if (!selected || ids.length !== 1) throw Error('마이크가 녹음된 클립 한 개를 선택하세요.')
+      op = { type: 'splitStereo', id: selected.id }
     } else if (detach) {
       if (!selected || ids.length !== 1) throw Error('소리를 분리할 영상 클립 하나를 선택하세요.')
       const lane = detach[1]?.toUpperCase()

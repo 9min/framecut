@@ -20,7 +20,15 @@ import { cameraAudio, type CameraAudioEdit } from './camera-audio.ts'
 import { checkAngles, cutCameras, type CameraEdit, type CameraRefine, type Angle } from './multicam.ts'
 import { channelModes, type ChannelMode } from './audio-channels.ts'
 import { checkVolume, volumeEdit, type VolumePoint, type VolumeEdit } from './volume.ts'
-import { speedPartner, audioTarget, joinAudio, type DetachEdit, type PairEdit } from './audio-edits.ts'
+import {
+  speedPartner,
+  audioTarget,
+  splitTargets,
+  joinAudio,
+  type SeparateEdit,
+  type DetachEdit,
+  type PairEdit,
+} from './audio-edits.ts'
 import {
   checkPresets,
   changePresets,
@@ -257,6 +265,7 @@ export const actions = {
   track: '트랙 관리',
   captionTrack: '자막 트랙',
   sync: '트랙 동기화',
+  splitStereo: '좌우 채널 분리',
   detachAudio: '오디오 분리',
   pairAudio: '영상과 오디오 연결',
   pasteAttributes: '속성 붙여넣기',
@@ -341,6 +350,7 @@ export type Action =
   | CaptionTrackEdit
   | SyncEdit
   | DetachEdit
+  | SeparateEdit
   | PairEdit
   | PresetEdit
   | SourceColorEdit
@@ -584,9 +594,13 @@ export function edit(p: Project, a: Action): Project {
     case 'pairAudio':
       q.clips = joinAudio(p, a)
       break
+    case 'splitStereo':
     case 'detachAudio': {
       const source = find(a.id)
-      const { lane, project } = audioTarget(p, source, a.lane)
+      const pair = a.type === 'splitStereo' ? splitTargets(p, source) : undefined
+      const { lane, project } = pair
+        ? { lane: pair.left, project: pair.project }
+        : audioTarget(p, source, a.type === 'detachAudio' ? a.lane : undefined)
       const asset = p.assets.find((x) => x.id === source.asset)!
       const { offset, len, clock, muted, gain, fadeIn, fadeOut, color, disabled } = source
       const sound = {
@@ -603,8 +617,17 @@ export function edit(p: Project, a: Action): Project {
         color,
         disabled,
       }
-      update(source, { muted: true })
-      q.clips.push(sound)
+      if (pair) {
+        if (isAudio(source.lane)) update(source, { audioChannels: 'left' })
+        else {
+          update(source, { muted: true })
+          q.clips.push({ ...sound, audioChannels: 'left' })
+        }
+        q.clips.push({ ...sound, id: id(), lane: pair.right, audioChannels: 'right' })
+      } else {
+        update(source, { muted: true })
+        q.clips.push(sound)
+      }
       return validate({ ...project, clips: q.clips })
     }
     case 'sourceColor':

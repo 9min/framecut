@@ -16,9 +16,13 @@ export function audioTarget(p: Project, c: Clip, requested?: AudioLane) {
     throw Error('소리가 있는 영상 클립을 선택하세요.')
   if (p.locks[c.lane]) throw Error(c.lane + ' 트랙이 잠겨 있습니다.')
   if (c.muted) throw Error('이미 음소거된 영상입니다. 내장 소리를 먼저 확인하세요.')
-  const source = p.mixer?.[c.lane] ?? flat
+  return matchingTrack(p, c, requested)
+}
+function matchingTrack(p: Project, c: Clip, requested?: AudioLane, skip?: AudioLane) {
+  const source = p.mixer?.[c.lane as Bus] ?? flat
   const muted = !!p.muted[c.lane]
   const usable = (l: AudioLane) =>
+    l !== skip &&
     !p.locks[l] &&
     !p.clips.some((x) => x.lane === l && x.start < c.start + c.len && x.start + x.len > c.start)
   const available = layout(p).order.filter(isAudio)
@@ -45,6 +49,23 @@ export function audioTarget(p: Project, c: Clip, requested?: AudioLane) {
   if (source !== flat) project.mixer = { ...p.mixer, [next]: { ...source } }
   if (muted) project.muted = { ...p.muted, [next]: true }
   return { project, lane: next }
+}
+
+export type SeparateEdit = { type: 'splitStereo'; id: string }
+
+export function splitTargets(p: Project, c: Clip) {
+  const asset = p.assets.find((a) => a.id === c.asset)
+  if (!asset?.hasSound || c.clock?.from === 0 || (!isVideo(c.lane) && !isAudio(c.lane)))
+    throw Error('소리가 있는 영상이나 오디오를 선택하세요.')
+  if ((asset.info?.channels ?? 0) < 2) throw Error('좌우 채널이 확인된 원본을 선택하세요.')
+  if (c.muted) throw Error('이미 음소거된 클립입니다. 분리된 소리 클립을 선택하세요.')
+  if (c.audioChannels && c.audioChannels !== 'stereo')
+    throw Error('소스 채널을 원본으로 되돌린 뒤 분리하세요.')
+  if (c.group) throw Error('클립 묶음을 먼저 해제하세요.')
+  if (p.locks[c.lane]) throw Error(c.lane + ' 트랙이 잠겨 있습니다.')
+  const left = isAudio(c.lane) ? { project: p, lane: c.lane } : matchingTrack(p, c)
+  const right = matchingTrack(left.project, c, undefined, left.lane)
+  return { project: right.project, left: left.lane, right: right.lane }
 }
 
 export type PairEdit = { type: 'pairAudio'; id: string; audioId: string; mode: 'move' | 'link' | 'merge' }

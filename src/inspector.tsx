@@ -3,7 +3,7 @@ import type { FlattenCamera } from './flatten-camera.ts'
 import { FlattenUI, ToneUI, VolumeUI, GradeUI, TransitionUI, SpeedUI } from './inspector-tools.tsx'
 import { isAudio as isAudioTrack, layout, isText as captionLane, textRows, type Lane } from './tracks.ts'
 import { AudioPairUI, TitleControls } from './inspector-tools.tsx'
-import type { DetachEdit, PairEdit } from './audio-edits.ts'
+import type { DetachEdit, PairEdit, SeparateEdit } from './audio-edits.ts'
 import type { VolumeEdit } from './volume.ts'
 import type { GradeEdit } from './grade.ts'
 import type { TitleEdit } from './titles.ts'
@@ -62,6 +62,7 @@ type Props = {
       | FadeEdit
       | FlattenCamera
       | DetachEdit
+      | SeparateEdit
       | PairEdit
       | SpeedEdit
       | HoldEdit
@@ -193,6 +194,25 @@ export function Inspector({
               </select>
             </label>
           )}
+          {!seq &&
+            c.clock?.from !== 0 &&
+            !c.muted &&
+            (src?.info?.channels ?? 0) >= 2 &&
+            (!c.audioChannels || c.audioChannels === 'stereo') && (
+              <button
+                className="secondary wide split-channels"
+                title={
+                  c.group
+                    ? '먼저 클립 묶음을 해제하세요.'
+                    : '두 마이크를 각각 양쪽으로 출력합니다. 합친 음량을 확인하세요.'
+                }
+                disabled={locked || !!c.group}
+                onClick={() => dispatch({ type: 'splitStereo', id: c.id })}
+              >
+                <Split size={14} />
+                좌우 채널을 두 트랙으로 분리
+              </button>
+            )}
           <div className="audio-actions">
             <Icon
               icon={c.muted ? VolumeX : Volume2}

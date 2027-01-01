@@ -476,7 +476,8 @@ function App({ s }: { s: Session }) {
       const keep = continuePlayback(before, next)
       if (!keep) pause()
       setTemp(undefined)
-      if ((keep && a.type === 'split') || a.type === 'detachAudio') sel = next.clips.at(-1)?.id
+      if ((keep && a.type === 'split') || a.type === 'detachAudio' || a.type === 'splitStereo')
+        sel = next.clips.at(-1)?.id
       if (a.type === 'flattenCamera') {
         const sound = next.clips[before.clips.length]
         message('일반 컷으로 바꿨습니다.' + (sound ? ' 기준 음향은 ' + sound.lane + '에 있습니다.' : ''))
@@ -496,9 +497,10 @@ function App({ s }: { s: Session }) {
         sel = a.mode === 'move' ? a.audioId : a.id
         if (a.mode === 'merge') message('편집한 음량과 페이드를 영상에 합쳤습니다.')
       }
-      if (a.type === 'detachAudio') {
+      if (a.type === 'detachAudio' || a.type === 'splitStereo') {
         const lane = next.clips.at(-1)!.lane
-        message(lane + '에 소리를 분리하고 영상의 내장 소리를 껐습니다.')
+        if (a.type === 'splitStereo') message('좌우 소리를 두 트랙으로 분리했습니다. 합친 음량을 확인하세요.')
+        else message(lane + '에 소리를 분리하고 영상의 내장 소리를 껐습니다.')
         requestAnimationFrame(() =>
           document
             .querySelector('[data-lane="' + lane + '"]')

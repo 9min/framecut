@@ -3172,6 +3172,18 @@ dialog:has(.mix-board) {
   color: #ffad98;
 }
 
+.split-channels {
+  margin: 4px 0;
+  font-size: 12px;
+}
+.clip-title .audio-tag {
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  font-size: 9px;
+  line-height: 12px;
+  padding: 0 3px;
+  font-weight: 650;
+}
 .audio-channel select,
 .blend-choice select,
 .grades select {
