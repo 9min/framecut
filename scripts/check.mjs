@@ -121,6 +121,7 @@ const jobs = group.length
       'adjustment',
       'sequence',
       'sequence-source',
+      'fit-sequence',
       'sequence-nav',
       'sequence-uses',
       'path-preview',

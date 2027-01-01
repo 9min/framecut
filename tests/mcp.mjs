@@ -1046,6 +1046,15 @@ try {
     mode: 'insert',
     range: { a: 1, b: 13 },
   }
+  const fitInstance = { type: 'fitSequence', id: entry.id, shift: true }
+  const fittedInstance = await invoke('edit_preview', {
+    projectId,
+    revision: grouped.revision,
+    operations: [{ type: 'change', id: entry.id, patch: { len: entry.len - 6 } }, fitInstance],
+  })
+  assert.match(fittedInstance.changes[1], /내용 끝.*\+6프레임/)
+  assert.equal(fittedInstance.result.clips.find((x) => x.id === entry.id).len, entry.len)
+  await invoke('edit_preview', { projectId, revision: grouped.revision, operations: [fitInstance] }, true)
   const subrange = await invoke('edit_preview', { projectId, revision: grouped.revision, operations: [part] })
   assert.match(subrange.changes[0], /원본.*삽입/)
   assert.equal(subrange.framesAfter, grouped.frames + 12)

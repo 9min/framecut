@@ -1,3 +1,5 @@
+import { useMemo } from 'react'
+import { sequenceRemainder } from './fit-sequence.ts'
 import type { ComponentProps, ComponentType } from 'react'
 import './tone.css'
 import { activeEQ } from './equalizer.ts'
@@ -28,6 +30,30 @@ function fields<P extends object>(load: () => Promise<ComponentType<P>>) {
 
 export const TitleControls = fields(() => import('./titles-ui.tsx').then((m) => m.Titles))
 export const AudioPairUI = fields(() => import('./pair-ui.tsx').then((m) => m.AudioPairPanel))
+const FitFields = fields(() => import('./fit-sequence-ui.tsx').then((m) => m.FitSequenceFields))
+export function SequenceFitUI(props: ComponentProps<typeof FitFields>) {
+  const { p, item } = props
+  const diff = useMemo(() => sequenceRemainder(p, item) - item.len, [p, item])
+  if (!diff) return null
+  return (
+    <InspectorSection
+      className="edit-tool fit-sequence"
+      heading={
+        <>
+          <UnfoldHorizontal size={15} />
+          내용 끝에 맞추기
+          <span>
+            {diff > 0 ? '+' : ''}
+            {diff}f
+          </span>
+          <ChevronDown size={14} />
+        </>
+      }
+    >
+      {() => <FitFields {...props} />}
+    </InspectorSection>
+  )
+}
 const FlattenFields = fields(() => import('./flatten-ui.tsx').then((m) => m.FlattenFields))
 export function FlattenUI(props: ComponentProps<typeof FlattenFields>) {
   return (

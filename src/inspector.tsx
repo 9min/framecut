@@ -11,7 +11,8 @@ import {
   SpeedUI,
 } from './inspector-tools.tsx'
 import { isAudio as isAudioTrack, layout, isText as captionLane, textRows, type Lane } from './tracks.ts'
-import { AudioPairUI, TitleControls } from './inspector-tools.tsx'
+import type { FitSequence } from './fit-sequence.ts'
+import { SequenceFitUI, AudioPairUI, TitleControls } from './inspector-tools.tsx'
 import type { DetachEdit, PairEdit, SeparateEdit } from './audio-edits.ts'
 import type { VolumeEdit } from './volume.ts'
 import type { GradeEdit } from './grade.ts'
@@ -73,6 +74,7 @@ type Props = {
       | VolumeEdit
       | FadeEdit
       | FlattenCamera
+      | FitSequence
       | DetachEdit
       | SeparateEdit
       | PairEdit
@@ -407,6 +409,7 @@ export function Inspector({
                   {seq.clips.length}컷 · {tc(seq.frames)}
                 </small>
               </button>
+              <SequenceFitUI key={'fit:' + c.id} p={p} item={c} apply={dispatch} />
               <button className="secondary wide seq-open" onClick={uses}>
                 <Layers size={15} />
                 시퀀스 사용 위치

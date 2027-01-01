@@ -1,0 +1,32 @@
+.fit-length {
+  display: grid;
+  gap: 8px;
+  font-size: 12px;
+  padding: 8px 2px;
+  word-break: keep-all;
+}
+.fit-length > div,
+.fit-length label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.fit-length time {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  color: var(--mint);
+}
+.fit-length p {
+  color: #aab7c5;
+  line-height: 1.6;
+  margin: 0;
+}
+.fit-length p[role='alert'] {
+  color: #ffad8f;
+}
+.fit-length input {
+  accent-color: var(--mint);
+}
+.fit-length button {
+  color: var(--mint);
+}

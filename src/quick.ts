@@ -256,6 +256,8 @@ export function parseCommands(
         range: { a: frame(sequenceRange[2]), b: frame(sequenceRange[3]) },
         mode: sequenceRange[5] === '삽입' ? 'insert' : sequenceRange[5] === '덮어쓰기' ? 'overwrite' : 'add',
       }
+    } else if (/^시퀀스\s*(?:내용|내부)\s*끝에?\s*맞추기(?:\s*뒤\s*컷\s*이동)?$/.test(s)) {
+      op = { type: 'fitSequence', id: selection, shift: s.endsWith('이동') }
     } else if (s === '시퀀스 열기' || s === '중첩 열기') op = { type: 'openSequence', id: selection }
     else if (/^(시퀀스|중첩)\s*(펼치기|풀기)$/.test(s)) op = { type: 'expandSequence', id: selection }
     else if (s === '상위 시퀀스로' || s === '시퀀스 닫기') op = { type: 'closeSequence' }
