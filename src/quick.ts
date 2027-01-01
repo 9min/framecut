@@ -91,6 +91,9 @@ export function parseCommands(
     )
     const replyAction = s.match(/^(\d+)\s*번\s*메모\s*답글\s+(.+)$/)
     const noteAction = s.match(/^(\d+)\s*번\s*메모\s*(해결|다시\s*열기|삭제|수정\s+(.+))$/)
+    const channel = s.match(
+      /^(?:소스\s*|오디오\s*)?채널\s*(원본|왼쪽|오른쪽|교환|좌우\s*교환|모노)(?:만|\s*믹스)?$/,
+    )
     const cross = s.match(
       /^(?:오디오\s*)?(?:교차\s*페이드|크로스\s*페이드)(?:\s*(일정\s*파워|S자|선형|제거))?(?:\s+(덮어쓰기))?$/i,
     )
@@ -554,6 +557,25 @@ export function parseCommands(
                 db: level[2] === '삭제' ? null : Number(level[2].replace('−', '-')),
               },
             ],
+      }
+    } else if (channel) {
+      if (!selected) throw Error('오디오 채널을 선택할 클립을 먼저 고르세요.')
+      const m = channel[1]
+      op = {
+        type: 'change',
+        id: selected.id,
+        patch: {
+          audioChannels:
+            m === '원본'
+              ? 'stereo'
+              : m === '왼쪽'
+                ? 'left'
+                : m === '오른쪽'
+                  ? 'right'
+                  : m === '모노'
+                    ? 'mono'
+                    : 'swap',
+        },
       }
     } else if (cross) {
       if (ids.length !== 2) throw Error('교차 페이드를 적용할 두 클립을 선택하세요.')

@@ -9,7 +9,9 @@ import type { Sources } from './media.ts'
 // A source in the library may never appear on the timeline. Only decode
 // sound for the open sequence, once per source even across multiple cuts.
 export function useWaveforms(assets: Asset[], clips: Clip[], files: Sources) {
-  const peaks = useRef(new Map<string, Uint8Array>())
+  const peaks = useRef(
+    new Map<string, { stereo: Uint8Array; left?: Uint8Array; right?: Uint8Array; mono?: Uint8Array }>(),
+  )
   const active = useRef<{ worker: Worker; id: string; queue: Asset[] } | null>(null)
   const [, paint] = useState(0)
   useEffect(
@@ -22,9 +24,19 @@ export function useWaveforms(assets: Asset[], clips: Clip[], files: Sources) {
   useEffect(() => {
     const seen = new Set(assets.map((a) => a.id))
     for (const key of peaks.current.keys()) if (!seen.has(key)) peaks.current.delete(key)
-    const used = new Set(clips.map((c) => c.asset))
+    const used = new Set<string>(),
+      routed = new Set<string>()
+    for (const c of clips) {
+      used.add(c.asset)
+      if (c.audioChannels && c.audioChannels !== 'stereo' && c.audioChannels !== 'swap') routed.add(c.asset)
+    }
     const queue = assets.filter(
-      (a) => used.has(a.id) && a.hasSound && !a.peaks && files[a.id] && !peaks.current.has(a.id),
+      (a) =>
+        used.has(a.id) &&
+        a.hasSound &&
+        (!a.peaks || routed.has(a.id)) &&
+        (files[a.id] || a.url) &&
+        !peaks.current.has(a.id),
     )
     const current = active.current
     if (current) {
@@ -47,7 +59,10 @@ export function useWaveforms(assets: Asset[], clips: Clip[], files: Sources) {
         return
       }
       job.id = asset.id
-      worker.postMessage({ asset: { ...asset, poster: '', strip: '' }, file: files[asset.id] })
+      worker.postMessage({
+        asset: { ...asset, poster: '', strip: '', peaks: undefined },
+        file: files[asset.id],
+      })
     }
     worker.onmessage = ({ data }) => {
       if (active.current !== job || data.id !== job.id) return

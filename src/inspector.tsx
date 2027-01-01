@@ -9,6 +9,7 @@ import type { GradeEdit } from './grade.ts'
 import type { TitleEdit } from './titles.ts'
 import type { TransitionEdit } from './transitions.ts'
 import type { SpeedEdit, HoldEdit } from './retime.ts'
+import { channelModes, channelNames, type ChannelMode } from './audio-channels.ts'
 import { visibleFade, fadeNames, fadeShapes, shapeLevel, type FadeEdit, type FadeShape } from './fades.ts'
 import { recipes } from './adjustment.ts'
 import { MotionUI } from './motion-ui.tsx'
@@ -167,6 +168,7 @@ export function Inspector({
       {header('오디오', AudioLines, {
         muted: false,
         gain: 0,
+        audioChannels: undefined,
         volume: undefined,
         fadeIn: undefined,
         fadeOut: undefined,
@@ -175,6 +177,22 @@ export function Inspector({
         <>
           {seq && <p className="seq-sound">같은 시퀀스의 다른 컷에는 영향을 주지 않습니다.</p>}
           {slider('gain', '음량', -60, 12, 'dB', 0)}
+          {!seq && c.clock?.from !== 0 && (
+            <label className="property audio-channel">
+              <span>소스 채널</span>
+              <select
+                aria-label="소스 오디오 채널"
+                value={c.audioChannels ?? 'stereo'}
+                onChange={(e) => patch({ audioChannels: e.target.value as ChannelMode })}
+              >
+                {channelModes.map((mode) => (
+                  <option key={mode} value={mode}>
+                    {channelNames[mode]}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <div className="audio-actions">
             <Icon
               icon={c.muted ? VolumeX : Volume2}

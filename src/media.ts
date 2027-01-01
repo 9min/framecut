@@ -1,3 +1,4 @@
+import { sourcePlanes } from './audio-channels.ts'
 import { mixing } from './blends.ts'
 import { frameCandidates, timelineIndex, assetIndex, indexSize } from './frame-index.ts'
 import { isAudio, isVideo, layout, isText, textRows } from './tracks.ts'
@@ -750,13 +751,16 @@ export async function* mix(
           if (hi > lo) {
             const length = a.numberOfFrames
             if (left.length < length) left = new Float32Array(length)
-            a.copyTo(left, { format: 'f32-planar', planeIndex: 0 })
-            const mono = a.numberOfChannels === 1
+            const [l, r] = sourcePlanes(c.audioChannels, a.numberOfChannels)
+            a.copyTo(left, { format: 'f32-planar', planeIndex: l })
+            const mono = l === r
             if (!mono) {
               if (right.length < length) right = new Float32Array(length)
-              a.copyTo(right, { format: 'f32-planar', planeIndex: 1 })
+              a.copyTo(right, { format: 'f32-planar', planeIndex: r })
+              if (c.audioChannels === 'mono')
+                for (let k = 0; k < length; k++) left[k] = (left[k] + right[k]) * 0.5
             }
-            const other = mono ? left : right
+            const other = mono || c.audioChannels === 'mono' ? left : right
             const native = a.sampleRate === SR
             for (let i = lo; i < hi; i++) {
               const dest = (i - f * SPF) * 2

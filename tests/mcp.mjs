@@ -848,6 +848,21 @@ try {
   assert.equal(updated.viewer.outputAudio, undefined)
   const target = updated.clips.find((c) => c.lane === 'A1')
   const syncId = updated.clips.find((c) => c.lane === 'V1' && c.asset === target.asset && c.start === 0).id
+  const routedAudio = await invoke('edit_preview', {
+    projectId,
+    revision: updated.revision,
+    operations: [{ type: 'change', id: target.id, patch: { audioChannels: 'right' } }],
+  })
+  assert.equal(routedAudio.result.clips.find((c) => c.id === target.id).audioChannels, 'right')
+  await invoke(
+    'edit_preview',
+    {
+      projectId,
+      revision: updated.revision,
+      operations: [{ type: 'change', id: target.id, patch: { audioChannels: 'unknown' } }],
+    },
+    true,
+  )
   const overlap = await invoke('edit_preview', {
     projectId,
     revision: updated.revision,

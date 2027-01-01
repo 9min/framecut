@@ -3172,6 +3172,7 @@ dialog:has(.mix-board) {
   color: #ffad98;
 }
 
+.audio-channel select,
 .blend-choice select,
 .grades select {
   border: 0;

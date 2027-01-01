@@ -18,6 +18,7 @@ import { validAngle, validSpan, sameAngle } from './camera-time.ts'
 import { flattenCamera, type FlattenCamera } from './flatten-camera.ts'
 import { cameraAudio, type CameraAudioEdit } from './camera-audio.ts'
 import { checkAngles, cutCameras, type CameraEdit, type CameraRefine, type Angle } from './multicam.ts'
+import { channelModes, type ChannelMode } from './audio-channels.ts'
 import { checkVolume, volumeEdit, type VolumePoint, type VolumeEdit } from './volume.ts'
 import { speedPartner, audioTarget, joinAudio, type DetachEdit, type PairEdit } from './audio-edits.ts'
 import {
@@ -89,6 +90,7 @@ export type Clip = Tone & {
   disabled?: boolean
   color?: 'mint' | 'blue' | 'pink' | 'orange' | 'purple'
   motion?: Point[]
+  audioChannels?: ChannelMode
   volume?: VolumePoint[]
   fadeIn?: Fade
   fadeOut?: Fade
@@ -443,6 +445,11 @@ function validateTimeline(p: Project) {
         (!!c.sequence || assets.get(c.asset)?.hasSound) && c.clock?.from !== 0,
         '소리가 있는 클립에만 음량 키프레임을 설정할 수 있습니다.',
       )
+    if (c.audioChannels !== undefined)
+      guard(
+        channelModes.includes(c.audioChannels) && !!assets.get(c.asset)?.hasSound,
+        '채널을 설정할 음향 원본을 선택하세요.',
+      )
     checkFade(c.fadeIn)
     checkFade(c.fadeOut)
     if (c.sequence !== undefined) {
@@ -589,6 +596,7 @@ export function edit(p: Project, a: Action): Project {
         clock,
         muted,
         gain,
+        audioChannels: source.audioChannels,
         volume: source.volume,
         fadeIn,
         fadeOut,

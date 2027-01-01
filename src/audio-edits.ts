@@ -175,10 +175,12 @@ export function joinAudio(p: Project, edit: PairEdit) {
     return p.clips.map((c) => (c === audio || c === video ? { ...c, group } : c))
   }
   if (edit.mode !== 'merge') throw Error('오디오 연결 작업을 확인하세요.')
-  const { muted, gain, fadeIn, fadeOut, volume, clock } = audio
+  const { muted, gain, audioChannels, fadeIn, fadeOut, volume, clock } = audio
   return p.clips
     .filter((c) => c !== audio)
     .map((c) =>
-      c === video ? { ...video, group: undefined, muted, gain, fadeIn, fadeOut, volume, clock } : c,
+      c === video
+        ? { ...video, group: undefined, muted, gain, audioChannels, fadeIn, fadeOut, volume, clock }
+        : c,
     )
 }

@@ -102,6 +102,7 @@ export function transfer(p: Project, a: PasteAttributes) {
         case 'audio':
           next.gain = source.gain
           next.muted = source.muted
+          if (!c.sequence) next.audioChannels = source.audioChannels
           break
         case 'fades':
           for (const side of ['in', 'out'] as const) {

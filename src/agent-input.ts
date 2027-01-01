@@ -1,3 +1,4 @@
+import { channelModes } from './audio-channels.ts'
 import { fadeShapes } from './fades.ts'
 import { blendModes } from './blends.ts'
 import { z } from 'zod'
@@ -143,6 +144,7 @@ export const agentInput = z.strictObject({
         adjustment: z.literal(true).optional(),
         asset: z.string(),
         gain: scalar,
+        audioChannels: z.enum(channelModes).optional(),
         volume: z.array(z.object({ frame: scalar, db: scalar })).optional(),
         text: z.string(),
         size: scalar,

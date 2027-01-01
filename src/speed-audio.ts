@@ -1,3 +1,4 @@
+import { sourcePlanes, downmixStereo, type ChannelMode } from './audio-channels.ts'
 import type { AudioSampleSink } from 'mediabunny'
 import { SR, SPF, type Clip } from './model.ts'
 import { stretchRange, stretch } from './stretch.ts'
@@ -26,7 +27,7 @@ export async function timedAudio(
       let entry = cache.get(c.id)
       if (entry?.start !== start) {
         const range = stretchRange(c, start)
-        const data = await readPcm(sink, origin, range.begin, range.end - range.begin)
+        const data = await readPcm(sink, origin, range.begin, range.end - range.begin, c.audioChannels)
         entry = { start, samples: stretch(range, data) }
         cache.set(c.id, entry)
       }
@@ -45,7 +46,7 @@ export async function timedAudio(
     hi = Math.max(sourceTime(c, a), sourceTime(c, b))
   const begin = Math.floor(lo * SPF),
     length = Math.ceil(hi * SPF) - begin + 3
-  const pcm = await readPcm(sink, origin, begin, length)
+  const pcm = await readPcm(sink, origin, begin, length, c.audioChannels)
   const reverse = c.clock!.reverse
   for (let i = 0; i < (last - first) * SPF; i++) {
     const t = a + i / SPF
@@ -60,7 +61,13 @@ export async function timedAudio(
   }
 }
 
-async function readPcm(sink: AudioSampleSink, origin: number, begin: number, length: number) {
+async function readPcm(
+  sink: AudioSampleSink,
+  origin: number,
+  begin: number,
+  length: number,
+  mode?: ChannelMode,
+) {
   const pcm = new Float32Array(Math.max(0, length) * 2)
   if (length <= 0) return pcm
   for await (const s of sink.samples(
@@ -71,8 +78,10 @@ async function readPcm(sink: AudioSampleSink, origin: number, begin: number, len
       const pos = Math.round((s.timestamp - origin) * SR) - begin
       const arr = new Float32Array(s.numberOfFrames)
       const last = Math.min(length, pos + Math.round((s.numberOfFrames * SR) / s.sampleRate))
+      const planes = sourcePlanes(mode, s.numberOfChannels)
       for (let ch = 0; ch < 2; ch++) {
-        s.copyTo(arr, { format: 'f32-planar', planeIndex: Math.min(ch, s.numberOfChannels - 1) })
+        if (ch === 0 || planes[0] !== planes[1])
+          s.copyTo(arr, { format: 'f32-planar', planeIndex: planes[ch] })
         for (let i = Math.max(0, pos); i < last; i++) {
           const x = ((i - pos) * s.sampleRate) / SR,
             j = Math.min(arr.length - 1, Math.floor(x))
@@ -83,5 +92,6 @@ async function readPcm(sink: AudioSampleSink, origin: number, begin: number, len
       s.close()
     }
   }
+  if (mode === 'mono') downmixStereo(pcm)
   return pcm
 }

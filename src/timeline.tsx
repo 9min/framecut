@@ -1363,7 +1363,12 @@ export function Timeline({
                             />
                           )
                         const original = c.visual ? byAsset.get(c.asset) : a
-                        const peaks = original?.peaks || waveforms.get(c.asset)
+                        const envelope = waveforms.get(c.asset)
+                        const sourceWave =
+                          c.audioChannels && c.audioChannels !== 'swap' && c.audioChannels !== 'stereo'
+                            ? envelope?.[c.audioChannels]
+                            : undefined
+                        const peaks = sourceWave || original?.peaks || envelope?.stereo
                         return (
                           <DetailedClip
                             key={c.id}
