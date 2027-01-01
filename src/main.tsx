@@ -22,7 +22,9 @@ import { formats, type Format } from './delivery.ts'
 import { Meter, MixerPanel } from './mixer-ui.tsx'
 import { FileOutput } from 'lucide-react'
 import { Overlay } from './overlay.tsx'
-import { SlidersVertical, Scan, Grid3X3 } from 'lucide-react'
+import { studio } from './studio.ts'
+import peaks from './peaks.json'
+import { SlidersVertical, Scan, Grid3X3, Grid2X2 } from 'lucide-react'
 import { clones, members } from './selection.ts'
 import { SelectionPanel } from './selection-ui.tsx'
 import type { Transport } from './commands.ts'
@@ -795,10 +797,13 @@ function App({ s }: { s: Session }) {
       setBusy('')
     }
   }
-  function reset(demo = false) {
+  function reset(demo?: 'travel' | 'studio') {
     pause()
-    const next = demo ? initial() : { project: blank(), head: 0, selection: '' }
+    const next =
+      demo === 'studio' ? studio(peaks) : demo ? initial() : { project: blank(), head: 0, selection: '' }
     s.commit(next.project, next.selection, next.head)
+    setAssist(false)
+    if (demo === 'studio') message('네 시점의 오프닝을 더블클릭하면 안쪽의 네 컷을 편집할 수 있습니다.')
     setModal('')
     setZoom(1)
     setRange({})
@@ -835,6 +840,13 @@ function App({ s }: { s: Session }) {
     if (busy || document.querySelector('dialog[open]'))
       throw Error('열려 있는 창을 닫거나 현재 작업이 끝난 뒤에 요청하세요.')
     switch (control.type) {
+      case 'prepare_sample':
+        if (fromClick) {
+          reset(control.sample)
+          return { accepted: true }
+        }
+        setModal(control.sample === 'studio' ? 'studioSample' : 'travelSample')
+        return { awaitingSelection: true }
       case 'prepare_import': {
         const mediaOnly = control.destination === 'media'
         if (fromClick) chooseFiles(mediaOnly)
@@ -1526,6 +1538,19 @@ function App({ s }: { s: Session }) {
           close={() => setModal('')}
         />
       )}
+      {(modal === 'studioSample' || modal === 'travelSample') && (
+        <Modal title="MCP · 실습 프로젝트 열기" close={() => setModal('')}>
+          <p>
+            새 프로젝트를 열고 현재 작업은 최근 프로젝트 목록에 보관합니다. 실행 취소로 돌아올 수 있습니다.
+          </p>
+          <button
+            className="primary wide"
+            onClick={() => reset(modal === 'studioSample' ? 'studio' : 'travel')}
+          >
+            {modal === 'studioSample' ? '멀티캠 실습 열기' : '여행 필름 샘플 열기'}
+          </button>
+        </Modal>
+      )}
       {(modal === 'importMedia' || modal === 'importTimeline') && (
         <Modal title="MCP · 로컬 파일 가져오기" close={() => setModal('')}>
           <p>
@@ -1641,9 +1666,13 @@ function App({ s }: { s: Session }) {
               <Square />
               시퀀스 비우기
             </button>
-            <button onClick={() => reset(true)}>
+            <button onClick={() => reset('travel')}>
               <Film />
               여행 필름 샘플 열기
+            </button>
+            <button onClick={() => reset('studio')}>
+              <Grid2X2 />
+              멀티캠 실습 열기
             </button>
             <button onClick={() => open('exchange')}>
               <FileOutput />

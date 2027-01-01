@@ -86,6 +86,7 @@ const labels = {
   stills: '투명 이미지',
   showcase: '가로·세로 버전',
   tour: '여행 필름 백업·복원·출력',
+  studio: '멀티캠 실습 · 중첩과 자막·레이어',
   screens: '화면 크기',
   startup: '첫 프레임',
   panels: '배포 도구 로딩 중단·재시도',

@@ -23,6 +23,8 @@ test('viewer preview covers every transport command with an explicit action', ()
     '재생',
     '일시 정지',
     '세로 버전 비교',
+    '멀티캠 실습 열기',
+    '여행 필름 샘플 열기',
     '구간 WAV 내보내기',
     'PNG 내보내기',
   ].map(viewRequest)

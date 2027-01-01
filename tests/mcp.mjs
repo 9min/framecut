@@ -187,6 +187,11 @@ try {
   const command = (control) => invoke('editor_transport', { ...scope, control })
   let picked = 0
   page.on('filechooser', () => picked++)
+  const practice = await command({ type: 'prepare_sample', sample: 'studio' })
+  assert.equal(practice.awaitingSelection, true)
+  await btn('멀티캠 실습 열기').waitFor()
+  await page.keyboard.press('Escape')
+  assert.equal((await invoke('editor_context')).projectId, scope.projectId)
   const awaiting = await command({ type: 'prepare_import', destination: 'media' })
   assert.equal(awaiting.awaitingSelection, true)
   assert.equal(awaiting.destination, 'media')

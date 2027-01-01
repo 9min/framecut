@@ -35,6 +35,9 @@ export function viewRequest(text: string): Transport | undefined {
   if (line === '재생') return { type: 'play' }
   if (line === '일시정지' || line === '재생정지') return { type: 'pause' }
   if (line === '원본프레임찾기') return { type: 'match_frame' }
+  if (/^(?:멀티캠|멀티캠편집)(?:실습|샘플|예제)열기$/.test(line))
+    return { type: 'prepare_sample', sample: 'studio' }
+  if (line === '여행필름샘플열기') return { type: 'prepare_sample', sample: 'travel' }
   if (line === '세로버전비교') return { type: 'compare_vertical' }
   const out = line.match(/^(구간)?(MP4|WAV|PNG)내보내기(?:준비)?$/i)
   if (out)
@@ -96,6 +99,8 @@ export function describeView(c: Transport, p: Project, head: number): string {
       return '음성으로 편집 창 열기'
     case 'compare_vertical':
       return '세로 버전 비교 열기'
+    case 'prepare_sample':
+      return (c.sample === 'studio' ? '멀티캠 실습' : '여행 필름 샘플') + '을 새 프로젝트로 열기'
     case 'prepare_import':
       return c.destination === 'media'
         ? '직접 파일을 선택해 미디어에만 추가'

@@ -179,7 +179,9 @@ export function Multicam({
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   })
-  const name = (i: number) => p.assets.find((a) => a.id === angles[i]?.id)?.name
+  const asset = (i: number) => p.assets.find((a) => a.id === angles[i]?.id)
+  const name = (i: number) => asset(i)?.name
+  const canAlign = (i: number) => !!(asset(0)?.hasSound && asset(i)?.hasSound)
   return (
     <Modal title="멀티캠 편집" close={close}>
       <div className="camera-room">
@@ -298,7 +300,7 @@ export function Multicam({
                   <span>{name(i)}</span>
                   <small>
                     <AudioLines size={14} />
-                    기준 소리 유지
+                    {asset(0)?.hasSound ? '기준 소리 유지' : '기준 영상 무음'}
                   </small>
                 </>
               ) : (
@@ -332,7 +334,12 @@ export function Multicam({
                   />
                   <button
                     className="sync-auto"
-                    title="1번과 녹음을 비교합니다 · 현재 싱크에서 ±20초 탐색"
+                    disabled={!canAlign(i)}
+                    title={
+                      canAlign(i)
+                        ? '1번과 녹음을 비교합니다 · 현재 싱크에서 ±20초 탐색'
+                        : '두 원본에 소리가 필요합니다. 싱크 값을 직접 입력하세요.'
+                    }
                     aria-label={i + 1 + '번 자동 싱크'}
                     onClick={() => void measure(i)}
                   >

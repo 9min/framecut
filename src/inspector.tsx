@@ -150,6 +150,15 @@ export function Inspector({
       </div>
     )
   }
+  const info = seq
+    ? seq.name
+    : c.adjustment
+      ? tc(c.start) + ' – ' + tc(stop(c))
+      : isText
+        ? '자막'
+        : c.visual
+          ? p.assets.find((a) => a.id === c.visual?.id)?.name
+          : src?.name
   return (
     <aside className="inspector panel">
       <div className="inspector-head">
@@ -166,17 +175,7 @@ export function Inspector({
                     ? '이미지'
                     : '동영상'}
         </b>
-        <span>
-          {seq
-            ? seq.name
-            : c.adjustment
-              ? tc(c.start) + ' – ' + tc(stop(c))
-              : isText
-                ? '자막'
-                : c.visual
-                  ? p.assets.find((a) => a.id === c.visual?.id)?.name
-                  : src?.name}
-        </span>
+        <span title={info}>{info}</span>
         {targets.length > 1 && (
           <select
             aria-label="클립 트랙"

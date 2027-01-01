@@ -3182,6 +3182,8 @@ dialog:has(.speech) {
   background: #151619;
 }
 .clip-track {
+  flex-shrink: 0;
+  min-width: 46px;
   max-width: 65px;
   padding: 4px 1px;
   background: #2c3037;

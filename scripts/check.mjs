@@ -78,6 +78,7 @@ const jobs = group.length
       'stills',
       'showcase',
       'tour',
+      'studio',
       'screens',
       'startup',
       'panels',
