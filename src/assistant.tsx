@@ -157,9 +157,27 @@ export function Assistant({
           return
         }
         if (!item || s.picked.length > 1) throw Error('분석할 클립 한 개를 선택하세요.')
-        const { ops: cuts, duck } = await detect(p, item.id, s.files, request, controller.signal, setProgress)
+        const {
+          ops: cuts,
+          duck,
+          alignment,
+        } = await detect(p, item.id, s.files, request, controller.signal, setProgress)
         if (revision !== s.state.revision) throw Error('프로젝트가 바뀌었습니다. 다시 분석하세요.')
         const { plan } = await import('./commands.ts')
+        if (request.type === 'cameraSync') {
+          if (!alignment) throw Error('싱크 차이를 확인하지 못했습니다.')
+          setProposal({
+            ...plan(p, cuts),
+            revision,
+            message:
+              request.camera +
+              '번 자동 싱크 · ' +
+              alignment.delta +
+              '프레임 · 상관도 ' +
+              alignment.score.toFixed(2),
+          })
+          return
+        }
         if (request.type === 'duck') {
           if (!duck) throw Error('덕킹 구간을 찾지 못했습니다.')
           setProposal({

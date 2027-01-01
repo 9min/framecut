@@ -57,6 +57,12 @@ try {
   assert.ok(analysis.framesAfter < 600)
   assert.equal(analysis.operations[0].type, 'ripple')
   assert.equal((await invoke('editor_context')).frames, 600)
+  const ambiguous = await invoke(
+    'editor_analyze',
+    { ...scope, clipId: ctx.clips[0].id, analysis: { type: 'cameraSync', camera: 2 } },
+    true,
+  )
+  assert.match(ambiguous.error, /반복/)
   const peak = await invoke('editor_analyze', {
     ...scope,
     clipId: ctx.clips[0].id,

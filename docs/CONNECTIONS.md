@@ -76,6 +76,7 @@ claude mcp add --transport stdio framecut -- "$(command -v node)" "$PWD/scripts/
 | 작업 | 편집 인자 |
 | --- | --- |
 | `multicam` | `id`는 기준 영상입니다. `angles`에 동영상 미디어의 `id`와 기준 대비 `delta` 프레임을 넣습니다. 첫 항목은 기준 영상, 차이는 0입니다. `cuts`에는 첫 컷 시작부터 `frame`과 1부터 시작하는 `camera` 번호를 순서대로 넣습니다. |
+| `editor_analyze`에서 `cameraSync` | 선택한 기준 영상의 `clipId`와 `analysis`의 `camera` 번호(2~4)를 전달합니다. `frame`으로 분석할 시퀀스 위치를 지정할 수 있습니다. `alignment.delta`에 추천 프레임 차이, `score`에 상관도, `overlap`에 비교한 프레임 수가 들어갑니다. |
 | `adjustment` | `a`부터 `b` 직전까지 적용합니다. `preset`은 `neutral`, `mono`, `soft`, `vivid` 중 하나입니다. `opacity`는 0~100, `lane`을 생략하면 위쪽 영상 트랙에 배치합니다. |
 | `nest` | `ids`와 선택 사항인 `name`으로 시퀀스를 만듭니다. |
 | `openSequence`, `closeSequence` | 열 때는 타임라인 배치의 `id`를 넣습니다. 닫을 때는 인자가 없습니다. `path`에서 현재 단계, `sequences`에서 재사용 가능한 소스 정보를 확인합니다. |

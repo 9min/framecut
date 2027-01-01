@@ -1,3 +1,6 @@
+import { cameraRun } from './multicam.ts'
+import { syncWindow, type Alignment, type SyncRequest } from './sync-audio.ts'
+import { mediaIds } from './sequences.ts'
 import { controlClips, type DuckResult } from './duck.ts'
 import type { Channel } from './tracks.ts'
 import type { PeakResult } from './normalize.ts'
@@ -10,6 +13,10 @@ import type { Op, Analysis } from './commands.ts'
 export function analysisRequest(text: string): Analysis | undefined {
   if (text.trim().includes('\n')) return
   const line = text.trim()
+  const sync = line.match(
+    /^(?:(?:멀티캠|카메라)\s*)?([2-4])번\s*(?:카메라\s*)?(?:오디오\s*)?자동\s*(?:싱크|동기화|정렬)$/,
+  )
+  if (sync) return { type: 'cameraSync', camera: +sync[1] }
   const duck = line.match(
     /^([VA][1-8])\s*(?:기준\s*)?(?:자동\s*)?덕킹(?:\s*[-−]?(\d+(?:\.\d+)?)\s*(?:dB)?)?$/i,
   )
@@ -41,6 +48,37 @@ export function analysisRequest(text: string): Analysis | undefined {
     return { type: 'silence', minimum: min ? +min[1] : 0.7, padding: pad ? +pad[1] : 0.1 }
   }
 }
+type AnalysisResult = { ops: Op[]; peaks?: PeakResult[]; duck?: DuckResult; alignment?: Alignment }
+export function alignSources(
+  p: Project,
+  files: Sources,
+  master: string,
+  target: string,
+  guess: number,
+  bounds: Range,
+  anchor: number,
+  signal: AbortSignal,
+  progress?: (n: number) => void,
+) {
+  const assets = [master, target].map((id) => {
+    const src = p.assets.find((a) => a.id === id)
+    if (!src?.hasSound) throw Error('두 원본 모두 소리가 있어야 자동 정렬할 수 있습니다.')
+    return { ...src, poster: '', strip: '', peaks: undefined }
+  })
+  const len = Math.min(bounds.b - bounds.a, syncWindow)
+  const a = Math.max(bounds.a, Math.min(bounds.b - len, anchor - Math.floor(len / 2)))
+  if (a < 0 || len < 60 || a + len > assets[0].frames)
+    throw Error('기준 영상에서 2초 이상 소리가 있는 구간을 선택하세요.')
+  const src: Sources = {}
+  for (const x of assets) if (files[x.id]) src[x.id] = files[x.id]
+  return runAnalysis<Alignment>(
+    { ...blank(), assets },
+    src,
+    { type: 'waveSync', range: { a, b: a + len }, guess },
+    signal,
+    progress,
+  )
+}
 export function analyze(
   p: Project,
   id: string | string[],
@@ -48,7 +86,7 @@ export function analyze(
   request: Analysis,
   signal: AbortSignal,
   progress?: (n: number) => void,
-) {
+): Promise<AnalysisResult> {
   const wanted = Array.isArray(id) ? id : [id]
   const byId = new Map(p.clips.map((c) => [c.id, c]))
   if (
@@ -62,6 +100,34 @@ export function analyze(
     if (!c || c.disabled || p.locks[c.lane]) throw Error('잠기지 않은 트랙에서 사용할 클립을 선택하세요.')
     return { ...c, exit: undefined }
   })
+  if (request.type === 'cameraSync') {
+    const { first, end, angles, cuts } = cameraRun(p, clips[0])
+    const angle = angles[request.camera - 1]
+    if (!angle) throw Error('멀티캠 편집에서 해당 카메라를 추가하세요.')
+    const anchor = request.frame ?? first.start
+    if (anchor < first.start || anchor >= end) throw Error('분석 위치를 멀티캠 구간 안에 두세요.')
+    return alignSources(
+      p,
+      files,
+      first.asset,
+      angle.id,
+      angle.delta,
+      { a: first.offset, b: first.offset + end - first.start },
+      first.offset + anchor - first.start,
+      signal,
+      progress,
+    ).then((alignment) => ({
+      alignment,
+      ops: [
+        {
+          type: 'multicam',
+          id: first.id,
+          cuts,
+          angles: angles.map((x) => (x === angle ? { ...angle, delta: alignment.delta } : x)),
+        },
+      ],
+    }))
+  }
   if (request.type === 'duck') {
     const target = clips[0]
     if (target.len > 30 * 86400) throw Error('24시간 이내의 클립을 선택하세요.')
@@ -90,7 +156,6 @@ export function analyze(
   )
 }
 
-import { mediaIds } from './sequences.ts'
 export function measureMaster(
   p: Project,
   files: Sources,
@@ -146,7 +211,11 @@ export function measureOutput(
 function runAnalysis<T>(
   project: Project,
   src: Sources,
-  request: Analysis | { type: 'loudness'; range: Range } | { type: 'output'; file: Blob; frames: number },
+  request:
+    | Exclude<Analysis, { type: 'cameraSync' }>
+    | SyncRequest
+    | { type: 'loudness'; range: Range }
+    | { type: 'output'; file: Blob; frames: number },
   signal: AbortSignal,
   progress?: (n: number) => void,
 ) {

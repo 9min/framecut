@@ -43,6 +43,10 @@ await project('multicam', async ({ page, click, btn, key, jump, input, shot, fol
   await click('전환 취소')
   await click('전환 취소')
   await input('2번 싱크', 7)
+  await click('2번 자동 싱크')
+  await page.locator('.sync-suggestion').filter({ hasText: /반복/ }).waitFor()
+  assert.equal(await page.getByLabel('2번 싱크').inputValue(), '7')
+  await click('싱크 분석 닫기')
   const seek = async (f) => {
     await page.getByLabel('멀티캠 위치').fill(String(f))
     await wait(f)

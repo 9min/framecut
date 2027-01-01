@@ -228,3 +228,36 @@ dialog:has(.camera-room) {
     display: none;
   }
 }
+
+.sync-auto,
+.sync-suggestion {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.sync-auto {
+  border-radius: 5px;
+  padding: 6px 8px;
+  background: #253831;
+  color: var(--mint);
+}
+.sync-suggestion {
+  margin-top: 10px;
+  padding: 7px 10px;
+  background: #171b1f;
+  border: 1px solid #344440;
+  border-radius: 6px;
+  flex-wrap: wrap;
+}
+.sync-suggestion b {
+  color: var(--mint);
+}
+.sync-suggestion span {
+  margin-right: auto;
+}
+@media (max-width: 900px) {
+  .cam-settings {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

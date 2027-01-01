@@ -1,3 +1,4 @@
+import { estimate, type SyncRequest } from './sync-audio.ts'
 import { duckEnvelope } from './duck.ts'
 import { isAudio } from './tracks.ts'
 import { samplePeak, reading, peakPlan, possible } from './normalize.ts'
@@ -105,13 +106,22 @@ self.onmessage = async ({
   data: {
     project: Project
     files: Sources
-    request: Analysis | { type: 'loudness'; range: Range } | { type: 'output'; file: Blob; frames: number }
+    request:
+      | Exclude<Analysis, { type: 'cameraSync' }>
+      | SyncRequest
+      | { type: 'loudness'; range: Range }
+      | { type: 'output'; file: Blob; frames: number }
   }
 }) => {
   const bank = new Bank()
   bank.files = data.files
   const { project, request } = data
   try {
+    if (request.type === 'waveSync') {
+      const result = await estimate(project, bank, request, (progress) => self.postMessage({ progress }))
+      self.postMessage(result)
+      return
+    }
     if (request.type === 'output') {
       const result = await checkOutput(request.file, request.frames, (progress) =>
         self.postMessage({ progress }),

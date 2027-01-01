@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Pause, Play, Plus, Undo2, X, AudioLines, Scissors } from 'lucide-react'
+import { alignSources } from './analyze.ts'
+import type { Alignment } from './sync-audio.ts'
 import { Modal, Icon, NumberBox, fill } from './ui.tsx'
 import { clamp, tc, type Project, type Clip } from './model.ts'
 import { Monitor } from './playback.ts'
@@ -34,6 +36,15 @@ export function Multicam({
   const { first, end } = session
   const [angles, setAngles] = useState(session.angles)
   const [cuts, setCuts] = useState(session.cuts)
+  const job = useRef<AbortController | null>(null)
+  const [sync, setSync] = useState<{ i: number; progress?: number; result?: Alignment; error?: string }>()
+  useEffect(() => {
+    setSync(undefined)
+    return () => {
+      job.current?.abort()
+      job.current = null
+    }
+  }, [angles])
   const undo = useRef<Switch[][]>([])
   const [position, setPosition] = useState(head >= first.start && head < end ? head : first.start)
   const [playing, setPlaying] = useState(false)
@@ -93,6 +104,31 @@ export function Multicam({
     },
     [monitor],
   )
+  async function measure(i: number) {
+    setPlaying(false)
+    job.current?.abort()
+    const controller = new AbortController()
+    job.current = controller
+    setSync({ i, progress: 0 })
+    try {
+      const result = await alignSources(
+        p,
+        bank.files,
+        first.asset,
+        angles[i].id,
+        angles[i].delta,
+        { a: first.offset, b: first.offset + end - first.start },
+        first.offset + position - first.start,
+        controller.signal,
+        (progress) => setSync({ i, progress }),
+      )
+      if (!controller.signal.aborted) setSync({ i, result })
+    } catch (e) {
+      if (!controller.signal.aborted) setSync({ i, error: (e as Error).message })
+    } finally {
+      if (job.current === controller) job.current = null
+    }
+  }
   function seek(f: number) {
     setPlaying(false)
     setPosition(clamp(f, first.start, end - 1))
@@ -294,6 +330,15 @@ export function Multicam({
                       setAngles(angles.map((x, j) => (j === i ? { ...x, delta: Math.round(delta) } : x)))
                     }}
                   />
+                  <button
+                    className="sync-auto"
+                    title="1번과 녹음을 비교합니다 · 현재 싱크에서 ±20초 탐색"
+                    aria-label={i + 1 + '번 자동 싱크'}
+                    onClick={() => void measure(i)}
+                  >
+                    <AudioLines size={14} />
+                    자동
+                  </button>
                   {i >= 2 && i === angles.length - 1 && (
                     <Icon
                       icon={X}
@@ -311,6 +356,41 @@ export function Multicam({
             </div>
           ))}
         </div>
+        {sync && (
+          <div role="status" className="sync-suggestion">
+            <b>{sync.i + 1}번 싱크</b>
+            {sync.result ? (
+              <>
+                <span>
+                  {sync.result.delta > 0 ? '+' : ''}
+                  {sync.result.delta}프레임 · 음량 변화 상관도 {sync.result.score.toFixed(2)} ·{' '}
+                  {(sync.result.overlap / 30).toFixed(1)}초 비교
+                </span>
+                <button
+                  className="secondary"
+                  onClick={() => {
+                    setPlaying(false)
+                    setAngles(angles.map((x, i) => (i === sync.i ? { ...x, delta: sync.result!.delta } : x)))
+                  }}
+                >
+                  싱크 반영
+                </button>
+              </>
+            ) : sync.error ? (
+              <span>{sync.error}</span>
+            ) : (
+              <span>두 원본의 소리 비교 중 · {Math.round((sync.progress ?? 0) * 100)}%</span>
+            )}
+            <Icon
+              icon={X}
+              label="싱크 분석 닫기"
+              onClick={() => {
+                job.current?.abort()
+                setSync(undefined)
+              }}
+            />
+          </div>
+        )}
         {(issue || error) && (
           <p role="alert" className="warning">
             {error || issue}
