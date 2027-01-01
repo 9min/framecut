@@ -5,7 +5,10 @@ export type FadeEdit = { type: 'fade'; id: string; side: 'in' | 'out'; frames: n
 export function checkFade(range?: Range) {
   if (
     range &&
-    (!Number.isSafeInteger(range.a) || !Number.isSafeInteger(range.b) || range.a < 0 || range.b <= range.a)
+    (!Number.isSafeInteger(range.a) ||
+      !Number.isSafeInteger(range.b) ||
+      range.a < -2592000 ||
+      range.b <= range.a)
   )
     throw Error('페이드 구간이 유효하지 않습니다.')
 }

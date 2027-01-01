@@ -163,6 +163,18 @@ try {
   })
   assert.match(pitch.changes[0], /음높이 유지/)
   assert.equal(pitch.framesAfter, 540)
+  const substitute = {
+    type: 'replaceSource',
+    id: ctx.clips[0].id,
+    asset: ctx.clips[1].asset,
+    offset: 97,
+    frame: 97,
+  }
+  const swapped = await invoke('edit_preview', { ...scope, operations: [substitute] })
+  assert.equal(swapped.result.clips[0].asset, ctx.clips[1].asset)
+  assert.equal(swapped.framesAfter, 600)
+  assert.match(swapped.changes[0], /B.mp4.*정렬.*길이와 효과 유지/)
+  await invoke('edit_preview', { ...scope, operations: [{ ...substitute, offset: 98 }] }, true)
   const exactLength = await invoke('edit_preview', {
     ...scope,
     operations: [

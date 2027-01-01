@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { ReplacePanel, type Swap } from './replace-panel.tsx'
 import { fitSource, fitMethods, fitNames, type FitMethod, type Placement } from './fit-source.ts'
 import './source-fit.css'
 import { SourceSpecs } from './source-specs.tsx'
@@ -11,6 +12,7 @@ import type { Sources } from './media.ts'
 export type Span = { a: number; b: number }
 export function AssetModal({
   locate,
+  swap,
   jumpTo,
   match,
   targets,
@@ -26,6 +28,7 @@ export function AssetModal({
   overlay,
   marks,
 }: {
+  swap?: Swap
   match?: Match
   locate: (sourceFrame: number) => SourceUse[]
   jumpTo: (use: SourceUse) => void
@@ -52,6 +55,8 @@ export function AssetModal({
     [pos, setPos] = useState(match?.sourceFrame ?? 0),
     [playing, setPlaying] = useState(false)
   const [result, setResult] = useState<{ frame: number; uses: SourceUse[]; shown: number }>()
+  const [swapping, swapMode] = useState(false)
+  const replacing = swapping && !!swap
   const [destination, choose] = useState<Channel>(asset.kind === 'audio' ? 'A1' : 'V1')
   const available = targets.filter((l) =>
     isAudio(l) ? asset.hasSound || asset.kind === 'audio' : asset.kind !== 'audio',
@@ -90,7 +95,7 @@ export function AssetModal({
     }
   }
   function send(mode: 'insert' | 'overwrite' | 'add') {
-    if (!locked.length && (mode === 'add' || !problem))
+    if (!replacing && !locked.length && (mode === 'add' || !problem))
       place(mode, { a, b }, destination, sound, mode === 'add' ? undefined : fitted)
   }
   function find(shortcut = false) {
@@ -231,7 +236,7 @@ export function AssetModal({
   }
   return (
     <Modal title={asset.name} close={close}>
-      <div className={region ? 'source-view source-range' : 'source-view'}>
+      <div className={region || replacing ? 'source-view source-range' : 'source-view'}>
         <div className="source-media">
           <div className="source-info">
             <b>소스 모니터</b>
@@ -241,6 +246,18 @@ export function AssetModal({
               active={!!result}
               onClick={() => find()}
             />
+            {swap && (
+              <button
+                className="source-replace-toggle"
+                aria-pressed={replacing}
+                onClick={() => {
+                  media.current?.pause()
+                  swapMode(!replacing)
+                }}
+              >
+                {replacing ? '원본 배치로 돌아가기' : '선택 컷 교체'}
+              </button>
+            )}
             {match && !still && (
               <button
                 className="source-match"
@@ -364,169 +381,187 @@ export function AssetModal({
           )}
         </div>
         <div className="source-placement">
-          {proxy}
-          {available.length > 1 && (
-            <div className="source-routes">
-              <label className="source-target">
-                대상 트랙
-                <select
-                  aria-label="대상 트랙"
-                  value={destination}
-                  onChange={(e) => choose(e.target.value as Channel)}
-                >
-                  {available.map((l) => (
-                    <option key={l} value={l}>
-                      {l}
-                      {isAudio(l) && asset.kind === 'video' ? ' · 소리만' : ''}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {canRoute && (
-                <label className="source-target">
-                  원본 소리
-                  <select
-                    aria-label="원본 소리"
-                    value={route ?? ''}
-                    onChange={(e) => setRoute((e.target.value || undefined) as SourceSound | undefined)}
-                  >
-                    <option value="">영상에 포함</option>
-                    <option value="off">영상만</option>
-                    {targets.filter(isAudio).map((l) => (
-                      <option key={l} value={l}>
-                        {l} · 분리
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-            </div>
-          )}
-          {locked.length > 0 ? (
-            <p className="warning" role="alert">
-              {locked.join(' · ')} 트랙의 잠금을 해제하세요.
-            </p>
+          {replacing && swap ? (
+            <ReplacePanel
+              key={swap.target.id}
+              swap={swap}
+              asset={asset}
+              start={a}
+              pos={pos}
+              playing={playing}
+              cancel={() => swapMode(false)}
+            />
           ) : (
-            isAudio(sound) && (
-              <small className="source-sync">영상과 소리를 같은 시각에 배치해 그룹으로 연결합니다.</small>
-            )
-          )}
-          {following.length > 0 && (
-            <small className="source-sync">삽입 시 함께 이동 · {following.join(' · ')}</small>
-          )}
-          <div className="place">
-            {asset.kind !== 'audio' && (
-              <button
-                className="secondary"
-                disabled={locks.V2 || (isAudio(sound) && locks[sound])}
-                onClick={() => overlay({ a, b }, sound)}
-              >
-                V2에 겹쳐 놓기
-              </button>
-            )}
-            {compare && (
-              <button className="secondary" onClick={() => compare({ a, b })}>
-                선택 구간과 A/B 비교
-              </button>
-            )}
-          </div>
-          {region && (
-            <div className="source-fit">
-              <label>
-                구간 맞추기
-                <select
-                  value={fit}
-                  onChange={(e) => chooseFit(e.target.value as FitMethod | '')}
-                  aria-label="구간 맞추기"
-                >
-                  <option value="">재생 위치 기준</option>
-                  {still ? (
-                    <option value="sourceIn">사진 길이 맞추기</option>
-                  ) : (
-                    fitMethods.map((method) => (
-                      <option key={method} value={method}>
-                        {fitNames[method]}
-                      </option>
-                    ))
+            <>
+              {proxy}
+              {available.length > 1 && (
+                <div className="source-routes">
+                  <label className="source-target">
+                    대상 트랙
+                    <select
+                      aria-label="대상 트랙"
+                      value={destination}
+                      onChange={(e) => choose(e.target.value as Channel)}
+                    >
+                      {available.map((l) => (
+                        <option key={l} value={l}>
+                          {l}
+                          {isAudio(l) && asset.kind === 'video' ? ' · 소리만' : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {canRoute && (
+                    <label className="source-target">
+                      원본 소리
+                      <select
+                        aria-label="원본 소리"
+                        value={route ?? ''}
+                        onChange={(e) => setRoute((e.target.value || undefined) as SourceSound | undefined)}
+                      >
+                        <option value="">영상에 포함</option>
+                        <option value="off">영상만</option>
+                        {targets.filter(isAudio).map((l) => (
+                          <option key={l} value={l}>
+                            {l} · 분리
+                          </option>
+                        ))}
+                      </select>
+                    </label>
                   )}
-                </select>
-              </label>
-              <div className="fit-span">
-                <span>타임라인</span>
-                <time>
-                  {tc(region.a)} – {tc(region.b)}
-                </time>
-                <b>{region.b - region.a}f</b>
-              </div>
-              <div aria-live="polite">
-                {problem ? (
-                  <p role="alert">{problem}</p>
-                ) : (
-                  fitted && (
-                    <>
-                      {!still && (
-                        <div className="fit-span">
-                          <span>사용 원본</span>
-                          <time>
-                            {tc(fitted.clock?.lo ?? fitted.offset)} –{' '}
-                            {tc(fitted.clock?.hi ?? fitted.offset + fitted.len)}
-                          </time>
-                          <b>{fitted.clock ? Number(fitted.clock.from.toFixed(3)) + '%' : '100%'}</b>
-                        </div>
-                      )}
-                      <div className="fit-span result">
-                        <span>배치 결과</span>
-                        <time>
-                          {tc(fitted.start)} – {tc(fitted.start + fitted.len)}
-                        </time>
-                        <b>{fitted.len}f</b>
-                      </div>
-                      {adjustPitch && (
-                        <label className="fit-pitch">
-                          <input type="checkbox" checked={pitch} onChange={(e) => keep(e.target.checked)} />
-                          음높이 유지
-                        </label>
-                      )}
-                      <p>
-                        {fit === 'speed'
-                          ? '원본과 타임라인의 양 끝을 유지합니다.'
-                          : fit === 'timelineIn' || fit === 'timelineOut'
-                            ? '원본 구간 길이를 유지합니다.'
-                            : '타임라인 구간 길이를 유지합니다.'}{' '}
-                        삽입하면 뒤의 컷이 밀립니다.
-                      </p>
-                    </>
-                  )
+                </div>
+              )}
+              {locked.length > 0 ? (
+                <p className="warning" role="alert">
+                  {locked.join(' · ')} 트랙의 잠금을 해제하세요.
+                </p>
+              ) : (
+                isAudio(sound) && (
+                  <small className="source-sync">영상과 소리를 같은 시각에 배치해 그룹으로 연결합니다.</small>
+                )
+              )}
+              {following.length > 0 && (
+                <small className="source-sync">삽입 시 함께 이동 · {following.join(' · ')}</small>
+              )}
+              <div className="place">
+                {asset.kind !== 'audio' && (
+                  <button
+                    className="secondary"
+                    disabled={locks.V2 || (isAudio(sound) && locks[sound])}
+                    onClick={() => overlay({ a, b }, sound)}
+                  >
+                    V2에 겹쳐 놓기
+                  </button>
+                )}
+                {compare && (
+                  <button className="secondary" onClick={() => compare({ a, b })}>
+                    선택 구간과 A/B 비교
+                  </button>
                 )}
               </div>
-            </div>
+              {region && (
+                <div className="source-fit">
+                  <label>
+                    구간 맞추기
+                    <select
+                      value={fit}
+                      onChange={(e) => chooseFit(e.target.value as FitMethod | '')}
+                      aria-label="구간 맞추기"
+                    >
+                      <option value="">재생 위치 기준</option>
+                      {still ? (
+                        <option value="sourceIn">사진 길이 맞추기</option>
+                      ) : (
+                        fitMethods.map((method) => (
+                          <option key={method} value={method}>
+                            {fitNames[method]}
+                          </option>
+                        ))
+                      )}
+                    </select>
+                  </label>
+                  <div className="fit-span">
+                    <span>타임라인</span>
+                    <time>
+                      {tc(region.a)} – {tc(region.b)}
+                    </time>
+                    <b>{region.b - region.a}f</b>
+                  </div>
+                  <div aria-live="polite">
+                    {problem ? (
+                      <p role="alert">{problem}</p>
+                    ) : (
+                      fitted && (
+                        <>
+                          {!still && (
+                            <div className="fit-span">
+                              <span>사용 원본</span>
+                              <time>
+                                {tc(fitted.clock?.lo ?? fitted.offset)} –{' '}
+                                {tc(fitted.clock?.hi ?? fitted.offset + fitted.len)}
+                              </time>
+                              <b>{fitted.clock ? Number(fitted.clock.from.toFixed(3)) + '%' : '100%'}</b>
+                            </div>
+                          )}
+                          <div className="fit-span result">
+                            <span>배치 결과</span>
+                            <time>
+                              {tc(fitted.start)} – {tc(fitted.start + fitted.len)}
+                            </time>
+                            <b>{fitted.len}f</b>
+                          </div>
+                          {adjustPitch && (
+                            <label className="fit-pitch">
+                              <input
+                                type="checkbox"
+                                checked={pitch}
+                                onChange={(e) => keep(e.target.checked)}
+                              />
+                              음높이 유지
+                            </label>
+                          )}
+                          <p>
+                            {fit === 'speed'
+                              ? '원본과 타임라인의 양 끝을 유지합니다.'
+                              : fit === 'timelineIn' || fit === 'timelineOut'
+                                ? '원본 구간 길이를 유지합니다.'
+                                : '타임라인 구간 길이를 유지합니다.'}{' '}
+                            삽입하면 뒤의 컷이 밀립니다.
+                          </p>
+                        </>
+                      )
+                    )}
+                  </div>
+                </div>
+              )}
+              <div className={fit && region ? 'place fitting' : 'place'}>
+                <button
+                  className="secondary"
+                  disabled={locked.length > 0 || !!problem}
+                  title="쉼표 (,)"
+                  onClick={() => send('insert')}
+                >
+                  {region && fit ? '구간에 삽입' : '재생 위치에 삽입'}
+                </button>
+                <button
+                  className="secondary"
+                  disabled={locked.length > 0 || !!problem}
+                  title="마침표 (.)"
+                  onClick={() => send('overwrite')}
+                >
+                  {region && fit ? '구간 덮어쓰기' : '덮어쓰기'}
+                </button>
+              </div>
+              <button
+                className={fit && region ? 'secondary wide append-raw' : 'primary wide'}
+                disabled={locked.length > 0}
+                onClick={() => send('add')}
+              >
+                <Plus />
+                {region && fit ? '원본 선택 길이로 트랙 끝에 추가' : '트랙 끝에 추가'}
+              </button>
+            </>
           )}
-          <div className={fit && region ? 'place fitting' : 'place'}>
-            <button
-              className="secondary"
-              disabled={locked.length > 0 || !!problem}
-              title="쉼표 (,)"
-              onClick={() => send('insert')}
-            >
-              {region && fit ? '구간에 삽입' : '재생 위치에 삽입'}
-            </button>
-            <button
-              className="secondary"
-              disabled={locked.length > 0 || !!problem}
-              title="마침표 (.)"
-              onClick={() => send('overwrite')}
-            >
-              {region && fit ? '구간 덮어쓰기' : '덮어쓰기'}
-            </button>
-          </div>
-          <button
-            className={fit && region ? 'secondary wide append-raw' : 'primary wide'}
-            disabled={locked.length > 0}
-            onClick={() => send('add')}
-          >
-            <Plus />
-            {region && fit ? '원본 선택 길이로 트랙 끝에 추가' : '트랙 끝에 추가'}
-          </button>
         </div>
       </div>
     </Modal>

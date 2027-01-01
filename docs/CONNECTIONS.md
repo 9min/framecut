@@ -18,6 +18,8 @@ B.mp4 음량 -6dB
 
 `A1 리플 동기화 끄기`, `T1 삽입 동기화 켜기`로 편집에 따라 움직일 트랙을 정합니다. MCP에는 `{"type":"sync","lane":"A1","mode":"ripple","on":false}`를 사용합니다. `editor_context`의 `tracks.sync`에 기록이 없는 트랙은 리플 켜짐, 삽입 꺼짐입니다. 트림 대상은 `ripple`의 `primary`로 지정합니다. 대상 트랙의 동기화가 꺼져 있어도 직접 트림할 수 있습니다. `primary`와 `lanes`는 동시에 지정할 수 없습니다.
 
+선택한 컷의 원본을 바꿀 때는 `{"type":"replaceSource","id":"클립 ID","asset":"새 원본 ID","offset":60,"frame":90}`처럼 요청합니다. 새 원본의 60번 프레임을 타임라인 90번 프레임에 맞춥니다. `frame`을 생략하면 `offset`은 원본 IN입니다. 영상과 분리 오디오가 같은 구간과 속도로 연결되어 있으면 둘을 한 번에 바꿉니다. 한쪽 ID만 지정하세요. 새 원본의 길이나 소리가 부족하면 변경을 거절합니다.
+
 3점·4점 편집은 `place`의 `fit`으로 지정합니다. 예를 들어 `{"type":"place","mode":"overwrite","asset":"원본 ID","lane":"V1","audio":"A1","offset":30,"len":120,"frame":60,"fit":{"end":150,"method":"speed","preservePitch":true}}`는 원본 30~150을 타임라인 60~150에 133.333…%로 맞추고 A1도 동일하게 조절합니다. 양쪽 모두 끝은 제외합니다. `method`가 `sourceIn` 또는 `sourceOut`이면 원본의 한쪽 끝을 고정해 타임라인 길이를 맞춥니다. `timelineIn` 또는 `timelineOut`이면 원본 전체 길이를 타임라인 한쪽에 정렬합니다. `speed`는 25~400%입니다. `mode`는 `insert` 또는 `overwrite`를 사용합니다.
 
 소스 모니터의 작업은 `place`로 제안할 수 있습니다. 예를 들어 `{"type":"place","mode":"insert","asset":"원본 ID","lane":"V1","audio":"A1","frame":90,"offset":60,"len":60}`은 재생 시간 3초에 2초 분량을 영상과 음원으로 나눠 삽입합니다. `audio`가 `"off"`이면 영상만 배치합니다. 생략하면 영상에 소리를 포함합니다. 소리만 쓰려면 `lane`에 오디오 트랙을 지정하고 `audio`를 생략하세요.

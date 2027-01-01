@@ -1930,6 +1930,23 @@ function App({ s }: { s: Session }) {
       {sample && (
         <AssetModal
           match={sourceView.match}
+          swap={
+            item?.asset &&
+            !item.rig &&
+            !item.visual &&
+            !item.adjustment &&
+            !item.sequence &&
+            (s.picked.length === 1 || (s.picked.length === 2 && !!item.group))
+              ? {
+                  p: project,
+                  target: item,
+                  head,
+                  apply: (op) => {
+                    if (act(op, item.id, at(item, head) ? head : item.start)) setSample(undefined)
+                  },
+                }
+              : undefined
+          }
           locate={(sourceFrame) => sourceUses(project, sample.id, sourceFrame)}
           jumpTo={({ clipId, a }) => {
             setSample(undefined)

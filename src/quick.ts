@@ -134,6 +134,7 @@ export function parseCommands(
     const cam = s.match(
       /^(?:([\d.]+)\s*초(?:에|에서)?\s*)?(?:멀티캠|카메라)\s*([1-4])번?(?:으로)?(?:\s*전환)?$/,
     )
+    const replaceMedia = s.match(/^원본\s*교체\s+(.+?)\s+(\d+(?:\.\d+)?)\s*(초|프레임)(?:\s*(헤드\s*맞춤))?$/)
     const media = s.match(
       /^(.+?)\s+(\d+(?:\.\d+)?)초부터\s*(\d+(?:\.\d+)?)초까지\s+([VA][1-8])(?:\s*(?:\+\s*)?(A[1-8]|영상만))?\s+(삽입|덮어쓰기)(?:\s+(\d+(?:\.\d+)?)초\s*~\s*(\d+(?:\.\d+)?)초\s+(원본 IN|원본 OUT|타임라인 IN|타임라인 OUT|속도 맞춤)(?:\s+(음높이 유지))?)?$/i,
     )
@@ -159,7 +160,18 @@ export function parseCommands(
     } else if (s === '시퀀스 열기' || s === '중첩 열기') op = { type: 'openSequence', id: selection }
     else if (/^(시퀀스|중첩)\s*(펼치기|풀기)$/.test(s)) op = { type: 'expandSequence', id: selection }
     else if (s === '상위 시퀀스로' || s === '시퀀스 닫기') op = { type: 'closeSequence' }
-    else if (media) {
+    else if (replaceMedia) {
+      if (!selected) throw Error('교체할 컷을 선택하세요.')
+      const matches = q.assets.filter((x) => x.name === replaceMedia[1])
+      if (matches.length !== 1) throw Error('미디어에서 이름이 일치하는 원본 하나를 찾을 수 없습니다.')
+      op = {
+        type: 'replaceSource',
+        id: selected.id,
+        asset: matches[0].id,
+        offset: replaceMedia[3] === '초' ? frame(replaceMedia[2]) : +replaceMedia[2],
+        frame: replaceMedia[4] ? head : undefined,
+      }
+    } else if (media) {
       const originals = q.assets.filter((asset) => asset.name === media[1])
       if (originals.length !== 1) throw Error('미디어에서 이름이 일치하는 원본 하나를 찾을 수 없습니다.')
       const offset = frame(media[2]),

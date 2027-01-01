@@ -22,6 +22,7 @@ import { checkGrade, checkLooks, grading, type Look, type Grade, type GradeEdit 
 import { checkStyle, styleClips, type TitleEdit, type TitleStyle } from './titles.ts'
 import { checkMixer, flat, type Mixer, type MixerEdit } from './mixer.ts'
 import { exitEdit, normalizeExits, validateExit, type Exit, type TransitionEdit } from './transitions.ts'
+import { replaceSource, type ReplaceSource } from './replace-source.ts'
 import { checkClock, timing, type DurationEdit, type SpeedEdit, type HoldEdit, type Clock } from './retime.ts'
 import { batch, type BatchEdit } from './selection.ts'
 import { checkFade, setFade, type FadeEdit } from './fades.ts'
@@ -287,6 +288,7 @@ export const actions = {
   roll: '롤 편집',
   slide: '슬라이드',
   place: '삽입 또는 덮어쓰기',
+  replaceSource: '선택한 컷 원본 교체',
   take: '영상 테이크 교체',
   multicam: '멀티캠 편집',
   cameraAudio: '멀티캠 오디오 가져오기',
@@ -327,6 +329,7 @@ export type Action =
   | FadeEdit
   | MotionEdit
   | MaskPath
+  | ReplaceSource
   | { type: 'take'; id: string; asset: string; a: number; b: number; offset: number }
   | { type: 'add'; clip: Clip }
   | { type: 'import'; assets: Asset[]; clips: Clip[] }
@@ -716,6 +719,9 @@ export function edit(p: Project, a: Action): Project {
     case 'cameraReplace':
     case 'multicam':
       q.clips = cutCameras(p, find(a.id), a)
+      break
+    case 'replaceSource':
+      q.clips = replaceSource(p, a)
       break
     case 'take': {
       const c = find(a.id)

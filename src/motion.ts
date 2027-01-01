@@ -12,7 +12,8 @@ export function checkMotion(c: Clip) {
   if (c.motion === undefined) return
   if (!Array.isArray(c.motion) || isAudioTrack(c.lane) || c.motion.length > 2000)
     throw Error('키프레임 정보를 확인하세요.')
-  let prev = -1
+  // A replaced source can retain an incoming curve anchored before source zero.
+  let prev = -2592001
   for (const p of c.motion) {
     if (
       !Number.isSafeInteger(p.frame) ||

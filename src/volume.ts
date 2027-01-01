@@ -11,7 +11,8 @@ export function checkVolume(points?: VolumePoint[]) {
   if (points === undefined) return
   if (!Array.isArray(points) || !points.length || points.length > maxKeys)
     throw Error('클립당 음량 키프레임은 최대 ' + maxKeys + '개입니다.')
-  let prev = -1
+  // Preserve the slope of trimmed envelopes when rebasing a source.
+  let prev = -2592001
   for (const k of points) {
     if (
       !k ||

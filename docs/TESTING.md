@@ -89,6 +89,7 @@ node scripts/verify_release.mjs local
 | Y와 Ctrl 드래그, 양 끝 고정·제한·취소·다시 실행, 600프레임 MP4 대조 | `RUN=stretch npm run test:browser -- stretch-edge paired-rate fine-speed mcp` |
 | 연결된 영상과 분리 오디오 동시 배속, 역재생·재결합 WAV 대조 | `RUN=pair npm run test:browser -- paired-rate pair fine-speed mcp` |
 | 소수점 배속과 길이 지정, 역재생·가속 MP4의 전체 원본 번호 대조 | `RUN=rate npm run test:browser -- fine-speed retime pitch rate-export mcp` |
+| 원본 교체와 헤드 맞춤, 300프레임 MP4와 교체 음향 주파수 확인 | `RUN=swap npm run test:browser -- replace-source fit-source match takes mcp` |
 | 3점·4점 편집, 120→90프레임, 두 WAV와 MP4 원본 위치 확인 | `RUN=fit npm run test:browser -- fit-source source patch mcp` |
 | 타임라인과 원본 프레임 양방향 검사, 속도 램프와 MCP | `RUN=sources npm run test:browser -- source match retime mcp` |
 | 트랙별 구간 편집과 두 MP4의 프레임 번호, 독립 오디오 비교 | `RUN=zone npm run test:browser -- zone` |

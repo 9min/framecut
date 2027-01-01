@@ -1,0 +1,84 @@
+.source-replace-toggle {
+  font-size: 12px;
+  border: 1px solid #4b515c;
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+.source-replace-toggle:hover,
+.source-replace-toggle[aria-pressed='true'] {
+  color: var(--mint);
+  background: #203832;
+}
+.replace-panel h3,
+.swap-file,
+.swap-controls,
+.swap-mode {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.replace-panel h3 {
+  margin: 0 0 15px;
+  font-size: 14px;
+  font-weight: 620;
+}
+.swap-file {
+  font-size: 12px;
+  background: #292c32;
+  padding: 11px;
+  border-radius: 6px;
+}
+.swap-file span,
+.swap-file time {
+  white-space: nowrap;
+  color: #a6afba;
+}
+.swap-file b {
+  font-weight: 550;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.swap-file time {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.swap-file.next {
+  background: #213735;
+  color: #8ff8d9;
+}
+.replace-panel > svg {
+  display: block;
+  margin: 5px 8px;
+  color: #97a0ad;
+}
+.swap-mode {
+  margin-top: 18px;
+  border-radius: 7px;
+  background: #16171a;
+  padding: 3px;
+  gap: 2px;
+}
+.swap-mode button {
+  flex: 1;
+  white-space: nowrap;
+  height: 31px;
+  font-size: 12px;
+  color: #b7bec9;
+  border-radius: 5px;
+}
+.swap-mode button[aria-pressed='true'] {
+  background: #383d46;
+  color: white;
+}
+.swap-controls button {
+  flex: 1;
+  justify-content: center;
+}
+.replace-panel .fit-span {
+  flex-wrap: wrap;
+}
+.replace-panel .fit-span b {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}

@@ -52,6 +52,7 @@ const jobs = group.length
       'attributes',
       'source',
       'fit-source',
+      'replace-source',
       'patch',
       'match',
       'retime',
