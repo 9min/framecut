@@ -24,6 +24,7 @@ import { FPS, id, SR, SPF } from './primitives.ts'
 export { FPS, id, SR, SPF }
 import {
   type Lane,
+  type audios,
   type Layout,
   type TrackEdit,
   type SyncEdit,
@@ -36,6 +37,7 @@ import {
   layout,
 } from './tracks.ts'
 export { lanes, type Lane } from './tracks.ts'
+export type SourceSound = 'off' | (typeof audios)[number]
 export type Asset = {
   id: string
   name: string
@@ -305,7 +307,7 @@ export type Action =
   | { type: 'rename'; title: string }
   | { type: 'clear' }
   | { type: 'slip' | 'roll' | 'slide'; id: string; delta: number }
-  | { type: 'place'; mode: 'insert' | 'overwrite'; clip: Clip }
+  | { type: 'place'; mode: 'insert' | 'overwrite' | 'add'; clip: Clip; audio?: SourceSound }
 
 function guard(ok: unknown, message: string): asserts ok {
   if (!ok) throw Error(message)
@@ -669,7 +671,41 @@ export function edit(p: Project, a: Action): Project {
       writable(incoming.lane)
       const targets = new Set<Lane>(insert ? followers(p, 'insert') : [])
       targets.add(incoming.lane)
-      q.clips = [incoming]
+      const placed = [incoming]
+      if (a.audio !== undefined) {
+        const asset = p.assets.find((x) => x.id === incoming.asset)
+        guard(
+          asset?.kind === 'video' &&
+            asset.hasSound &&
+            isVideo(incoming.lane) &&
+            !incoming.clock &&
+            !incoming.group,
+          '소리가 있는 원본 영상을 영상 트랙에 배치하세요.',
+        )
+        if (a.audio === 'off') placed[0] = { ...incoming, muted: true }
+        else {
+          guard(
+            isAudio(a.audio) && layout(p).order.includes(a.audio),
+            '소리를 넣을 오디오 트랙을 확인하세요.',
+          )
+          writable(a.audio)
+          targets.add(a.audio)
+          const group = id()
+          placed[0] = { ...incoming, muted: true, group }
+          placed.push({
+            ...clip(asset, incoming.start, a.audio),
+            group,
+            offset: incoming.offset,
+            len: incoming.len,
+          })
+        }
+      }
+      if (a.mode === 'add') {
+        q.clips.push(...placed)
+        break
+      }
+      // Split or shift each destination and sync follower exactly once.
+      q.clips = placed
       for (const c of p.clips) {
         if (!targets.has(c.lane) || stop(c) <= incoming.start) {
           q.clips.push(c)

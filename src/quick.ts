@@ -111,11 +111,31 @@ export function parseCommands(
     const cam = s.match(
       /^(?:([\d.]+)\s*초(?:에|에서)?\s*)?(?:멀티캠|카메라)\s*([1-4])번?(?:으로)?(?:\s*전환)?$/,
     )
+    const media = s.match(
+      /^(.+?)\s+(\d+(?:\.\d+)?)초부터\s*(\d+(?:\.\d+)?)초까지\s+([VA][1-8])(?:\s*(?:\+\s*)?(A[1-8]|영상만))?\s+(삽입|덮어쓰기)$/i,
+    )
     const independent = s.match(/^(?:시퀀스\s*)?독립\s*사본(?:\s+(.+))?$/)
     const nest = s.match(/^(?:시퀀스\s*)?중첩(?:\s+(.+))?$/)
     if (s === '시퀀스 열기' || s === '중첩 열기') op = { type: 'openSequence', id: selection }
     else if (s === '상위 시퀀스로' || s === '시퀀스 닫기') op = { type: 'closeSequence' }
-    else if (independent) op = { type: 'independentSequence', id: selection, name: independent[1] }
+    else if (media) {
+      const originals = q.assets.filter((asset) => asset.name === media[1])
+      if (originals.length !== 1) throw Error('미디어에서 이름이 일치하는 원본 하나를 찾을 수 없습니다.')
+      const offset = frame(media[2]),
+        end = frame(media[3]),
+        audio = media[5]?.toUpperCase()
+      if (end <= offset || end > originals[0].frames) throw Error('원본 길이 안에서 시작과 끝을 확인하세요.')
+      op = {
+        type: 'place',
+        asset: originals[0].id,
+        lane: media[4].toUpperCase() as Channel,
+        audio: isAudioTrack(audio) ? audio : audio === '영상만' ? 'off' : undefined,
+        mode: media[6] === '삽입' ? 'insert' : 'overwrite',
+        offset,
+        len: end - offset,
+        frame: head,
+      }
+    } else if (independent) op = { type: 'independentSequence', id: selection, name: independent[1] }
     else if (nest) op = { type: 'nest', ids, name: nest[1] }
     else if (cam) {
       if (!selected) throw Error('멀티캠의 기준 영상을 선택하세요.')

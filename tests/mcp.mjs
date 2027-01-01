@@ -211,6 +211,24 @@ try {
   )
   assert.equal((await invoke('editor_context')).viewer.zoom, 2)
   await command({ type: 'zoom', factor: 1 })
+  const patched = await invoke('edit_preview', {
+    ...scope,
+    operations: [
+      {
+        type: 'place',
+        mode: 'insert',
+        frame: 30,
+        len: 60,
+        asset: ctx.clips[1].asset,
+        lane: 'V1',
+        audio: 'A1',
+      },
+    ],
+  })
+  const placements = patched.result.clips.filter((c) => c.start === 30)
+  assert.equal(placements.length, 2)
+  assert.ok(placements[0].group && placements[0].group === placements[1].group)
+  assert.equal(patched.framesAfter, 660)
   const temp = await invoke('edit_preview', {
     ...scope,
     operations: [

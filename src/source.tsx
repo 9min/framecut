@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Match, SourceUse } from './match.ts'
 import { ListVideo, LocateFixed, ChevronLeft, ChevronRight, Play, Pause, RotateCcw, Plus } from 'lucide-react'
-import { FPS, clamp, tc, type Asset, type Clip } from './model.ts'
+import { FPS, clamp, tc, type Asset, type Clip, type Project, type SourceSound } from './model.ts'
 import { Icon, Modal, NumberBox } from './ui.tsx'
 import { isAudio, type Channel } from './tracks.ts'
 import type { Sources } from './media.ts'
@@ -18,7 +18,7 @@ export function AssetModal({
   asset,
   files,
   close,
-  add,
+  locks,
   place,
   compare,
   proxy,
@@ -30,14 +30,14 @@ export function AssetModal({
   jumpTo: (use: SourceUse) => void
   targets: Channel[]
   linked: string[]
-  overlay: (s: Span) => void
+  overlay: (s: Span, audio?: SourceSound) => void
   proxy: ReactNode
   compare?: (s: Span) => void
   asset: Asset
   files: Sources
   close: () => void
-  add: (s: Span, lane: Channel) => void
-  place: (m: 'insert' | 'overwrite', s: Span, lane: Channel) => void
+  locks: Project['locks']
+  place: (m: 'insert' | 'overwrite' | 'add', s: Span, lane: Channel, audio?: SourceSound) => void
   marks: Map<string, Span>
 }) {
   const [url, setUrl] = useState(asset.url),
@@ -48,7 +48,11 @@ export function AssetModal({
   const available = targets.filter((l) =>
     isAudio(l) ? asset.hasSound || asset.kind === 'audio' : asset.kind !== 'audio',
   )
-  const following = linked.filter((l) => l !== destination)
+  const [route, setRoute] = useState<SourceSound>()
+  const canRoute = asset.kind === 'video' && asset.hasSound && !isAudio(destination)
+  const sound = canRoute ? route : undefined
+  const locked = [destination, ...(isAudio(sound) ? [sound] : [])].filter((l) => locks[l])
+  const following = linked.filter((l) => l !== destination && l !== sound)
   const count = asset.frames
   const [{ a, b }, set] = useState(() => marks.get(asset.id) || { a: 0, b: count })
   const media = useRef<HTMLMediaElement | null>(null)
@@ -56,6 +60,9 @@ export function AssetModal({
   const failed = useRef(false)
   const [error, report] = useState('')
   const still = asset.kind === 'image'
+  function send(mode: 'insert' | 'overwrite' | 'add') {
+    if (!locked.length) place(mode, { a, b }, destination, sound)
+  }
   function find(shortcut = false) {
     const m = media.current
     const f = still ? 0 : m && !m.paused ? clamp(Math.floor(m.currentTime * FPS + 0.001), 0, count - 1) : pos
@@ -147,13 +154,14 @@ export function AssetModal({
         e.altKey ||
         e.metaKey ||
         e.isComposing ||
-        (e.target as HTMLElement).matches('input[type=number],textarea,select')
+        (e.target as HTMLElement).matches('input[type=number],textarea') ||
+        ((e.target as HTMLElement).matches('select') && e.code !== 'Comma' && e.code !== 'Period')
       )
         return
       const actions: Record<string, () => void> = {
         ...(e.shiftKey ? { KeyR: () => find(true) } : {}),
-        Comma: () => place('insert', { a, b }, destination),
-        Period: () => place('overwrite', { a, b }, destination),
+        Comma: () => send('insert'),
+        Period: () => send('overwrite'),
         ...(!still
           ? {
               KeyI: () => markIn(),
@@ -314,28 +322,61 @@ export function AssetModal({
         )}
         {proxy}
         {available.length > 1 && (
-          <label className="source-target">
-            삽입 · 덮어쓰기 · 끝에 추가
-            <select
-              aria-label="대상 트랙"
-              value={destination}
-              onChange={(e) => choose(e.target.value as Channel)}
-            >
-              {available.map((l) => (
-                <option key={l} value={l}>
-                  {l}
-                  {isAudio(l) && asset.kind === 'video' ? ' · 소리만' : ''}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="source-routes">
+            <label className="source-target">
+              대상 트랙
+              <select
+                aria-label="대상 트랙"
+                value={destination}
+                onChange={(e) => choose(e.target.value as Channel)}
+              >
+                {available.map((l) => (
+                  <option key={l} value={l}>
+                    {l}
+                    {isAudio(l) && asset.kind === 'video' ? ' · 소리만' : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {canRoute && (
+              <label className="source-target">
+                원본 소리
+                <select
+                  aria-label="원본 소리"
+                  value={route ?? ''}
+                  onChange={(e) => setRoute((e.target.value || undefined) as SourceSound | undefined)}
+                >
+                  <option value="">영상에 포함</option>
+                  <option value="off">영상만</option>
+                  {targets.filter(isAudio).map((l) => (
+                    <option key={l} value={l}>
+                      {l} · 분리
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </div>
+        )}
+        {locked.length > 0 ? (
+          <p className="warning" role="alert">
+            {locked.join(' · ')} 트랙의 잠금을 해제하세요.
+          </p>
+        ) : (
+          isAudio(sound) && (
+            <small className="source-sync">영상과 소리를 같은 시각에 배치해 그룹으로 연결합니다.</small>
+          )
         )}
         {following.length > 0 && (
           <small className="source-sync">삽입 시 함께 이동 · {following.join(' · ')}</small>
         )}
         <div className="place">
           {asset.kind !== 'audio' && (
-            <button className="secondary" onClick={() => overlay({ a, b })}>
+            <button
+              className="secondary"
+              disabled={locks.V2 || (isAudio(sound) && locks[sound])}
+              onClick={() => overlay({ a, b }, sound)}
+            >
               V2에 겹쳐 놓기
             </button>
           )}
@@ -348,20 +389,22 @@ export function AssetModal({
         <div className="place">
           <button
             className="secondary"
+            disabled={locked.length > 0}
             title="쉼표 (,)"
-            onClick={() => place('insert', { a, b }, destination)}
+            onClick={() => send('insert')}
           >
             재생 위치에 삽입
           </button>
           <button
             className="secondary"
+            disabled={locked.length > 0}
             title="마침표 (.)"
-            onClick={() => place('overwrite', { a, b }, destination)}
+            onClick={() => send('overwrite')}
           >
             덮어쓰기
           </button>
         </div>
-        <button className="primary wide" onClick={() => add({ a, b }, destination)}>
+        <button className="primary wide" disabled={locked.length > 0} onClick={() => send('add')}>
           <Plus />
           트랙 끝에 추가
         </button>

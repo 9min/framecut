@@ -20,6 +20,7 @@ import { SelectionPanel } from './selection-ui.tsx'
 import type { Transport } from './commands.ts'
 import { axes, pose } from './motion.ts'
 import { useProxies } from './proxy.tsx'
+import type { SourceSound } from './model.ts'
 import { AssetModal, sourceClip, type Span } from './source.tsx'
 import { rippleTrim } from './model.ts'
 import { parseCaptions, serializeCaptions } from './captions.ts'
@@ -536,12 +537,23 @@ function App({ s }: { s: Session }) {
       })
     }
   }
-  function place(asset: Asset, mode: 'insert' | 'overwrite', span: Span, lane?: Lane) {
-    const c = sourceClip(clip(asset, s.state.head, lane), span)
-    if (act({ type: 'place', clip: c, mode }, c.id, c.start)) setSample(undefined)
+  function place(
+    asset: Asset,
+    mode: 'insert' | 'overwrite' | 'add',
+    span: Span,
+    lane: Lane,
+    audio?: SourceSound,
+    atHead = false,
+  ) {
+    const target =
+      mode === 'add' && !atHead
+        ? Math.max(endOfLane(project, lane), isAudio(audio) ? endOfLane(project, audio) : 0)
+        : s.state.head
+    const c = sourceClip(clip(asset, target, lane), span)
+    if (act({ type: 'place', clip: c, mode, audio }, c.id, c.start)) setSample(undefined)
   }
-  function insert(asset: Asset, lane: Lane = asset.kind === 'audio' ? 'A1' : 'V1', f?: number, span?: Span) {
-    const c = sourceClip(clip(asset, f ?? endOfLane(project, lane), lane), span)
+  function insert(asset: Asset, lane: Lane = asset.kind === 'audio' ? 'A1' : 'V1', f?: number) {
+    const c = clip(asset, f ?? endOfLane(project, lane), lane)
     if (act({ type: 'add', clip: c }, c.id, c.start)) setSample(undefined)
   }
   async function importText(f: File) {
@@ -1716,9 +1728,10 @@ function App({ s }: { s: Session }) {
             )
           }}
           targets={layout(project).order}
+          locks={project.locks}
           linked={followers(project, 'insert')}
           marks={marks.current}
-          overlay={(span) => insert(sample, 'V2', s.state.head, span)}
+          overlay={(span, audio) => place(sample, 'add', span, 'V2', audio, true)}
           proxy={proxies.options(sample)}
           compare={
             sample.kind === 'video' && item && isVideo(item.lane) && !p.locks[item.lane]
@@ -1735,11 +1748,10 @@ function App({ s }: { s: Session }) {
                 }
               : undefined
           }
-          place={(m, span, lane) => place(sample, m, span, lane)}
+          place={(m, span, lane, audio) => place(sample, m, span, lane, audio)}
           asset={sample}
           files={s.files}
           close={() => setSample(undefined)}
-          add={(span, lane) => insert(sample, lane, undefined, span)}
         />
       )}
       {modal === 'review' && receipt && (

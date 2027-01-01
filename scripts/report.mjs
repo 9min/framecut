@@ -47,6 +47,7 @@ const labels = {
   volume: '음량 키프레임',
   duck: '기준 트랙 덕킹',
   attributes: '속성 붙여넣기',
+  patch: '영상과 녹음의 대상 트랙 분리·연결',
   source: '원본 구간과 리플 트림',
   retime: '속도·역재생·정지',
   pitch: '음높이 유지·램프·분할',

@@ -3311,6 +3311,15 @@ dialog:has(.track-panel) {
   width: 50px;
   text-align: center;
 }
+.source-routes {
+  display: flex;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+}
+.source-routes .source-target {
+  flex: 1 1 186px;
+  white-space: nowrap;
+}
 .source-target {
   padding: 9px 0 2px;
 }
