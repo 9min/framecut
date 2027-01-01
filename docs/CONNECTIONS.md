@@ -32,6 +32,7 @@ B.mp4 음량 -6dB
 
 | 목적 | 빠른 명령 |
 | --- | --- |
+| 사용한 원본과 제외할 파일 확인 | `타임라인 백업 준비` |
 | 프로젝트 검색과 복제 | `여름 인터뷰 프로젝트 찾기`, `프로젝트 사본 만들기` |
 | 예제 프로젝트 | `멀티캠 실습 열기`, `여행 필름 샘플 열기` |
 | 재생과 위치 | `재생`, `일시 정지`, `3.5초로 이동`, `원본 프레임 찾기` |
@@ -45,7 +46,7 @@ B.mp4 음량 -6dB
 
 재생 중 `editor_transport`로 `range`, `repeat`, `clear_range`를 보내면 새 범위에 맞춰 재생이 이어집니다. 전환 직후 `editor_context`에서 `viewer.playing`과 재생 위치를 확인하세요.
 
-`editor_transport`의 `control`에 `{"type":"prepare_project","action":"find","title":"여름 인터뷰"}`를 보내면 이 브라우저의 프로젝트 목록에서 검색합니다. 다른 프로젝트의 목록은 MCP에 반환하지 않습니다. `action`이 `duplicate`이면 `title`은 새 사본의 이름입니다. 열기와 사본 만들기는 사용자가 브라우저에서 선택합니다. 프로젝트 변경 후 새로 페어링하세요.
+`editor_transport`의 `control`에 `{"type":"prepare_project","action":"find","title":"여름 인터뷰"}`를 보내면 이 브라우저의 프로젝트 목록에서 검색합니다. 다른 프로젝트의 목록은 MCP에 반환하지 않습니다. `action`이 `archive`이면 현재 편집본의 타임라인 백업 옵션을 열고 브라우저에서 저장 결정을 기다립니다. `action`이 `duplicate`이면 `title`은 새 사본의 이름입니다. 열기와 사본 만들기는 사용자가 브라우저에서 선택합니다. 프로젝트 변경 후 새로 페어링하세요.
 
 `editor_transport`의 `control`에 `{"type":"prepare_sample","sample":"studio"}`를 보내면 [멀티캠 실습](EDITING.md#멀티캠-실습)을 열지 묻습니다. `travel`은 여행 필름입니다. 브라우저에서 프로젝트가 바뀌면 기존 MCP 연결이 끝납니다. `editor_pair`로 새 코드를 발급해 다시 연결한 뒤 `editor_context`로 클립 ID를 확인하세요.
 

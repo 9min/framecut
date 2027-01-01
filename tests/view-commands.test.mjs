@@ -29,6 +29,7 @@ test('viewer preview covers every transport command with an explicit action', ()
     'PNG 내보내기',
     'T2 자막 가독성 검사',
     '프로젝트 사본 만들기',
+    '타임라인 백업 준비',
     '여름 인터뷰 프로젝트 찾기',
   ].map(viewRequest)
   assert.deepEqual(samples[0], { type: 'seek', frame: 105 })

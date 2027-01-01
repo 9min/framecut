@@ -24,6 +24,8 @@ export function viewRequest(text: string): Transport | undefined {
       title: project[1]?.trim(),
     }
   const line = text.trim().replace(/\s+/g, '').replace(/해줘$/, '')
+  if (/^(?:타임라인|사용한원본만|사용원본만|시퀀스)백업(?:준비)?$/.test(line))
+    return { type: 'prepare_project', action: 'archive' }
   const seconds = '(\\d+(?:\\.\\d+)?)초'
   const head = line.match(new RegExp('^' + seconds + '(?:로|에)(?:이동|탐색)$'))
   if (head) return { type: 'seek', frame: Math.round(+head[1] * FPS) }
@@ -127,6 +129,7 @@ export function describeView(c: Transport, p: Project, head: number): string {
     case 'review_captions':
       return (c.lane ?? p.tracks?.target ?? 'T1') + ' 자막 가독성 검사 열기'
     case 'prepare_project':
+      if (c.action === 'archive') return '타임라인 백업 · 포함할 원본과 제외할 원본 확인'
       return (
         (c.action === 'duplicate' ? '프로젝트 사본 이름 확인' : '최근 프로젝트 찾기') +
         (c.title ? ' · ' + c.title : '')

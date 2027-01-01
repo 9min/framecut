@@ -792,11 +792,14 @@ function App({ s }: { s: Session }) {
       setBusy('')
     }
   }
-  async function exportBackup() {
+  async function exportBackup(timeline?: Project) {
     setBusy('원본을 포함해 백업하는 중')
     setModal('')
     try {
-      download(await backup(project, s.files), project.title + '.framecut')
+      download(
+        await backup(timeline ?? project, s.files),
+        project.title + (timeline ? '-timeline' : '') + '.framecut',
+      )
     } catch (e) {
       message(e)
     } finally {

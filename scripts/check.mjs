@@ -89,6 +89,7 @@ const jobs = group.length
       'recovery',
       'projects',
       'relink',
+      'archive-scope',
       'production',
     ]
 try {

@@ -21,6 +21,7 @@ const total = (key) => results.reduce((s, r) => s + r[key], 0)
 const pairs = proxy.before.samples.map((ms, i) => [ms, proxy.after.samples[i]])
 const max = Math.ceil(Math.max(...pairs.flat()) / 50) * 50
 const labels = {
+  'archive-scope': '타임라인만 백업하고 중첩·멀티캠 복원',
   relink: '누락된 원본 찾기와 다른 탭 충돌 복구',
   'live-repeat': '재생 중 IN·OUT과 반복 변경 신호',
   projects: '프로젝트 검색·사본·이전 저장본',

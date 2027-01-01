@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useMemo } from 'react'
 import {
   FileOutput,
   Grid2X2,
@@ -7,6 +7,8 @@ import {
   FilePlus2,
   FolderOpen,
   Square,
+  FileAudio,
+  ChevronDown,
   Download,
   Film,
   Upload,
@@ -16,7 +18,8 @@ import {
 } from 'lucide-react'
 import { Modal } from './ui.tsx'
 import { savedProjects, type Session, type ProjectInfo } from './store.ts'
-import { duration, tc } from './model.ts'
+import { archivePlan } from './archive-scope.ts'
+import { type Project, duration, tc } from './model.ts'
 import type { Transport } from './commands.ts'
 import './project-menu.css'
 
@@ -29,7 +32,7 @@ type Props = {
   choose: () => void
   clear: () => void
   exchange: () => void
-  backup: () => void
+  backup: (timeline?: Project) => void
   restore: () => void
   load: (x: ProjectInfo) => void
   duplicate: (title: string) => void
@@ -53,6 +56,7 @@ export function ProjectMenu({
   const current = s.state.project
   const cover = current.assets.find((a) => a.poster)?.poster
   const [query, search] = useState(request?.action === 'find' ? (request.title ?? '') : '')
+  const [scope, chooseScope] = useState(request?.action === 'archive')
   const [copy, copyMode] = useState(request?.action === 'duplicate')
   const [name, rename] = useState(
     request?.action === 'duplicate' && request.title ? request.title : current.title + ' 사본',
@@ -78,6 +82,7 @@ export function ProjectMenu({
   const needle = canonical(query)
   const rows = projects?.filter((x) => !needle || canonical(x.title).includes(needle)) ?? []
   const pages = Math.max(1, Math.ceil(rows.length / pageSize))
+  if (scope) return <ArchiveDialog s={s} close={close} backup={backup} />
   if (copy)
     return (
       <Modal title="프로젝트 사본 만들기" close={close}>
@@ -124,10 +129,19 @@ export function ProjectMenu({
             <Smartphone />
             세로 버전 비교
           </button>
-          <button onClick={backup}>
-            <Download />
-            원본 포함 백업
-          </button>
+          <div className="project-backup-action">
+            <button onClick={() => backup()}>
+              <Download />
+              원본 포함 백업
+            </button>
+            <button
+              aria-label="백업 옵션"
+              title="타임라인에 사용한 원본만 백업"
+              onClick={() => chooseScope(true)}
+            >
+              <ChevronDown />
+            </button>
+          </div>
           <button onClick={restore}>
             <Upload />
             백업 복원
@@ -217,6 +231,124 @@ export function ProjectMenu({
             </div>
           )}
         </section>
+      </div>
+    </Modal>
+  )
+}
+
+function fileSize(value: number) {
+  const unit = value >= 1024 ** 3 ? 3 : value >= 1024 ** 2 ? 2 : value >= 1024 ? 1 : 0
+  return (
+    (value / 1024 ** unit).toLocaleString('ko-KR', { maximumFractionDigits: 1 }) +
+    ' ' +
+    ['B', 'KiB', 'MiB', 'GiB'][unit]
+  )
+}
+function ArchiveDialog({ s, close, backup }: Pick<Props, 's' | 'close' | 'backup'>) {
+  const { project } = s.state
+  const info = useMemo(() => archivePlan(project, s.files), [project, s.files])
+  const [offset, setOffset] = useState(0)
+  const [excluded, toggle] = useState(false)
+  const [query, search] = useState('')
+  const list = excluded ? info.omitted : info.timeline.assets
+  const needle = canonical(query)
+  const matches = needle ? list.filter((a) => canonical(a.name).includes(needle)) : list
+  const seq = info.timeline.sequences?.length ?? 0
+  const omittedSeq = (project.sequences?.length ?? 0) - seq
+  return (
+    <Modal title="타임라인 백업" close={close}>
+      <div className="archive-scope">
+        <p>
+          편집에 쓰는 파일은 전체 길이로 보관합니다. 비활성 트랙과 중첩 시퀀스의 원본, 멀티캠의 모든 각도가
+          포함됩니다.
+        </p>
+        <div className="archive-counts">
+          <div>
+            <span>보관할 원본</span>
+            <b>{fileSize(info.bytes)}</b>
+          </div>
+          <div>
+            <span>제외할 원본</span>
+            <b>{fileSize(info.saved)}</b>
+          </div>
+        </div>
+        <p>
+          중첩 시퀀스 {seq}개 포함 · {omittedSeq}개 제외
+          {' · 원본 파일 용량 기준'}
+        </p>
+        <div className="archive-tabs">
+          <button
+            aria-pressed={!excluded}
+            onClick={() => {
+              toggle(false)
+              setOffset(0)
+            }}
+          >
+            포함 {info.timeline.assets.length}
+          </button>
+          <button
+            aria-pressed={excluded}
+            onClick={() => {
+              toggle(true)
+              setOffset(0)
+            }}
+          >
+            제외 {info.omitted.length}
+          </button>
+          <input
+            aria-label="백업 원본 검색"
+            placeholder="파일 이름 검색"
+            value={query}
+            onChange={(e) => {
+              search(e.target.value)
+              setOffset(0)
+            }}
+          />
+        </div>
+        <div className="archive-list" key={offset + (excluded ? 'o' : 'i') + query}>
+          {matches.slice(offset, offset + 60).map((a) => (
+            <div key={a.id}>
+              {a.poster ? <img alt="" src={a.poster} /> : <FileAudio />}
+              <span title={a.name}>{a.name}</span>
+              <small>{fileSize(info.size(a))}</small>
+            </div>
+          ))}
+          {!matches.length && (
+            <p>
+              {query
+                ? '검색한 원본이 없습니다.'
+                : excluded
+                  ? '제외할 원본이 없습니다.'
+                  : '포함할 원본이 없습니다.'}
+            </p>
+          )}
+        </div>
+        {matches.length > 60 && (
+          <div className="project-pages">
+            <button
+              disabled={offset === 0}
+              aria-label="이전 파일 목록"
+              onClick={() => setOffset(offset - 60)}
+            >
+              <ChevronLeft size={15} />
+            </button>
+            {offset / 60 + 1} / {Math.ceil(matches.length / 60)}
+            <button
+              disabled={offset + 60 >= matches.length}
+              aria-label="다음 파일 목록"
+              onClick={() => setOffset(offset + 60)}
+            >
+              <ChevronRight size={15} />
+            </button>
+          </div>
+        )}
+        <p>검색은 목록에만 적용됩니다. 제외한 항목도 이 브라우저의 원래 편집본에는 남습니다.</p>
+        <div className="archive-buttons">
+          <button onClick={() => backup()}>전체 백업</button>
+          <button className="primary" onClick={() => backup(info.timeline)}>
+            타임라인만 백업
+          </button>
+        </div>
       </div>
     </Modal>
   )

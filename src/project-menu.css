@@ -180,3 +180,135 @@ dialog .recent-projects {
     display: none;
   }
 }
+
+.project-backup-action {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 34px;
+}
+.project-backup-action button:first-child {
+  border-radius: 8px 0 0 8px;
+  padding-inline: 11px;
+}
+.project-backup-action button:last-child {
+  padding: 0;
+  border-radius: 0 8px 8px 0;
+  border-left: 0;
+  align-items: center;
+  justify-content: center;
+}
+dialog:has(.archive-scope) {
+  width: min(95vw, 545px);
+}
+.archive-scope {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 13px;
+}
+.archive-scope p {
+  font-size: 12px;
+  line-height: 1.6;
+  word-break: keep-all;
+  color: #b7bec9;
+  margin: 0;
+}
+.archive-counts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.archive-counts > div {
+  border: 1px solid #ffffff17;
+  background: var(--field);
+  border-radius: 8px;
+  padding: 12px;
+  display: grid;
+  gap: 5px;
+}
+.archive-counts span {
+  font-size: 12px;
+  color: #acb4c3;
+}
+.archive-counts b {
+  font-size: 19px;
+  font-weight: 560;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.archive-counts div:first-child b {
+  color: var(--mint);
+}
+.archive-tabs,
+.archive-buttons,
+.archive-list > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.archive-tabs button,
+.archive-buttons button,
+.archive-tabs input {
+  border: 1px solid #ffffff21;
+  height: 32px;
+  font-size: 12px;
+  flex-shrink: 0;
+  padding: 0 11px;
+}
+.archive-tabs button[aria-pressed='true'] {
+  background: #66e5be17;
+  color: var(--mint);
+  border-color: #66e5be55;
+}
+.archive-tabs input {
+  background: #111317;
+  border-radius: 6px;
+  min-width: 0;
+  flex: 1;
+}
+.archive-list {
+  background: #16171b;
+  padding: 6px 10px;
+  border-radius: 8px;
+  max-height: min(218px, 36dvh);
+  overflow: auto;
+}
+.archive-list > div {
+  padding: 6px 0;
+}
+.archive-list img,
+.archive-list svg {
+  height: 27px;
+  width: 48px;
+  flex-shrink: 0;
+  object-fit: cover;
+  border-radius: 4px;
+}
+.archive-list span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+}
+.archive-list small {
+  color: #acb4c3;
+  font-variant-numeric: tabular-nums;
+}
+.archive-buttons {
+  justify-content: flex-end;
+}
+@media (max-width: 470px) {
+  .archive-tabs {
+    flex-wrap: wrap;
+  }
+  .archive-tabs input {
+    flex-basis: 100%;
+  }
+  .archive-counts b {
+    font-size: 16px;
+  }
+  .project-backup-action {
+    grid-template-columns: minmax(0, 1fr) 26px;
+  }
+  .project-backup-action button:first-child {
+    padding-inline: 7px;
+  }
+}

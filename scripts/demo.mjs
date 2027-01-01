@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { writeFileSync, existsSync, mkdirSync } from 'node:fs'
+import { writeFileSync, existsSync, mkdirSync, statSync } from 'node:fs'
 const shots = [15708456, 4087304, 16290365, 15448879, 9974249, 5688784]
 mkdirSync('public/demo', { recursive: true })
 mkdirSync('.loop/media', { recursive: true })
@@ -130,3 +130,9 @@ const peaks = Array.from({ length: 800 }, (_, i) => {
   return Math.round(p * 255)
 })
 writeFileSync('src/peaks.json', JSON.stringify(peaks))
+
+const paths = [...shots.map((id) => '/demo/' + id + '.mp4'), '/demo/Altitude.m4a']
+writeFileSync(
+  'src/demo-sizes.json',
+  JSON.stringify(Object.fromEntries(paths.map((p) => [p, statSync('public' + p).size])), null, 2) + '\n',
+)
