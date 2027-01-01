@@ -1,0 +1,265 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { ChevronLeft, ChevronRight, Play, Pause, RotateCcw, Plus } from 'lucide-react'
+import { FPS, clamp, tc, type Asset, type Clip } from './model.ts'
+import { Icon, Modal, NumberBox } from './ui.tsx'
+import type { Sources } from './media.ts'
+export type Span = { a: number; b: number }
+export function sourceClip(c: Clip, span?: Span) {
+  return span ? { ...c, offset: span.a, len: span.b - span.a } : c
+}
+export function AssetModal({
+  asset,
+  files,
+  close,
+  add,
+  place,
+  compare,
+  proxy,
+  overlay,
+  marks,
+}: {
+  overlay: (s: Span) => void
+  proxy: ReactNode
+  compare?: (s: Span) => void
+  asset: Asset
+  files: Sources
+  close: () => void
+  add: (s: Span) => void
+  place: (m: 'insert' | 'overwrite', s: Span) => void
+  marks: Map<string, Span>
+}) {
+  const [url, setUrl] = useState(asset.url),
+    [pos, setPos] = useState(0),
+    [playing, setPlaying] = useState(false)
+  const count = asset.frames
+  const [{ a, b }, set] = useState(() => marks.get(asset.id) || { a: 0, b: count })
+  const media = useRef<HTMLMediaElement | null>(null)
+  const limit = useRef<number | undefined>(undefined)
+  const failed = useRef(false)
+  const [error, report] = useState('')
+  const still = asset.kind === 'image'
+  function seek(f: number) {
+    const n = clamp(Math.round(f), 0, count - 1)
+    const m = media.current
+    m?.pause()
+    if (m) m.currentTime = n / FPS
+    setPos(n)
+  }
+  function mark(first: number, last: number, head: number) {
+    const s = { a: first, b: last }
+    set(s)
+    marks.set(asset.id, s)
+    seek(head)
+  }
+  function markIn(f = pos) {
+    const n = clamp(Math.round(f), 0, count - 1)
+    mark(n, Math.max(b, n + 1), n)
+  }
+  function markOut(f = pos) {
+    const n = clamp(Math.round(f), 1, count)
+    mark(Math.min(a, n - 1), n, n - 1)
+  }
+  function preview() {
+    const m = media.current
+    if (!m) return
+    if (!m.paused) {
+      m.pause()
+      return
+    }
+    if (pos < a || pos >= b - 1 || pos === 0) m.currentTime = a / FPS
+    limit.current = b
+    void m.play().catch(() => {
+      if (m.isConnected && failed.current) report('이 브라우저에서 원본 재생을 지원하지 않습니다.')
+    })
+  }
+  useEffect(() => {
+    if (!asset.url) {
+      const url = URL.createObjectURL(files[asset.id])
+      setUrl(url)
+      return () => URL.revokeObjectURL(url)
+    }
+  }, [asset, files])
+  useEffect(() => {
+    const m = media.current
+    if (!m) return
+    let id = 0
+    function frame() {
+      if (!m || m.paused) return
+      const f = Math.floor(m.currentTime * FPS + 0.001)
+      if (limit.current !== undefined && f >= limit.current) {
+        seek(limit.current - 1)
+        return
+      }
+      setPos(Math.min(count - 1, f))
+      id = requestAnimationFrame(frame)
+    }
+    function play() {
+      setPlaying(true)
+      cancelAnimationFrame(id)
+      frame()
+    }
+    function pause() {
+      setPlaying(false)
+      cancelAnimationFrame(id)
+      limit.current = undefined
+    }
+    m.addEventListener('play', play)
+    m.addEventListener('pause', pause)
+    return () => {
+      m.removeEventListener('play', play)
+      m.removeEventListener('pause', pause)
+      cancelAnimationFrame(id)
+    }
+  }, [count, url])
+  useEffect(() => {
+    function key(e: KeyboardEvent) {
+      if (
+        e.ctrlKey ||
+        e.altKey ||
+        e.metaKey ||
+        e.isComposing ||
+        (e.target as HTMLElement).matches('input[type=number],textarea,select')
+      )
+        return
+      const actions: Record<string, () => void> = {
+        Comma: () => place('insert', { a, b }),
+        Period: () => place('overwrite', { a, b }),
+        ...(!still
+          ? {
+              KeyI: () => markIn(),
+              KeyO: () => markOut(),
+              Space: preview,
+              ArrowLeft: () => seek(pos - (e.shiftKey ? 10 : 1)),
+              ArrowRight: () => seek(pos + (e.shiftKey ? 10 : 1)),
+            }
+          : {}),
+      }
+      if (actions[e.code]) {
+        e.preventDefault()
+        e.stopPropagation()
+        actions[e.code]()
+      }
+    }
+    window.addEventListener('keydown', key, true)
+    return () => window.removeEventListener('keydown', key, true)
+  })
+  const bind = {
+    src: url,
+    controls: true,
+    onLoadedMetadata: () => {
+      if (a) seek(a)
+    },
+    onSeeked: () => {
+      const m = media.current
+      if (m?.paused) setPos(clamp(Math.floor(m.currentTime * FPS + 0.001), 0, count - 1))
+    },
+    onError: () => {
+      failed.current = true
+      report('이 브라우저에서 원본 재생을 지원하지 않습니다. 프레임 번호로 구간을 지정하세요.')
+    },
+  }
+  return (
+    <Modal title={asset.name} close={close}>
+      <div className="source-view">
+        <div className="source-info">
+          <b>소스 모니터</b>
+          <span>
+            {asset.width ? asset.width + ' × ' + asset.height + '　·　' : ''}
+            {tc(count)}
+          </span>
+        </div>
+        {still ? (
+          <img className="source-image" alt={asset.name} src={url} />
+        ) : asset.kind === 'video' ? (
+          <video
+            {...bind}
+            ref={(el) => {
+              media.current = el
+            }}
+            playsInline
+          />
+        ) : (
+          <audio
+            {...bind}
+            ref={(el) => {
+              media.current = el
+            }}
+          />
+        )}
+        {error && <p role="alert">{error}</p>}
+        {!still && (
+          <>
+            <div className="source-strip">
+              <i style={{ left: (100 * a) / count + '%', width: (100 * (b - a)) / count + '%' }} />
+              <input
+                type="range"
+                aria-label="원본 탐색"
+                min="0"
+                max={count - 1}
+                value={pos}
+                onChange={(e) => seek(+e.target.value)}
+              />
+            </div>
+            <div className="source-controls">
+              <strong>{tc(pos)}</strong>
+              <Icon label="원본 이전 프레임" icon={ChevronLeft} onClick={() => seek(pos - 1)} />
+              <Icon
+                label={playing ? '원본 정지' : '선택 구간 재생'}
+                icon={playing ? Pause : Play}
+                onClick={preview}
+              />
+              <Icon label="원본 다음 프레임" icon={ChevronRight} onClick={() => seek(pos + 1)} />
+              <button onClick={() => markIn()}>
+                시작 <kbd>I</kbd>
+              </button>
+              <button onClick={() => markOut()}>
+                끝 <kbd>O</kbd>
+              </button>
+              <Icon icon={RotateCcw} label="원본 구간 해제" onClick={() => mark(0, count, 0)} />
+            </div>
+            <div className="source-points">
+              <NumberBox
+                label="원본 시작 프레임"
+                prefix="IN"
+                min={0}
+                max={count - 1}
+                value={a}
+                change={markIn}
+              />
+              <NumberBox label="원본 끝 프레임" prefix="OUT" min={1} max={count} value={b} change={markOut} />
+              <span>
+                선택 <b>{tc(b - a)}</b>
+              </span>
+            </div>
+            <small>시작 포함 · 끝 제외　/　소스 구간은 현재 탭에서 유지됩니다.</small>
+          </>
+        )}
+        {proxy}
+        <div className="place">
+          {asset.kind !== 'audio' && (
+            <button className="secondary" onClick={() => overlay({ a, b })}>
+              V2에 겹쳐 놓기
+            </button>
+          )}
+          {compare && (
+            <button className="secondary" onClick={() => compare({ a, b })}>
+              선택 구간과 A/B 비교
+            </button>
+          )}
+        </div>
+        <div className="place">
+          <button className="secondary" title="쉼표 (,)" onClick={() => place('insert', { a, b })}>
+            재생 위치에 삽입
+          </button>
+          <button className="secondary" title="마침표 (.)" onClick={() => place('overwrite', { a, b })}>
+            덮어쓰기
+          </button>
+        </div>
+        <button className="primary wide" onClick={() => add({ a, b })}>
+          <Plus />
+          트랙 끝에 추가
+        </button>
+      </div>
+    </Modal>
+  )
+}

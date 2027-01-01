@@ -1,0 +1,82 @@
+import type { Project } from './model.ts'
+import type { Sources } from './media.ts'
+import type { Op, Analysis } from './commands.ts'
+
+export function analysisRequest(text: string): Analysis | undefined {
+  if (text.trim().includes('\n')) return
+  const line = text.trim()
+  if (/장면|무음|컷/.test(line) && /하지\s*마|하지\s*말|말고|하지\s*않|빼고|제외|취소/.test(line))
+    throw Error('제외할 구간은 분석 미리보기에서 선택을 해제하세요.')
+  if (
+    /^(?:선택한? (?:클립|영상)(?:에서|을)? )?(?:장면|컷)(?: 전환)?(?:을|를)?\s*(?:자동 )?(?:찾아|찾기|감지|분할|나눠|분석|마커|구분)/.test(
+      line,
+    )
+  ) {
+    if (/삭제|리플|자막|이동|속도/.test(line)) throw Error('장면 감지는 분할 또는 마커 추가로 요청하세요.')
+    return { type: 'scenes', mode: /마커/.test(line) ? 'markers' : 'split', sensitivity: 50 }
+  }
+  if (/무음/.test(line) && /(정리|분석|줄여|삭제|찾기|제거|잘라|찾아)/.test(line)) {
+    if (/자막|이동|속도|마커|말고|빼고|제외|하지\s*마/.test(line))
+      throw Error('무음 정리만 한 번에 요청하세요. 잠긴 트랙은 유지됩니다.')
+    const min =
+      line.match(/([\d.]+)\s*초\s*(?:이상(?:의)?|넘는)?\s*무음/) || line.match(/무음\s*([\d.]+)\s*초/)
+    const pad = line.match(/(?:앞뒤|양쪽|여백)(?:에|로)?\s*([\d.]+)\s*초/)
+    if ((line.match(/\d+(?:\.\d+)?\s*초/g)?.length ?? 0) > Number(!!min) + Number(!!pad))
+      throw Error('예시처럼 최소 길이와 여백을 초 단위로 입력하세요.')
+    return { type: 'silence', minimum: min ? +min[1] : 0.7, padding: pad ? +pad[1] : 0.1 }
+  }
+}
+export function analyze(
+  p: Project,
+  id: string,
+  files: Sources,
+  request: Analysis,
+  signal: AbortSignal,
+  progress?: (n: number) => void,
+) {
+  const c = p.clips.find((x) => x.id === id)
+  if (!c || c.disabled || p.locks[c.lane]) throw Error('잠기지 않은 트랙에서 사용할 클립을 선택하세요.')
+  const ids = new Set([c.asset, c.visual?.id])
+  const src: Sources = {}
+  for (const id of ids) if (id && files[id]) src[id] = files[id]
+  const project = {
+    ...p,
+    assets: p.assets
+      .filter((a) => ids.has(a.id))
+      .map((a) => ({ ...a, poster: '', strip: '', peaks: undefined })),
+    clips: [{ ...c, exit: undefined }],
+    muted: {},
+  }
+  signal.throwIfAborted()
+  return new Promise<Op[]>((resolve, reject) => {
+    const w = new Worker(new URL('./analysis.worker.ts', import.meta.url), { type: 'module' })
+    function close() {
+      signal.removeEventListener('abort', cancel)
+      w.terminate()
+    }
+    function cancel() {
+      close()
+      reject(signal.reason)
+    }
+    signal.addEventListener('abort', cancel, { once: true })
+    w.onerror = () => {
+      close()
+      reject(Error('로컬 분석 모듈을 확인하세요.'))
+    }
+    w.onmessage = ({ data }) => {
+      if (data.progress !== undefined) {
+        progress?.(data.progress)
+        return
+      }
+      close()
+      if (data.error) reject(Error(data.error))
+      else resolve(data.ops)
+    }
+    try {
+      w.postMessage({ project, files: src, request })
+    } catch (e) {
+      close()
+      reject(e)
+    }
+  })
+}

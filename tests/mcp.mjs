@@ -1,0 +1,176 @@
+import { Client } from '@modelcontextprotocol/client'
+import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
+import { chromium } from 'playwright'
+import assert from 'node:assert/strict'
+import { writeFileSync, mkdirSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+const folder = '.loop/evidence/' + (process.env.RUN || '005')
+mkdirSync(folder, { recursive: true })
+const b = await chromium.launch({ channel: 'chrome' })
+const page = await b.newPage({ viewport: { width: 1440, height: 900 } })
+const client = new Client({ name: 'framecut-test', version: '1.0' })
+page.on('console', (m) => {
+  if (m.type() === 'error') console.error(m.text().slice(0, 130))
+})
+page.on('pageerror', (e) => console.error(e.message))
+page.setDefaultTimeout(8000)
+const btn = (name) => page.getByRole('button', { name, exact: true })
+const tools = []
+const invoke = async (name, args = {}, expectError = false) => {
+  const r = await client.callTool({ name, arguments: args })
+  const value = JSON.parse(r.content[0].text)
+  assert.equal(!!r.isError, expectError, value.error || 'unexpected response')
+  tools.push([name, r.isError ? 'rejected' : 'ok'])
+  return value
+}
+const confirm = async (tool, args, yes = true) => {
+  const req = invoke(tool, args, !yes)
+  await btn(yes ? '편집 적용' : '거절').click()
+  return req
+}
+try {
+  await client.connect(new StdioClientTransport({ command: process.execPath, args: ['scripts/mcp.mjs'] }))
+  console.log((await client.listTools()).tools.map((x) => x.name))
+  await invoke('editor_context', {}, true)
+  await page.goto('http://127.0.0.1:5180')
+  await btn('프로젝트 메뉴').click()
+  await btn('새 프로젝트').click()
+  await page.locator('input[multiple]').setInputFiles(['.loop/media/A.mp4', '.loop/media/B.mp4'])
+  await page.locator('.V1 .clip').nth(1).waitFor()
+  const { code } = await invoke('editor_pair')
+  await btn('MCP 연결').click()
+  await page.getByLabel('일회용 코드').fill(code)
+  await btn('이 프로젝트 연결').click()
+  await page.locator('.connected').waitFor()
+  const ctx = await invoke('editor_context')
+  const { projectId, revision } = ctx
+  const scope = { projectId, revision }
+  const selection = await invoke('editor_select', { ...scope, ids: ctx.clips.map((x) => x.id) })
+  assert.equal(selection.selectedIds.length, 2)
+  const analysis = await invoke('editor_analyze', {
+    ...scope,
+    clipId: ctx.clips[0].id,
+    analysis: { type: 'silence', minimum: 0.7, padding: 0.1 },
+  })
+  assert.equal(analysis.operations.length, 9)
+  assert.ok(analysis.framesAfter < 600)
+  assert.equal(analysis.operations[0].type, 'ripple')
+  assert.equal((await invoke('editor_context')).frames, 600)
+  const batch = await invoke('edit_preview', {
+    ...scope,
+    operations: [
+      { type: 'group', ids: selection.selectedIds },
+      { type: 'speed', id: ctx.clips[0].id, from: 200, reverse: true },
+      { type: 'transition', id: ctx.clips[0].id, kind: 'dissolve', frames: 20 },
+    ],
+  })
+  assert.equal(batch.framesAfter, 450)
+  assert.equal(batch.result.clips[0].exit.frames, 20)
+  await invoke('editor_seek', { ...scope, frame: 210, select: ctx.clips[1].id })
+  await page.waitForSelector('canvas[data-frame="210"]')
+  const command = (control) => invoke('editor_transport', { ...scope, control })
+  await command({ type: 'zoom', factor: 2 })
+  await page.waitForFunction(
+    () =>
+      Math.abs(Math.exp(Number(document.querySelector('[aria-label="타임라인 확대"]').value)) - 2) < 0.001,
+  )
+  assert.equal((await invoke('editor_context')).viewer.zoom, 2)
+  await command({ type: 'zoom', factor: 1 })
+  const temp = await invoke('edit_preview', {
+    ...scope,
+    operations: [
+      { type: 'change', id: ctx.clips[0].id, patch: { brightness: 72 } },
+      { type: 'pasteAttributes', sourceId: ctx.clips[0].id, ids: [ctx.clips[1].id], fields: ['color'] },
+    ],
+  })
+  assert.equal(temp.result.clips[1].brightness, 72)
+  await command({ type: 'guides', on: true })
+  await command({ type: 'snap', on: false })
+  await page.locator('[aria-label="안전 영역 (H)"].active').waitFor()
+  await page.locator('[aria-label="스냅 (N)"]:not(.active)').waitFor()
+  const view = (await invoke('editor_context')).viewer
+  assert.ok(view.guides && !view.snap)
+  await command({ type: 'guides', on: false })
+  await command({ type: 'snap', on: true })
+  const asset = ctx.clips[0].asset
+  await invoke(
+    'editor_transport',
+    { ...scope, control: { type: 'open_source', asset, span: { a: 30, b: 302 } } },
+    true,
+  )
+  await command({ type: 'open_source', asset, span: { a: 30, b: 90 } })
+  assert.equal(await page.getByLabel('원본 시작 프레임').inputValue(), '30')
+  assert.equal(await page.getByLabel('원본 끝 프레임').inputValue(), '90')
+  await btn('닫기').click()
+  const afterSource = await invoke('editor_context')
+  assert.deepEqual(afterSource.viewer.sourceMarks[asset], { a: 30, b: 90 })
+  assert.equal(afterSource.revision, revision)
+  for (const [name, label] of [
+    ['mixer', '믹서 재생'],
+    ['exchange', 'OTIO 컷 목록 저장'],
+  ]) {
+    await command({ type: 'open_panel', name })
+    await btn(label).waitFor()
+    await btn('닫기').click()
+  }
+  const transcribe = await command({ type: 'transcribe' })
+  assert.equal(transcribe.awaitingSelection, true)
+  await btn('이 기기에서 음성 인식').waitFor()
+  await btn('닫기').click()
+  await command({ type: 'range', a: 30, b: 210 })
+  await page.locator('.region').waitFor()
+  assert.deepEqual((await invoke('editor_context')).viewer.range, { a: 30, b: 210 })
+  await invoke('editor_transport', { ...scope, control: { type: 'range', a: 3, b: 700 } }, true)
+  await command({ type: 'quality', size: 540 })
+  await page.waitForFunction(() => document.querySelector('.stage canvas').height === 540)
+  await command({ type: 'clear_range' })
+  await command({ type: 'play' })
+  await btn('일시 정지').waitFor()
+  await command({ type: 'pause' })
+  await btn('재생').waitFor()
+  const operations = [
+    { type: 'ripple', a: 90, b: 150 },
+    { type: 'caption', a: 210, b: 270, text: '컷 너머의 소리' },
+    { type: 'change', id: ctx.clips[1].id, patch: { gain: -6 } },
+  ]
+  const preview = await invoke('edit_preview', { ...scope, operations })
+  assert.equal(preview.framesAfter, 540)
+  assert.equal((await invoke('editor_context')).frames, 600)
+  const apply = { ...scope, previewId: preview.previewId, requestId: 'test-1' }
+  await confirm('edit_apply', apply, false)
+  assert.equal((await invoke('editor_context')).frames, 600)
+  const req = invoke('edit_apply', apply)
+  await btn('편집 적용').waitFor()
+  await page.screenshot({ path: folder + '/approval.png' })
+  await btn('편집 적용').click()
+  const result = await req
+  assert.equal(result.frames, 540)
+  assert.deepEqual(await invoke('edit_apply', apply), result)
+  await invoke('edit_preview', { ...scope, operations }, true)
+  const back = await confirm('history_undo', { projectId, revision: result.revision, requestId: 'test-2' })
+  assert.equal(back.frames, 600)
+  const again = await confirm('history_redo', { projectId, revision: back.revision, requestId: 'test-3' })
+  assert.equal(again.frames, 540)
+  const delivery = await invoke('editor_transport', {
+    projectId,
+    revision: again.revision,
+    control: { type: 'prepare_export', size: 1080, useRange: false },
+  })
+  assert.ok(delivery.awaitingSave)
+  const d = page.waitForEvent('download', { timeout: 35000 })
+  await btn('MP4로 저장').click()
+  await (await d).saveAs(folder + '/mcp.mp4')
+  writeFileSync(folder + '/mcp.json', execFileSync('node', ['scripts/verify.mjs', folder + '/mcp.mp4']))
+  await btn('MCP 연결').click()
+  await btn('연결 해제').click()
+  await page.getByText('연결 해제됨').waitFor()
+  await invoke('editor_context', {}, true)
+  writeFileSync(folder + '/tools.json', JSON.stringify(tools))
+  console.log('PASS MCP ·', tools.length, 'calls')
+} catch (e) {
+  console.error(await page.locator('.connect-state').allTextContents())
+  throw e
+} finally {
+  await client.close()
+  await b.close()
+}

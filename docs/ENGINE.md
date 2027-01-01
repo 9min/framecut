@@ -1,0 +1,50 @@
+# Framecut 구현 안내
+
+## 경계와 시간
+
+시퀀스는 초당 30개의 정수 프레임으로 표현하고 구간은 시작을 포함하고 끝을 제외합니다. 소리의 내부 기준은 48kHz이며 한 프레임은 1,600샘플입니다. 비디오는 원본 프레젠테이션 시간에서 필요한 컷을 읽습니다. 내장 음향을 포함한 원본 참조와 B 테이크의 영상 참조를 분리합니다. 텍스트에 포함된 사용자 입력은 데이터로만 처리합니다.
+
+| 영역 | 코드 | 회귀 과제 |
+| --- | --- | --- |
+| 불변 프로젝트·명령 | `src/model.ts`, `motion.ts`, `fades.ts`, `commands.ts` | 잘못된 구간·잠금·중복 거절, 400개 임의 리플, 분할 후 보간, 클립 경계 |
+| 미디어와 렌더 | `src/media.ts`, `playback.ts`, `stills.ts` | 단일 프레임 탐색, 프레임별 닫기, 오디오 시계에 따른 제출, 투명 PNG |
+| 출력 | `src/export.worker.ts`, `delivery.ts` | 전체·범위, 1080p·UHD, OPFS 스트림과 AAC 클릭 신호, WAV 24비트, PNG 픽셀 |
+| 선택과 재사용 | `src/selection.ts`, `attributes.ts`, `source.tsx` | 그룹 잠금과 실행 취소, 선택한 속성만 이식, 원본 60~119프레임 삽입 |
+| 속도와 전환 | `src/retime.ts`, `speed-audio.ts`, `transitions.ts` | 역재생·가속·정지 신호 검사, 다섯 전환의 출력 픽셀 검사 |
+| 이미지와 자막 | `src/grade.ts`, `color-pipeline.ts`, `titles.ts`, `overlay.tsx` | WebGL2와 CPU 경로 비교, .cube 읽기, 마스크와 색상 키, 직접 조작과 복원 |
+| 음향과 대사 | `src/mixer.ts`, `mixer-ui.tsx`, `speech.worker.ts`, `speech.tsx`, `scripts/voice.mjs` | 트랙·마스터 믹스, WAV와 AAC 채널 비교, 로컬 Whisper와 한국어 구절 편집 |
+| 구간 분석 | `src/analyze.ts`, `analysis.worker.ts`, `quick.ts` | 플래시와 실제 컷 분리, 무음 여백과 선택적 리플 적용 |
+| 컷 목록 교환 | `src/interchange.ts`, `exchange.tsx`, `scripts/verify_exchange.py` | 30fps OTIO·EDL 내보내기와 재구성, 별도 SDK로 컷 경계와 원본 위치 대조 |
+| 가벼운 미리보기 | `src/proxy.tsx`, `proxy.worker.ts`, `wave.worker.ts`, `waveform.tsx` | 프록시 전환·생성 취소·영속화·삭제, 긴 GOP의 탐색 p95, 원본 출력 동일성 |
+| 프로젝트 보존 | `src/store.ts`, `archive.ts` | IndexedDB 자동 저장, 여러 프로젝트와 백업, 새 브라우저에서 재출력 |
+| 제작자 인터페이스 | `src/main.tsx`, `timeline.tsx`, `library.tsx`, `inspector.tsx`, `takes.tsx`, `versions.tsx` | 트림, 잠금, 겹치기, 비교, 세로 후보 채택 |
+| 로컬 명령 및 앱 내 AI | `src/quick.ts`, `assistant.tsx`, `agent-ui.tsx`, `agent-input.ts`, `scripts/agent.mjs` | 무음 검출, 일괄 취소, 전송 필드 제한, 허용되지 않은 응답 거절 |
+| 외부 제어와 도구 | `scripts/mcp.mjs`, `src/bridge.ts`, `pairing.tsx`, `tools.tsx` | 실제 stdio와 HTTP SDK 왕복, 승인·거부, 중복 요청과 재연결 경계 |
+
+## 성능 결과 읽기
+
+Web Audio의 진행 시각에 따라 미리 디코드해 둔 프레임 중 필요한 위치를 선택합니다. 재생 중 헤드와 시간 표시는 DOM에 직접 반영합니다. 탐색 요청은 가장 최근 요청만 남기고 이미 처리 중인 오래된 결과는 닫습니다. 미리보기와 출력은 같은 프레임 합성기와 믹서를 사용합니다. 독립 검증기는 FFmpeg로 생성한 영상에 넣은 식별 비트, 자막 영역, 플래시와 테스트 음향의 중심 시점을 검사합니다.
+
+`bench:full`은 표시 장치 갱신율과 실제 프레임 도착을 분리하지 못합니다. 운영체제 합성기 이후의 실제 표시, 기기 음향 지연과 GPU 점유는 미측정입니다. 4K 프록시 탐색은 합성 소스 6초에서 25개 지점을 비교하는 과제입니다. 장시간 4K 다중 스트림이나 실제 휴대폰 원본으로 일반화할 수 없습니다.
+
+## 설계 참조
+
+- [OpenCut Classic](https://github.com/OpenCut-app/opencut-classic)의 편집기와 미디어 경계, [Kdenlive 프록시](https://docs.kdenlive.org/en/project_and_asset_management/project_settings/proxy_settings.html)의 편집과 출력 경로, [Shotcut](https://www.shotcut.org/features/)의 오디오 편집 방식을 참고했습니다. 엔진은 [Mediabunny](https://mediabunny.dev/)와 브라우저 미디어 API를 사용합니다.
+- [Higgsfield](https://higgsfield.ai/blog/cinema-studio-guide), [Runway](https://docs.dev.runwayml.com/)와 [Topview](https://docs.topview.ai/)는 샷 단위 조정, 대체 영상의 범위와 여러 도입부를 비교하는 작업을 설계할 때 참고했습니다. 현재는 로컬 소재를 사용합니다.
+- 연결 프로토콜은 [MCP SDK](https://github.com/modelcontextprotocol/typescript-sdk)를 사용합니다. 공개 배포를 위한 다중 사용자 인증과 클라우드 작업 큐는 별도 작업입니다.
+
+## 편집과 승인 경계
+
+1. UI의 프로젝트 변경은 `Action`으로 표현합니다. `edit`에서 원본을 보존하며 다음 상태를 구성하고 잠금·시간·겹침·미디어 길이·효과를 검증합니다. 그룹을 움직일 때 상대 간격을 유지합니다. 속성을 붙여넣을 때에는 적용할 수 있는 대상을 항목마다 다시 계산합니다.
+2. `Clock`에 원본 양끝과 가상 길이, 시작·종료 속도와 방향을 보존합니다. 속도를 적분해 원본 시각을 구합니다. 잘라낸 클립은 기존 가상 시간 위에서 위치만 바꿉니다. 음높이 보정과 광학 흐름은 아직 지원하지 않습니다.
+3. 외부 편집 제안은 `operation`에 등록된 34개 형식으로 받습니다. `tests/catalog.test.mjs`가 프로젝트 변경 명령과 공개 명령을 대조합니다. 원본·LUT 가져오기, 내부 클립 생성과 시퀀스 초기화는 로컬 처리 또는 별도 명령으로 분류합니다. 이 검사는 각 화면 버튼의 동등성까지 보장하지 않습니다.
+4. 한국어 빠른 명령, 두 모델 어댑터와 MCP는 `plan`을 사용합니다. 편집기가 다른 리비전으로 넘어가면 이전 제안을 확정하지 않습니다. 브라우저에서 승인한 묶음은 한 번의 실행 취소 단위입니다.
+5. 앱의 대화는 공급자마다 최근 여섯 번을 선택적으로 보낼 수 있습니다. 프로젝트 요약, 현재 지시와 허용한 이력을 전송합니다. 프레임, 데이터 URL, 파형, LUT 테이블은 제외합니다. 이력의 승인 결과는 당시 기록입니다. 후속 모델 요청은 현재 상태를 우선합니다.
+6. 장면·무음 분석과 음성 추출은 별도 워커에서 처리합니다. 음성 인식의 경우 변환된 소리만 개발 서버가 받아 미리 지정한 로컬 도구로 처리합니다.
+
+## 긴 프로젝트에서 측정하는 것
+
+- `tests/large.mjs`는 1시간짜리 1,000컷 작업에서 확대 슬라이더를 20회 바꾸고 프레임 콜백까지 잽니다. 작은 클립은 버튼으로 남겨 두고 위치와 길이를 트랙 너비에 대한 비율로 표시합니다. 확대 상태를 타임라인 안에 두고 화면에 걸치는 클립과 주변 여유 영역만 그립니다. 전체 보기, 키보드 선택, Shift 추가 선택도 확인합니다.
+- `tests/live.mjs`는 1080p 영상 2개, 두 음원과 자막을 재생하면서 마우스 클릭을 100회 반복해 클립을 바꿉니다. 선택 상태를 확인한 다음 프레임 콜백까지 측정합니다. 정지 상태의 분할·취소 검사와 구분합니다. 편집 내용을 확정하거나 눈금자를 클릭하면 재생을 멈춥니다.
+- `tests/lifecycle.mjs`는 프로젝트를 바꿀 때 입력 객체와 Blob 보유 개수를 셉니다. 저장에 성공한 후 원본 참조를 해제하며 실행 취소 시 IndexedDB에서 다시 불러옵니다. 측정한 개수는 프로세스의 전체 메모리와 다릅니다.
+- `npm run bench:full`은 60초 재생과 50회 탐색을 세 번 수행합니다. 회당 1,800장 계산 일치, 제출 누락률 0.5% 이하, 최장 제출 간격 100ms 미만, 오디오 예약 지연 0회와 탐색 p95 120ms 이하를 확인합니다.

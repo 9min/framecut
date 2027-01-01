@@ -1,0 +1,141 @@
+import { pose, type Point } from './motion.ts'
+import type { Clip, Project, Range } from './model.ts'
+
+// The virtual clock stays anchored to the original edit when a clip is split or trimmed.
+export type Clock = { lo: number; hi: number; duration: number; from: number; to: number; reverse: boolean }
+export type SpeedEdit = {
+  type: 'speed'
+  id: string
+  from: number
+  to?: number
+  reverse?: boolean
+  ripple?: boolean
+}
+export type HoldEdit = { type: 'hold'; id: string; frame: number; frames: number }
+export function rateLabel(r: Clock) {
+  return r.from === 0 ? '정지' : (r.reverse ? '◀ ' : '') + r.from + (r.from === r.to ? '' : '→' + r.to) + '%'
+}
+export function sourceTime(c: Clip, position: number) {
+  const r = c.clock
+  if (!r) return position
+  if (r.from === 0) return r.lo
+  const t = Math.min(1, Math.max(0, position / r.duration))
+  const x = (t * (2 * r.from + (r.to - r.from) * t)) / (r.from + r.to)
+  const span = (r.hi - r.lo) * x
+  return r.reverse ? r.hi - span : r.lo + span
+}
+export function pictureTime(c: Clip, position: number) {
+  if (c.visual) return position + c.visual.delta
+  const s = sourceTime(c, position)
+  return c.clock?.reverse ? Math.max(c.clock.lo, Math.ceil(s - 1e-8) - 1) : s
+}
+const valid = (n: number) => Number.isInteger(n) && n >= 25 && n <= 400
+export function checkClock(c: Clip, frames: number) {
+  const r = c.clock
+  if (!r) return
+  if (
+    !Number.isSafeInteger(r.duration) ||
+    r.duration < 1 ||
+    r.duration > 2592000 ||
+    r.duration < c.offset + c.len ||
+    !Number.isFinite(r.lo) ||
+    !Number.isFinite(r.hi) ||
+    r.lo < 0 ||
+    r.hi > frames ||
+    r.lo >= frames ||
+    typeof r.reverse !== 'boolean' ||
+    (r.from === 0
+      ? r.to !== 0 || r.hi !== r.lo || r.reverse || c.lane === 'A1'
+      : !valid(r.from) ||
+        !valid(r.to) ||
+        r.hi <= r.lo ||
+        Math.max(1, Math.round(((r.hi - r.lo) * 200) / (r.from + r.to))) !== r.duration)
+  )
+    throw Error('속도 변경 구간이 원본을 벗어납니다.')
+}
+export function retimed(c: Clip, a: SpeedEdit): Clip {
+  if (c.visual) throw Error('A/B 테이크 교체 전 원본에서 속도를 설정하세요.')
+  if (c.clock?.from === 0) throw Error('정지 프레임에는 속도를 지정할 수 없습니다.')
+  const { from, to = from, reverse = false } = a
+  if (!valid(from) || !valid(to)) throw Error('재생 속도를 25~400%로 지정하세요.')
+  const left = sourceTime(c, c.offset),
+    right = sourceTime(c, c.offset + c.len)
+  const lo = Math.min(left, right),
+    hi = Math.max(left, right)
+  const len = Math.max(1, Math.round(((hi - lo) * 200) / (from + to)))
+  const regular = !reverse && from === 100 && to === 100 && Number.isInteger(lo) && Number.isInteger(hi)
+  const clock = regular ? undefined : { lo, hi, duration: len, from, to, reverse }
+  const offset = regular ? lo : 0
+  const shift = (pos: number) => offset + Math.round(((pos - c.offset) * len) / c.len)
+  function fade(f?: Range) {
+    if (!f) return
+    const a = Math.max(0, shift(f.a)),
+      b = shift(f.b)
+    return b > a ? { a, b } : undefined
+  }
+  let motion: Point[] | undefined
+  if (c.motion?.length) {
+    const keys = new Map<number, Point>()
+    for (const k of [pose(c, c.start), ...c.motion, pose(c, c.start + c.len - 1)]) {
+      if (k.frame < c.offset || k.frame >= c.offset + c.len) continue
+      const frame = Math.min(offset + len - 1, shift(k.frame))
+      keys.set(frame, { ...k, frame })
+    }
+    motion = [...keys.values()].sort((a, b) => a.frame - b.frame)
+  }
+  return { ...c, clock, len, offset, motion, fadeIn: fade(c.fadeIn), fadeOut: fade(c.fadeOut) }
+}
+export function timing(p: Project, c: Clip, a: SpeedEdit | HoldEdit) {
+  const kind = p.assets.find((x) => x.id === c.asset)?.kind
+  if (!kind || kind === 'image') throw Error('영상이나 오디오 클립을 선택하세요.')
+  const stop = c.start + c.len
+  const after: Clip[] = []
+  let delta = 0
+  if (a.type === 'speed') {
+    const result = retimed(c, a)
+    after.push(result)
+    if (a.ripple !== false) delta = result.len - c.len
+  } else {
+    const cut = a.frame - c.start
+    if (kind !== 'video' || cut < 0 || cut >= c.len || !Number.isInteger(cut))
+      throw Error('영상 클립 안에 재생 헤드를 놓으세요.')
+    if (!Number.isInteger(a.frames) || a.frames < 1 || a.frames > 1800)
+      throw Error('정지 길이를 1프레임~60초로 지정하세요.')
+    delta = a.frames
+    const f = pictureTime(c, c.offset + cut)
+    if (cut) after.push({ ...c, id: crypto.randomUUID(), len: cut })
+    const { x, y, scale, angle, opacity } = pose(c, a.frame)
+    after.push({
+      ...c,
+      x,
+      y,
+      scale,
+      angle,
+      opacity,
+      motion: undefined,
+      asset: c.visual?.id || c.asset,
+      visual: undefined,
+      start: a.frame,
+      len: delta,
+      offset: 0,
+      clock: { lo: f, hi: f, duration: delta, from: 0, to: 0, reverse: false },
+      muted: true,
+      fadeIn: undefined,
+      fadeOut: undefined,
+    })
+    after.push({
+      ...c,
+      id: crypto.randomUUID(),
+      start: a.frame + delta,
+      offset: c.offset + cut,
+      len: c.len - cut,
+    })
+  }
+  return p.clips.flatMap((x) =>
+    x.id === c.id
+      ? after
+      : delta && x.lane === c.lane && x.start >= stop
+        ? [{ ...x, start: x.start + delta }]
+        : [x],
+  )
+}

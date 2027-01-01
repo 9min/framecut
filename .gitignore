@@ -1,0 +1,29 @@
+node_modules/
+dist/
+.loop/evidence/
+.loop/media/
+.loop/PAUSE
+.loop/active/
+.env*
+.DS_Store
+*.log
+
+# Local connection settings, credentials and per-user editor preferences
+.npmrc
+.mcp.json
+.claude/
+.codex/
+*.pem
+*.p12
+*.key
+
+# Backups may contain original footage and audio
+*.framecut
+*.framecut.*
+*.zip
+exports/
+recordings/
+coverage/
+test-results/
+playwright-report/
+__pycache__/

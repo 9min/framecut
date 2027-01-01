@@ -1,0 +1,566 @@
+import { transfer, type PasteAttributes } from './attributes.ts'
+import { checkGrade, checkLooks, grading, type Look, type Grade, type GradeEdit } from './grade.ts'
+import { checkStyle, styleClips, type TitleEdit, type TitleStyle } from './titles.ts'
+import { checkMixer, flat, type Mixer, type MixerEdit } from './mixer.ts'
+import { exitEdit, normalizeExits, validateExit, type Exit, type TransitionEdit } from './transitions.ts'
+import { checkClock, timing, type SpeedEdit, type HoldEdit, type Clock } from './retime.ts'
+import { batch, type BatchEdit } from './selection.ts'
+import { checkFade, setFade, type FadeEdit } from './fades.ts'
+import { axes, keyEdit, checkMotion, type MotionEdit, type Point } from './motion.ts'
+export const FPS = 30,
+  SR = 48000,
+  SPF = SR / FPS
+export const lanes = ['T1', 'V2', 'V1', 'A1'] as const
+export type Lane = (typeof lanes)[number]
+export type Asset = {
+  id: string
+  name: string
+  kind: 'image' | 'video' | 'audio'
+  frames: number
+  width: number
+  height: number
+  hasSound: boolean
+  poster: string
+  strip: string
+  peaks?: number[]
+  url?: string
+}
+export type Clip = {
+  id: string
+  exit?: Exit
+  clock?: Clock
+  grade?: Grade
+  style?: TitleStyle
+  group?: string
+  disabled?: boolean
+  color?: 'mint' | 'blue' | 'pink' | 'orange' | 'purple'
+  motion?: Point[]
+  fadeIn?: Range
+  fadeOut?: Range
+  asset: string
+  visual?: { id: string; delta: number }
+  lane: Lane
+  start: number
+  len: number
+  offset: number
+  text: string
+  size: number
+  x: number
+  y: number
+  scale: number
+  angle: number
+  opacity: number
+  gain: number
+  muted: boolean
+  brightness: number
+  contrast: number
+  saturation: number
+}
+export type Project = {
+  version: 1
+  id: string
+  title: string
+  assets: Asset[]
+  clips: Clip[]
+  looks?: Look[]
+  mixer?: Mixer
+  locks: Partial<Record<Lane, boolean>>
+  muted: Partial<Record<Lane, boolean>>
+  markers: number[]
+  ratio: '16:9' | '9:16' | '1:1'
+}
+export type Range = { a: number; b: number }
+export const id = () => crypto.randomUUID()
+export const stop = (c: Clip) => c.start + c.len
+export const at = (c: Clip, f: number) => c.start <= f && f < stop(c)
+export const duration = (p: Project) => p.clips.reduce((d, c) => Math.max(d, stop(c)), 0)
+export const clamp = (x: number, a: number, b: number) => Math.min(Math.max(x, a), b)
+export const tc = (f: number) =>
+  [Math.floor(f / 108000), Math.floor(f / 1800) % 60, Math.floor(f / 30) % 60, Math.floor(f) % 30]
+    .map((n) => String(n).padStart(2, '0'))
+    .join(':')
+export const short = (f: number) => tc(f).slice(f >= 108000 ? 0 : 3, 8)
+export function parseTc(s: string) {
+  const parts = s.trim().split(':').map(Number)
+  if (parts.some((n) => !Number.isFinite(n) || n < 0) || parts.length > 4)
+    throw Error('시간을 초 또는 시:분:초:프레임으로 입력하세요.')
+  if (parts.length === 1) return Math.round(parts[0] * FPS)
+  if (parts.length === 4) return (parts[0] * 3600 + parts[1] * 60 + parts[2]) * FPS + parts[3]
+  return Math.round(parts.reduce((n, x) => n * 60 + x, 0) * FPS)
+}
+export function blank(): Project {
+  return {
+    version: 1,
+    id: id(),
+    title: '새 프로젝트',
+    assets: [],
+    clips: [],
+    markers: [],
+    locks: {},
+    muted: {},
+    ratio: '16:9',
+  }
+}
+export function clip(asset: Asset | undefined, start: number, lane?: Lane): Clip {
+  return {
+    id: id(),
+    asset: asset?.id || '',
+    start,
+    len: asset?.frames || 90,
+    lane: lane ?? (asset ? (asset.kind === 'audio' ? 'A1' : 'V1') : 'T1'),
+    offset: 0,
+    text: asset ? '' : '새 자막',
+    size: 62,
+    x: 0,
+    y: asset ? 0 : 37,
+    scale: 100,
+    angle: 0,
+    opacity: 100,
+    gain: 0,
+    muted: false,
+    brightness: 100,
+    contrast: 100,
+    saturation: 100,
+  }
+}
+export function demo(peaks: number[]): Project {
+  const p = blank()
+  p.title = '알프스 여행 필름'
+  p.assets = [15708456, 4087304, 16290365, 15448879, 9974249, 5688784].map((n, i) => ({
+    id: String(n),
+    name:
+      ['Dolomites', 'Pine Forest', 'Glacier Creek', 'Cloud Peak', 'Garda Lake', 'Golden Hour'][i] + '.mp4',
+    kind: 'video',
+    frames: 240,
+    width: 1280,
+    height: 720,
+    hasSound: false,
+    url: '/demo/' + n + '.mp4',
+    poster: '/demo/' + n + '.jpg',
+    strip: '/demo/' + n + '-strip.jpg',
+  }))
+  p.assets.push({
+    id: 'music',
+    name: 'Altitude.m4a',
+    kind: 'audio',
+    frames: 960,
+    width: 0,
+    height: 0,
+    poster: '',
+    strip: '',
+    hasSound: true,
+    url: '/demo/Altitude.m4a',
+    peaks,
+  })
+  let playhead = 0
+  p.clips = [174, 124, 150, 168, 120, 164].map((len, i) => {
+    const c = clip(p.assets[i], playhead)
+    c.len = len
+    playhead += len
+    return c
+  })
+  p.clips.push({
+    ...clip(p.assets[6], 0),
+    len: playhead,
+    gain: -3,
+    fadeOut: { a: playhead - 55, b: playhead },
+  })
+  p.clips.push(
+    { ...clip(undefined, 220), text: '돌로미티의 아침', len: 128 },
+    { ...clip(undefined, 575), text: '구름을 지나', len: 104 },
+  )
+  const sunset = p.clips[5]
+  sunset.motion = [
+    { frame: 0, x: 0, y: 0, scale: 100, angle: 0, opacity: 100, curve: 'smooth' },
+    { frame: sunset.len - 20, x: 0, y: 0, scale: 108, angle: 0, opacity: 100, curve: 'smooth' },
+    { frame: sunset.len - 1, x: 0, y: 0, scale: 108, angle: 0, opacity: 0, curve: 'smooth' },
+  ]
+  for (const c of p.clips.filter((x) => x.lane === 'T1')) {
+    c.motion = [0, 10, c.len - 12, c.len - 1].map((frame, i) => ({
+      frame,
+      x: 0,
+      y: i === 0 ? 39 : 37,
+      scale: 100,
+      angle: 0,
+      opacity: i === 0 || i === 3 ? 0 : 100,
+      curve: 'smooth',
+    }))
+  }
+  return p
+}
+export const actions = {
+  pasteAttributes: '속성 붙여넣기',
+  grade: '영상 효과',
+  importLook: 'LUT 가져오기',
+  captionStyle: '자막 스타일',
+  mixer: '믹서',
+  transition: '영상 전환',
+  speed: '속도 변경',
+  hold: '정지 프레임 삽입',
+  group: '그룹 만들기',
+  ungroup: '그룹 해제',
+  move: '선택 이동',
+  duplicate: '선택 복제',
+  discard: '선택 삭제',
+  enabled: '클립 사용',
+  cutAll: '동시 분할',
+  tag: '클립 색상',
+  fade: '오디오 페이드',
+  keyframe: '키프레임 설정',
+  removeKey: '키프레임 삭제',
+  resetMotion: '모션 초기화',
+  add: '클립 추가',
+  import: '미디어 가져오기',
+  change: '속성 편집',
+  split: '분할',
+  remove: '삭제',
+  ripple: '리플 삭제',
+  lock: '트랙 잠금',
+  mute: '트랙 표시 및 음소거',
+  rename: '이름 변경',
+  marker: '마커 전환',
+  ratio: '화면 비율',
+  clear: '시퀀스 비우기',
+  slip: '슬립',
+  roll: '롤 편집',
+  slide: '슬라이드',
+  place: '삽입 또는 덮어쓰기',
+  take: '영상 테이크 교체',
+}
+export type Action =
+  | PasteAttributes
+  | GradeEdit
+  | TitleEdit
+  | MixerEdit
+  | TransitionEdit
+  | SpeedEdit
+  | HoldEdit
+  | BatchEdit
+  | FadeEdit
+  | MotionEdit
+  | { type: 'take'; id: string; asset: string; a: number; b: number; offset: number }
+  | { type: 'add'; clip: Clip }
+  | { type: 'import'; assets: Asset[]; clips: Clip[] }
+  | { type: 'change'; id: string; patch: Partial<Clip> }
+  | { type: 'split'; id: string; frame: number }
+  | { type: 'ripple'; a: number; b: number }
+  | { type: 'remove'; id: string }
+  | { type: 'lock' | 'mute'; lane: Lane }
+  | { type: 'marker'; frame: number }
+  | { type: 'ratio'; ratio: Project['ratio'] }
+  | { type: 'rename'; title: string }
+  | { type: 'clear' }
+  | { type: 'slip' | 'roll' | 'slide'; id: string; delta: number }
+  | { type: 'place'; mode: 'insert' | 'overwrite'; clip: Clip }
+
+function guard(ok: unknown, message: string): asserts ok {
+  if (!ok) throw Error(message)
+}
+export function validate(p: Project) {
+  guard(p.version === 1 && p.id && p.title, '프로젝트 형식을 확인하세요.')
+  checkMixer(p.mixer)
+  const lookIds = checkLooks(p)
+  const assets = new Map(p.assets.map((a) => [a.id, a]))
+  guard(
+    assets.size === p.assets.length && new Set(p.clips.map((c) => c.id)).size === p.clips.length,
+    '중복된 미디어 또는 클립입니다.',
+  )
+  const last: Partial<Record<Lane, number>> = {}
+  for (const c of [...p.clips].sort((a, b) => a.start - b.start)) {
+    guard(
+      lanes.includes(c.lane) &&
+        [c.start, c.len, c.offset].every((n) => Number.isSafeInteger(n) && n >= 0) &&
+        c.len > 0,
+      '편집 구간을 확인하세요.',
+    )
+    guard(c.start >= (last[c.lane] || 0), '같은 트랙의 클립과 겹칩니다.')
+    last[c.lane] = stop(c)
+    guard(
+      (c.group === undefined || (typeof c.group === 'string' && c.group.length <= 128)) &&
+        (c.disabled === undefined || typeof c.disabled === 'boolean') &&
+        (!c.color || ['mint', 'blue', 'pink', 'orange', 'purple'].includes(c.color)),
+      '클립 그룹이나 라벨이 올바르지 않습니다.',
+    )
+    if (c.clock !== undefined) {
+      const asset = assets.get(c.asset)
+      guard(c.clock && asset && asset.kind !== 'image' && c.lane !== 'T1', '속도 변경 대상을 확인하세요.')
+      checkClock(c, asset.frames)
+    }
+    checkGrade(c, lookIds)
+    checkStyle(c)
+    validateExit(c)
+    checkMotion(c)
+    checkFade(c.fadeIn)
+    checkFade(c.fadeOut)
+    if (c.lane !== 'T1') {
+      const src = assets.get(c.asset)
+      guard(
+        src &&
+          (src.kind === 'image'
+            ? c.offset + c.len <= FPS * 86400
+            : c.offset + c.len <= (c.clock?.duration ?? src.frames)),
+        '원본의 사용 가능한 길이를 벗어납니다.',
+      )
+      if (c.visual) {
+        const replacement = assets.get(c.visual.id)
+        const start = c.offset + c.visual.delta
+        guard(
+          c.lane !== 'A1' &&
+            replacement?.kind === 'video' &&
+            Number.isSafeInteger(start) &&
+            start >= 0 &&
+            start + c.len <= replacement.frames,
+          '교체 영상의 길이를 벗어납니다.',
+        )
+      }
+      guard((c.lane === 'A1') === (src.kind === 'audio'), '트랙이 미디어와 맞지 않습니다.')
+    } else guard(c.asset === '' && typeof c.text === 'string', '자막 트랙을 확인하세요.')
+    guard(
+      [c.gain, c.x, c.y, c.angle, c.opacity, c.scale, c.contrast, c.saturation, c.brightness, c.size].every(
+        Number.isFinite,
+      ) &&
+        c.gain <= 12 &&
+        c.gain >= -60 &&
+        c.scale >= 1,
+      '속성 값이 유효하지 않습니다.',
+    )
+  }
+  return p
+}
+export function edit(p: Project, a: Action): Project {
+  const q: Project = { ...p, clips: p.clips.slice() }
+  function writable(lane: Lane) {
+    guard(!p.locks[lane], lane + ' 트랙이 잠겨 있습니다.')
+  }
+  const find = (key: string) => {
+    const c = p.clips.find((x) => x.id === key)
+    guard(c, '편집할 클립을 선택하세요.')
+    writable(c.lane)
+    return c
+  }
+  const update = (c: Clip, v: Partial<Clip>) => {
+    q.clips[q.clips.indexOf(c)] = { ...c, ...v }
+  }
+  switch (a.type) {
+    case 'pasteAttributes':
+      q.clips = transfer(p, a)
+      break
+    case 'grade':
+    case 'importLook': {
+      const c = find(a.id)
+      update(c, { grade: grading(q, c, a) })
+      break
+    }
+    case 'captionStyle':
+      q.clips = styleClips(p, find(a.id), a)
+      break
+    case 'mixer': {
+      if (a.bus !== 'master') writable(a.bus)
+      q.mixer = { ...p.mixer, [a.bus]: { ...flat, ...p.mixer?.[a.bus], ...a.patch } }
+      break
+    }
+    case 'transition': {
+      const c = find(a.id)
+      update(c, { exit: exitEdit(p, c, a) })
+      break
+    }
+    case 'speed':
+    case 'hold':
+      q.clips = timing(p, find(a.id), a)
+      break
+    case 'move':
+    case 'discard':
+    case 'cutAll':
+    case 'group':
+    case 'ungroup':
+    case 'duplicate':
+    case 'tag':
+    case 'enabled':
+      q.clips = batch(p, a)
+      break
+    case 'fade': {
+      const c = find(a.id)
+      guard(p.assets.find((src) => src.id === c.asset)?.hasSound, '음향이 있는 클립을 선택하세요.')
+      update(c, setFade(c, a))
+      break
+    }
+    case 'keyframe':
+    case 'removeKey':
+    case 'resetMotion': {
+      const c = find(a.id)
+      update(c, keyEdit(c, a))
+      break
+    }
+    case 'clear':
+      p.clips.forEach((c) => writable(c.lane))
+      q.clips = []
+      q.markers = []
+      break
+    case 'rename':
+      q.title = a.title.trim()
+      break
+    case 'ratio':
+      q.ratio = a.ratio
+      break
+    case 'marker':
+      q.markers = p.markers.includes(a.frame)
+        ? p.markers.filter((n) => n !== a.frame)
+        : [...p.markers, a.frame].sort((a, b) => a - b)
+      break
+    case 'lock':
+      q.locks = { ...p.locks, [a.lane]: !p.locks[a.lane] }
+      break
+    case 'mute':
+      q.muted = { ...p.muted, [a.lane]: !p.muted[a.lane] }
+      break
+    case 'add':
+      writable(a.clip.lane)
+      q.clips.push(a.clip)
+      break
+    case 'import':
+      a.clips.forEach((c) => writable(c.lane))
+      q.assets = [...p.assets, ...a.assets]
+      q.clips.push(...a.clips)
+      break
+    case 'change': {
+      const c = find(a.id)
+      guard(!c.motion?.length || !axes.some((k) => k in a.patch), '모션 키프레임으로 값을 지정하세요.')
+      if (a.patch.lane) writable(a.patch.lane)
+      guard(
+        !('id' in a.patch || 'asset' in a.patch || 'clock' in a.patch || 'visual' in a.patch),
+        '클립 ID와 원본은 변경할 수 없습니다.',
+      )
+      update(c, a.patch)
+      break
+    }
+    case 'remove':
+      find(a.id)
+      q.clips = q.clips.filter((c) => c.id !== a.id)
+      break
+    case 'split': {
+      const c = find(a.id),
+        cut = a.frame - c.start
+      guard(cut > 0 && cut < c.len, '클립 내부에 재생 헤드를 놓으세요.')
+      update(c, { len: cut })
+      q.clips.push({ ...c, id: id(), start: a.frame, offset: c.offset + cut, len: c.len - cut })
+      break
+    }
+    case 'slip': {
+      const c = find(a.id)
+      update(c, { offset: c.offset + a.delta })
+      break
+    }
+    case 'take': {
+      const c = find(a.id)
+      guard(
+        (c.lane === 'V1' || c.lane === 'V2') && a.a >= c.start && a.b <= stop(c) && a.b > a.a,
+        '한 영상 클립 안에서 비교할 구간을 선택하세요.',
+      )
+      const offset = c.offset + a.a - c.start
+      if (a.a > c.start) q.clips.push({ ...c, id: id(), len: a.a - c.start })
+      if (a.b < stop(c))
+        q.clips.push({ ...c, id: id(), start: a.b, offset: c.offset + a.b - c.start, len: stop(c) - a.b })
+      update(c, { start: a.a, offset, len: a.b - a.a, visual: { id: a.asset, delta: a.offset - offset } })
+      break
+    }
+    case 'place': {
+      const incoming = a.clip,
+        insert = a.mode === 'insert'
+      writable(incoming.lane)
+      q.clips = [incoming]
+      for (const c of p.clips) {
+        if (c.lane !== incoming.lane || stop(c) <= incoming.start) {
+          q.clips.push(c)
+          continue
+        }
+        if (insert && c.start >= incoming.start) {
+          q.clips.push({ ...c, start: c.start + incoming.len })
+          continue
+        }
+        if (!insert && c.start >= stop(incoming)) {
+          q.clips.push(c)
+          continue
+        }
+        if (c.start < incoming.start) q.clips.push({ ...c, len: incoming.start - c.start })
+        const cut = insert ? incoming.start : stop(incoming)
+        if (stop(c) > cut)
+          q.clips.push({
+            ...c,
+            id: id(),
+            start: stop(incoming),
+            len: stop(c) - cut,
+            offset: c.offset + cut - c.start,
+          })
+      }
+      break
+    }
+    case 'slide': {
+      const c = find(a.id),
+        left = p.clips.find((x) => x.lane === c.lane && stop(x) === c.start),
+        right = p.clips.find((x) => x.lane === c.lane && x.start === stop(c))
+      guard(left && right, '앞뒤로 연결된 클립이 필요합니다.')
+      update(left, { len: left.len + a.delta })
+      update(c, { start: c.start + a.delta })
+      update(right, {
+        start: right.start + a.delta,
+        len: right.len - a.delta,
+        offset: right.offset + a.delta,
+      })
+      break
+    }
+    case 'roll': {
+      const l = find(a.id),
+        r = p.clips.find((c) => c.lane === l.lane && c.start === stop(l))
+      guard(r, '바로 뒤에 붙은 클립이 필요합니다.')
+      update(l, { len: l.len + a.delta })
+      update(r, { start: r.start + a.delta, len: r.len - a.delta, offset: r.offset + a.delta })
+      break
+    }
+    case 'ripple': {
+      const d = a.b - a.a
+      guard(d > 0 && a.a >= 0 && a.b <= duration(p), '리플 삭제할 구간을 선택하세요.')
+      q.clips = []
+      for (const c of p.clips) {
+        if (stop(c) <= a.a || p.locks[c.lane]) {
+          q.clips.push(c)
+          continue
+        }
+        if (c.start >= a.b) {
+          q.clips.push({ ...c, start: c.start - d })
+          continue
+        }
+        if (c.start < a.a) q.clips.push({ ...c, len: a.a - c.start })
+        if (stop(c) > a.b)
+          q.clips.push({
+            ...c,
+            id: c.start < a.a ? id() : c.id,
+            offset: c.offset + a.b - c.start,
+            start: a.a,
+            len: stop(c) - a.b,
+          })
+      }
+      q.markers = p.markers.filter((f) => f < a.a || f >= a.b).map((f) => (f >= a.b ? f - d : f))
+      break
+    }
+  }
+  normalizeExits(q)
+  return validate(q)
+}
+
+export function endOfLane(p: Project, lane: Lane) {
+  return p.clips.reduce((v, c) => (c.lane === lane ? Math.max(v, stop(c)) : v), 0)
+}
+export function fitAspect(ratio: Project['ratio'], size = 1080): [number, number] {
+  const wide = Math.round((size * 16) / 9 / 2) * 2
+  return ratio === '16:9' ? [wide, size] : ratio === '9:16' ? [size, wide] : [size, size]
+}
+export function selectVideo(p: Project, f: number) {
+  return p.clips.find((c) => at(c, f) && !p.locks[c.lane] && (c.lane === 'V1' || c.lane === 'V2'))
+}
+
+export function rippleTrim(p: Project, selected: Clip | undefined, head: number, side: 'left' | 'right') {
+  const c = selected && at(selected, head) ? selected : selectVideo(p, head)
+  if (!c || head <= c.start || head >= stop(c)) throw Error('트림할 클립 안에 재생 헤드를 놓으세요.')
+  if (p.locks[c.lane]) throw Error(c.lane + ' 트랙이 잠겨 있습니다.')
+  return { type: 'ripple' as const, a: side === 'left' ? c.start : head, b: side === 'left' ? head : stop(c) }
+}

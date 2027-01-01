@@ -1,0 +1,114 @@
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+const run = process.env.RUN || '020'
+const benchRun = process.env.BENCH_RUN || run
+const fullFile = benchRun === run ? 'full.json' : '../' + benchRun + '/full.json'
+const folder = '.loop/evidence/' + run + '/'
+const read = (file) => JSON.parse(readFileSync(folder + file + '.json', 'utf-8'))
+const proxy = read('proxy'),
+  suite = read('suite'),
+  check = read('verify'),
+  bench = JSON.parse(readFileSync(folder + fullFile, 'utf-8'))
+const live = existsSync(folder + 'live.json') ? read('live') : null
+const large = read('large'),
+  gestures = read('gestures')
+const n = (x) => Number(x).toFixed(1)
+const esc = (x) => String(x).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+const results = bench.results
+const total = (key) => results.reduce((s, r) => s + r[key], 0)
+const pairs = proxy.before.samples.map((ms, i) => [ms, proxy.after.samples[i]])
+const max = Math.ceil(Math.max(...pairs.flat()) / 50) * 50
+const labels = {
+  m1: '기본 편집과 백업',
+  commands: '한국어 편집 명령',
+  mcp: 'MCP 편집 승인',
+  host: '외부 MCP 도구',
+  agent: 'AI 모의 통신',
+  takes: 'A/B 채택',
+  captions: 'SRT · VTT',
+  gestures: '타임라인 조작',
+  group: '그룹 편집',
+  attributes: '속성 붙여넣기',
+  source: '원본 구간과 리플 트림',
+  retime: '속도·역재생·정지',
+  transition: '컷 전환',
+  analysis: '장면·무음 분석',
+  mixer: '믹서·WAV·PNG',
+  overlay: '화면 변형·자막',
+  exchange: 'OTIO·EDL',
+  'color-engine': 'WebGL2·CPU 합성',
+  grade: '색상·키·마스크',
+  lifecycle: '프로젝트 10회 전환',
+  voice: '한국어 음성 편집',
+  large: '1,000컷',
+  live: '재생 중 100회 선택',
+  engine: '디스크 출력',
+  proxy: '4K 프록시',
+  motion: '키프레임',
+  range: 'UHD 구간 출력',
+  fades: '음향 페이드',
+  stills: '투명 이미지',
+  showcase: '가로·세로 버전',
+  tour: '여행 필름 백업·복원·출력',
+  screens: '화면 크기',
+  startup: '첫 프레임',
+  recovery: '저장 충돌·손상 복구',
+  production: '배포 빌드 출력',
+}
+const longest = results.map((r) => Math.max(...r.gaps))
+const html = `<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Framecut · 로컬 검증 결과</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1080px;background:#101114;color:#f3f5f9;font:15px/1.6 system-ui,sans-serif;padding:36px 4%;font-variant-numeric:tabular-nums}
+h1{font-size:clamp(25px,4vw,42px);line-height:1.3;margin-bottom:7px;letter-spacing:-.04em}h2{font-size:21px;margin-bottom:8px}h3{font-size:15px}
+a,em,header{font-style:normal;color:#71ebc4}p,small{color:#b2b6c1;margin:5px 0 12px}section{margin:28px 0;border-top:1px solid #35363d;padding-top:10px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:20px}.cards div,article{border:1px solid #2e3037;background:#1b1c22;padding:15px;border-radius:11px}.cards strong{font-size:26px;display:block}
+figure{margin:16px 0}.bars{display:flex;gap:4px;height:175px;align-items:end;padding:0 6px;border-bottom:1px solid #464955;background:repeating-linear-gradient(0deg,#282932 0px,#282932 1px,transparent 1px,transparent 25%)}
+.bars b{flex:1;height:100%;display:flex;align-items:end;gap:2px}.bars i{flex:1;background:#9ca9ce;border-radius:3px 3px 0 0}.bars i+i{background:#5ae0b9}.bars b:hover{background:#2a3137}
+nav{display:flex;gap:8px;flex-wrap:wrap}button{cursor:pointer;background:#24262d;padding:8px 13px;border:1px solid #3c3f49;color:white;border-radius:6px}button[aria-pressed=true]{background:#18372e;border-color:#55cda5;color:#8bf2d4}
+.chart{width:100%;height:150px;margin-top:16px}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;font-size:13px;text-align:right;white-space:nowrap}td,th{padding:10px;border-bottom:1px solid #33363d}th{color:#b3b7c1}th:first-child,td:first-child{text-align:left}
+.tests{display:flex;flex-wrap:wrap;gap:6px}.tests span{background:#1b2826;padding:5px 10px;border-radius:6px;color:#bde7d9;font-size:13px}.tests .bad{color:#ffbca3;background:#3a2324}
+</style></head><body>
+<header>FRAMECUT　 /　검증 기록 ${esc(run)}</header>
+<h1>프레임과 소리로 확인한 편집 결과</h1>
+<p>${esc(bench.cpu)} · 메모리 ${Math.round(bench.ram / 2 ** 30)}GB · Chrome ${esc(bench.chrome)} 헤드리스 · 1440 × 900</p>
+<div class="cards">
+<div>브라우저 과제 통과<strong>${suite.filter((t) => t.status === 0).length} / ${suite.length}</strong></div>
+<div>원본 프레임 일치<strong>${check.framesChecked - check.badFrames} / ${check.framesChecked}</strong></div>
+<div>재생 중 제출 누락<strong>${total('missed')} / ${total('drawn') + total('missed')}</strong></div>
+<div>오디오 예약 지연<strong>${total('underruns')}회</strong></div>
+</div>
+<section><h2>4K 원본 탐색과 편집용 프록시</h2>
+<p>3840 × 2160, 30fps, 키프레임 간격 120프레임의 합성 영상 6초에서 같은 25곳을 탐색했습니다. 미리보기 캔버스는 720p입니다.</p>
+<article><strong style="color:#acb9df">원본 p95　${n(proxy.before.p95)}ms</strong>　<em>프록시 p95　${n(proxy.after.p95)}ms</em>
+<figure><small>${max}ms</small><div class="bars">${pairs.map(([a, b], i) => '<b title="' + (i + 1) + '회　' + n(a) + 'ms → ' + n(b) + 'ms"><i style="height:' + (a / max) * 100 + '%"></i><i style="height:' + (b / max) * 100 + '%"></i></b>').join('')}</div><small>0ms　·　왼쪽부터 탐색 순서 1~25</small></figure>
+<p>긴 변 960px 프록시를 만드는 데 ${n(proxy.generate)}ms가 걸렸습니다. 전환 전후 1080p 내보내기 파일의 디코딩 결과가 ${proxy.exportWithProxy === proxy.exportWithoutProxy ? '일치합니다.' : '다릅니다.'}</p></article></section>
+<section><h2>두 영상 동시 재생</h2>
+<p>1080p30 영상 두 개, 오디오 두 개, 자막, 12컷을 60초씩 세 번 재생했습니다. 탐색은 매회 재생 전에 50번 진행했습니다. 연속 재생 수치는 ${esc(benchRun)}회차에서 측정했습니다.</p>
+<article><nav>${results.map((r, i) => '<button data-run="' + i + '">' + r.n + '회차</button>').join('')}</nav>
+<svg class="chart" id="plot" viewBox="0 0 800 150" preserveAspectRatio="none" aria-label="재생 시간에 따른 캔버스 제출 간격"></svg>
+<p id="summary"></p>
+<div class="table-wrap"><table><thead><tr><th>실행</th><th>누락</th><th>최대 간격</th><th>탐색 p50</th><th>p95</th><th>p99</th></tr></thead>
+${results.map((r) => '<tr><td>' + r.n + '회차</td><td>' + r.missed + '장</td><td>' + n(r.maxGap) + 'ms</td><td>' + n(r.seek.p50) + 'ms</td><td>' + n(r.seek.p95) + 'ms</td><td>' + n(r.seek.p99) + 'ms</td></tr>').join('')}</table></div></article>
+<p>수치는 브라우저에서 캔버스에 그리기를 요청한 시점 기준입니다. 모니터에 실제 표시된 시각과 스피커로 들린 소리의 지연은 계측하지 않았습니다.</p></section>
+<section><h2>편집과 출력</h2>
+${live ? '<p>재생 중 클립을 ' + live.count + '회 선택했습니다. 마우스를 누른 시점부터 선택 상태를 다음 애니메이션 프레임에서 확인하기까지 p95 ' + n(live.p95) + 'ms, 제출 누락 ' + live.missed + '장, 오디오 예약 지연 ' + live.underruns + '회입니다.</p>' : ''}
+<p>한 시간, 1,000개 클립에서 확대 조작 p95 ${n(large.p95)}ms. 재생을 멈춘 상태에서 분할과 실행 취소 100회 후 다음 화면 갱신까지 p95 ${n(gestures.p95)}ms.</p>
+<p>18초 영상에서 자막은 ${check.caption[0]}~${check.caption[1]}프레임에 표시됐습니다. AAC를 독립 디코딩한 신호와 플래시의 최대 오차는 ${Math.max(...check.clickOffsetMs.map(Math.abs))}ms입니다.</p>
+<div class="tests">${suite.map((t) => '<span class="' + (t.status === 0 ? 'ok' : 'bad') + '">' + (t.status === 0 ? '✓ ' : '× ') + esc(labels[t.name] || t.name) + '</span>').join('')}</div>
+<p>AI 응답은 모의 모델을 사용했습니다. MCP는 실제 로컬 SDK끼리 통신했습니다. 실계정, 실사용자 평가와 장시간 실사 소스의 성능은 미검증입니다.</p>
+${existsSync(folder + 'Dolomiti.mp4') ? '<a href="Dolomiti.mp4">편집 예제 30초</a>　<a href="Dolomiti.framecut" download>프로젝트 백업</a>　' : ''}<a href="showcase.mp4">가로 30초</a>　<a href="portrait.mp4">세로 30초</a>　<a href="m1.mp4">프레임 검사용 18초</a>　<a href="${esc(fullFile)}">원자료</a></section>
+<script>
+const sets=${JSON.stringify(results.map((r) => r.gaps.map((n) => +n.toFixed(2))))},high=${Math.max(110, Math.ceil(Math.max(...longest)))}; 
+const buttons=document.querySelectorAll('[data-run]')
+function show(i){
+buttons.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)))
+const v=sets[i],max=Math.max(...v),where=v.indexOf(max),at=v.slice(0,where).reduce((s,x)=>s+x,0)/1000
+const y=x=>150-x/high*150
+const points=v.map((x,j)=>(j*800/v.length).toFixed(1)+','+y(x).toFixed(1)).join(' ')
+document.querySelector('#plot').innerHTML='<path stroke="#784746" d="M0 '+y(100)+'H800"/><polyline stroke="#60d6b2" stroke-width=".9" fill="none" points="'+points+'"/><circle fill="#ffd887" r="4" cx="'+where*800/v.length+'" cy="'+y(max)+'"/>'
+document.querySelector('#summary').textContent='0~60초 동안의 프레임 제출 간격입니다. 붉은 선은 100ms 기준이며 가장 긴 간격은 약 '+at.toFixed(2)+'초 지점의 '+max.toFixed(1)+'ms입니다.'
+}
+buttons.forEach((b,i)=>b.onclick=()=>show(i));show(0)
+</script></body></html>`
+writeFileSync(folder + 'performance.html', html)
+console.log(folder + 'performance.html')

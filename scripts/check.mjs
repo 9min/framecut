@@ -1,0 +1,79 @@
+import { createServer } from 'vite'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+const url = 'http://127.0.0.1:5180'
+const run = process.env.RUN || new Date().toISOString().replace(/[:.]/g, '-')
+const folder = '.loop/evidence/' + run
+mkdirSync(folder, { recursive: true })
+const log = []
+let server
+const group = process.argv.slice(2)
+const jobs = group.length
+  ? group
+  : [
+      'm1',
+      'commands',
+      'mcp',
+      'host',
+      'agent',
+      'takes',
+      'captions',
+      'gestures',
+      'group',
+      'attributes',
+      'source',
+      'retime',
+      'transition',
+      'analysis',
+      'mixer',
+      'overlay',
+      'exchange',
+      'color-engine',
+      'grade',
+      'lifecycle',
+      ...(process.env.FRAMECUT_TEST_WHISPER === '1' ? ['voice'] : []),
+      'large',
+      'live',
+      'engine',
+      'proxy',
+      'motion',
+      'range',
+      'fades',
+      'stills',
+      'showcase',
+      'tour',
+      'screens',
+      'startup',
+      'recovery',
+      'production',
+    ]
+try {
+  const existing = await fetch(url).catch(() => null)
+  if (existing) {
+    const text = await existing.text()
+    if (!text.includes('Framecut') || !text.includes('/src/main.tsx'))
+      throw Error('5180 포트를 Framecut 개발 서버에 연결하세요.')
+  } else {
+    server = await createServer({ server: { host: '127.0.0.1', port: 5180, strictPort: true } })
+    await server.listen()
+  }
+  let failures = 0
+  for (const name of jobs) {
+    if (!/^[a-z0-9-]+$/.test(name)) throw Error('테스트 이름을 확인하세요.')
+    const t = performance.now()
+    console.log('>>>', name)
+    const test = spawn(process.execPath, ['tests/' + name + '.mjs'], {
+      stdio: 'inherit',
+      env: { ...process.env, RUN: run },
+    })
+    const [status] = await once(test, 'exit')
+    if (status !== 0) failures++
+    log.push({ name, status, elapsed: Math.round(performance.now() - t) })
+    writeFileSync(folder + '/suite.json', JSON.stringify(log, null, 2))
+  }
+  console.table(log)
+  if (failures) process.exitCode = 1
+} finally {
+  await server?.close()
+}

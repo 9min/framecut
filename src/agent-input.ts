@@ -1,0 +1,114 @@
+import { z } from 'zod'
+const scalar = z.number()
+const turn = z.strictObject({
+  prompt: z.string().trim().min(1).max(3000),
+  answer: z.string().max(1600),
+  disposition: z.enum(['applied', 'declined', 'answer']),
+  revision: z.number().int().nonnegative(),
+})
+export type ChatTurn = z.infer<typeof turn>
+export const agentInput = z.strictObject({
+  prompt: z.string().trim().min(1).max(3000),
+  history: z.array(turn).max(6).optional(),
+  project: z.object({
+    range: z.object({ a: scalar, b: scalar }).optional(),
+    projectId: z.string(),
+    title: z.string(),
+    fps: z.literal(30),
+    ratio: z.string(),
+    frames: scalar,
+    head: scalar,
+    selection: z.string(),
+    selectedIds: z.array(z.string()).optional(),
+    assets: z.array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        frames: scalar,
+        kind: z.string(),
+        width: scalar,
+        height: scalar,
+        hasSound: z.boolean(),
+      }),
+    ),
+    looks: z.array(z.object({ id: z.string(), name: z.string(), size: scalar })).optional(),
+    clips: z.array(
+      z.object({
+        id: z.string(),
+        lane: z.string(),
+        group: z.string().optional(),
+        disabled: z.boolean().optional(),
+        color: z.string().optional(),
+        start: scalar,
+        len: scalar,
+        offset: scalar,
+        grade: z
+          .object({
+            look: z.string().optional(),
+            amount: scalar.optional(),
+            matte: z.string().optional(),
+            chroma: z.object({ color: z.string(), tolerance: scalar, softness: scalar }).optional(),
+            crop: z.object({ left: scalar, right: scalar, top: scalar, bottom: scalar }).optional(),
+          })
+          .optional(),
+        style: z
+          .object({
+            color: z.string(),
+            box: z.string(),
+            opacity: scalar,
+            outline: scalar,
+            weight: z.string(),
+            align: z.string(),
+            face: z.string(),
+          })
+          .optional(),
+        exit: z.object({ kind: z.string(), frames: scalar, target: z.string() }).optional(),
+        clock: z
+          .object({
+            lo: scalar,
+            hi: scalar,
+            duration: scalar,
+            from: scalar,
+            to: scalar,
+            reverse: z.boolean(),
+          })
+          .optional(),
+        asset: z.string(),
+        gain: scalar,
+        text: z.string(),
+        size: scalar,
+        muted: z.boolean(),
+        scale: scalar,
+        x: scalar,
+        y: scalar,
+        angle: scalar,
+        opacity: scalar,
+        brightness: scalar,
+        saturation: scalar,
+        contrast: scalar,
+        fadeIn: z.object({ a: scalar, b: scalar }).optional(),
+        fadeOut: z.object({ a: scalar, b: scalar }).optional(),
+        motion: z
+          .array(
+            z.object({
+              frame: scalar,
+              x: scalar,
+              y: scalar,
+              scale: scalar,
+              angle: scalar,
+              opacity: scalar,
+              curve: z.string(),
+            }),
+          )
+          .optional(),
+        visual: z.object({ id: z.string(), delta: scalar }).optional(),
+      }),
+    ),
+    mixer: z
+      .record(z.string(), z.object({ gain: scalar, balance: scalar, mute: z.boolean(), solo: z.boolean() }))
+      .optional(),
+    locks: z.record(z.string(), z.boolean()),
+    muted: z.record(z.string(), z.boolean()),
+    markers: z.array(scalar),
+  }),
+})

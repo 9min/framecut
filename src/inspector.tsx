@@ -1,0 +1,305 @@
+import { GradeUI } from './grade-ui.tsx'
+import type { GradeEdit } from './grade.ts'
+import { Titles } from './titles-ui.tsx'
+import type { TitleEdit } from './titles.ts'
+import { TransitionUI } from './transitions-ui.tsx'
+import type { TransitionEdit } from './transitions.ts'
+import { SpeedUI } from './retime-ui.tsx'
+import type { SpeedEdit, HoldEdit } from './retime.ts'
+import { visibleFade, type FadeEdit } from './fades.ts'
+import { MotionUI } from './motion-ui.tsx'
+import { axes, pose, type MotionEdit } from './motion.ts'
+import { useState } from 'react'
+import {
+  AudioLines,
+  ChevronDown,
+  ChevronRight,
+  Move,
+  RotateCcw,
+  SlidersHorizontal,
+  Sun,
+  Type,
+  Volume2,
+  VolumeX,
+  Blend,
+  Scaling,
+  Copy,
+  ClipboardPaste,
+} from 'lucide-react'
+import { type Project, type Clip, stop, FPS, tc, fitAspect } from './model.ts'
+import { fill, Icon, NumberBox } from './ui.tsx'
+
+type Props = {
+  copy: () => void
+  pasteAttributes: () => void
+  head: number
+  dispatch: (a: MotionEdit | FadeEdit | SpeedEdit | HoldEdit | TransitionEdit | TitleEdit | GradeEdit) => void
+  seek: (n: number) => void
+  adjust: (mode: 'slip' | 'slide' | 'roll', delta: number) => void
+  item?: Clip
+  p: Project
+  patch: (part: Partial<Clip>, temp?: boolean) => void
+}
+export function Inspector({ copy, pasteAttributes, item, head, dispatch, seek, p, patch, adjust }: Props) {
+  const c = item?.motion?.length ? { ...item, ...pose(item, head) } : item
+  if (c?.motion?.length) for (const k of axes) c[k] = +c[k].toFixed(2)
+  const [fold, setFold] = useState<string[]>([])
+  const src = p.assets.find((a) => a.id === c?.asset)
+  if (!c)
+    return (
+      <aside className="inspector panel">
+        <h3>속성</h3>
+        <div className="empty-inspect">
+          <SlidersHorizontal size={28} />
+          <b>클립을 선택하세요</b>속성을 여기서 조절할 수 있습니다.
+        </div>
+      </aside>
+    )
+  const picture = p.assets.find((a) => a.id === (c.visual?.id || c.asset))
+  const [w, h] = fitAspect(p.ratio)
+  const aspect = picture?.height ? ((picture.width / picture.height) * h) / w : 1
+  const fillScale = Math.ceil(100 * Math.max(aspect, 1 / aspect) - 0.00001)
+  const isText = c.lane === 'T1',
+    isAudio = c.lane === 'A1',
+    locked = p.locks[c.lane]
+  const header = (label: string, I: typeof Move, defaults: Partial<Clip>) => (
+    <div className="section-head">
+      <button
+        onClick={() => setFold(fold.includes(label) ? fold.filter((x) => x !== label) : [...fold, label])}
+        aria-expanded={!fold.includes(label)}
+      >
+        <I size={16} />
+        {label}
+        {fold.includes(label) ? <ChevronRight /> : <ChevronDown />}
+      </button>
+      <Icon size={14} icon={RotateCcw} label={label + ' 초기화'} onClick={() => patch(defaults)} />
+    </div>
+  )
+  const slider = (
+    k: 'scale' | 'opacity' | 'angle' | 'gain' | 'brightness' | 'contrast' | 'saturation' | 'size',
+    name: string,
+    min: number,
+    max: number,
+    unit = '%',
+    def = 100,
+  ) => {
+    const val = c[k]
+    const write = (v: number, temp = false) => patch({ [k]: v }, temp)
+    return (
+      <div className="property">
+        <span onDoubleClick={() => write(def)}>{name}</span>
+        <input
+          type="range"
+          min={min}
+          max={max}
+          aria-label={name}
+          value={val}
+          style={fill(((val - min) / (max - min)) * 100)}
+          onChange={(e) => write(+e.target.value, true)}
+          onPointerUp={(e) => write(+e.currentTarget.value)}
+          onKeyUp={(e) => write(+e.currentTarget.value)}
+          onBlur={(e) => write(+e.currentTarget.value)}
+          onDoubleClick={() => write(def)}
+        />
+        <NumberBox label={name + ' 값'} value={val} min={min} max={max} unit={unit} change={write} />
+      </div>
+    )
+  }
+  return (
+    <aside className="inspector panel">
+      <div className="inspector-head">
+        <b>{isText ? '텍스트' : isAudio ? '오디오' : src?.kind === 'image' ? '이미지' : '동영상'}</b>
+        <span>
+          {isText ? '자막' : c.visual ? p.assets.find((a) => a.id === c.visual?.id)?.name : src?.name}
+        </span>
+        <div className="attr-tools">
+          <Icon icon={Copy} size={14} label="클립 복사 (⌘·Ctrl+C)" onClick={copy} />
+          <Icon
+            icon={ClipboardPaste}
+            size={15}
+            label="속성 붙여넣기"
+            disabled={locked}
+            onClick={pasteAttributes}
+          />
+        </div>
+      </div>
+      <div className="scroll">
+        <fieldset disabled={locked}>
+          {locked && <p className="warning">트랙 잠금을 해제한 뒤 편집하세요.</p>}
+          {!isAudio && !isText && <GradeUI key={c.id} c={c} p={p} dispatch={dispatch} />}
+          {!isAudio && !isText && <TransitionUI c={c} p={p} dispatch={dispatch} seek={seek} />}
+          {(src?.kind === 'video' || src?.kind === 'audio') && (
+            <SpeedUI key={c.id + ':' + String(c.clock?.from === 0)} c={c} head={head} dispatch={dispatch} />
+          )}
+          {isText && (
+            <section>
+              {header('자막', Type, { style: undefined, size: 62 })}
+              {!fold.includes('자막') && (
+                <>
+                  <textarea
+                    aria-label="자막 내용"
+                    key={c.id + c.text}
+                    defaultValue={c.text}
+                    onBlur={(e) => patch({ text: e.target.value })}
+                  />
+                  {slider('size', '글자 크기', 16, 180, 'px', 62)}
+                  <Titles c={c} dispatch={dispatch} />
+                </>
+              )}
+            </section>
+          )}
+          {!isAudio && (
+            <>
+              <section>
+                {header('변형', Scaling, { x: 0, y: isText ? 37 : 0, scale: 100, angle: 0 })}
+                {!fold.includes('변형') && (
+                  <>
+                    {slider('scale', '크기', 1, 800)}
+                    {!isText && fillScale > 100 && fillScale <= 800 && (
+                      <div className="cover-options">
+                        <button onClick={() => patch({ x: 0, y: 0, scale: 100 })}>화면 맞춤</button>
+                        <button onClick={() => patch({ x: 0, y: 0, scale: fillScale })}>화면 채우기</button>
+                      </div>
+                    )}
+                    <div className="property">
+                      <span>위치</span>
+                      <NumberBox
+                        label="위치 X"
+                        prefix="X"
+                        value={c.x}
+                        min={-100}
+                        max={100}
+                        change={(x) => patch({ x })}
+                      />
+                      <NumberBox
+                        label="위치 Y"
+                        prefix="Y"
+                        value={c.y}
+                        min={-100}
+                        max={100}
+                        change={(y) => patch({ y })}
+                      />
+                    </div>
+                    {slider('angle', '회전', -180, 180, '°', 0)}
+                    <MotionUI c={c} head={head} dispatch={dispatch} seek={seek} />
+                  </>
+                )}
+              </section>
+              <section>
+                {header('합성', Blend, { opacity: 100 })}
+                {!fold.includes('합성') && slider('opacity', '불투명도', 0, 100)}
+              </section>
+            </>
+          )}
+          {src?.hasSound && (
+            <section>
+              {header('오디오', AudioLines, { muted: false, gain: 0, fadeIn: undefined, fadeOut: undefined })}
+              {!fold.includes('오디오') && (
+                <>
+                  {slider('gain', '음량', -60, 12, 'dB', 0)}
+                  <Icon
+                    icon={c.muted ? VolumeX : Volume2}
+                    label="클립 음소거"
+                    active={c.muted}
+                    onClick={() => patch({ muted: !c.muted })}
+                  >
+                    음소거
+                  </Icon>
+                  {(['in', 'out'] as const).map((side) => {
+                    const name = side === 'in' ? '페이드 인' : '페이드 아웃'
+                    return (
+                      <div key={side} className="property">
+                        <span>{name}</span>
+                        <NumberBox
+                          label={name + ' 초'}
+                          min={0}
+                          max={c.len / FPS}
+                          unit="초"
+                          value={+(visibleFade(c, side) / FPS).toFixed(3)}
+                          change={(n) =>
+                            dispatch({ type: 'fade', id: c.id, side, frames: Math.round(n * FPS) })
+                          }
+                        />
+                      </div>
+                    )
+                  })}
+                </>
+              )}
+            </section>
+          )}
+          {!isAudio && !isText && (
+            <section>
+              {header('색상 조정', Sun, { brightness: 100, contrast: 100, saturation: 100 })}
+              {!fold.includes('색상 조정') && (
+                <>
+                  {slider('brightness', '밝기', 0, 200)}
+                  {slider('contrast', '대비', 0, 200)}
+                  {slider('saturation', '채도', 0, 200)}
+                </>
+              )}
+            </section>
+          )}
+          <section>
+            {header('타이밍', Move, { offset: 0 })}
+            {!fold.includes('타이밍') && (
+              <>
+                <div className="property">
+                  <span>시작</span>
+                  <NumberBox
+                    label="시작 초"
+                    value={+(c.start / FPS).toFixed(3)}
+                    min={0}
+                    max={86400}
+                    unit="초"
+                    change={(n) => patch({ start: Math.round(n * FPS) })}
+                  />
+                </div>
+                <div className="property">
+                  <span>길이</span>
+                  <NumberBox
+                    label="길이 초"
+                    value={+(c.len / FPS).toFixed(3)}
+                    min={1 / FPS}
+                    max={
+                      src && src.kind !== 'image'
+                        ? ((c.clock?.duration ?? src.frames) - c.offset) / FPS
+                        : 86400
+                    }
+                    unit="초"
+                    change={(n) => patch({ len: Math.round(n * FPS) })}
+                  />
+                </div>
+                <div className="property">
+                  <span>끝</span>
+                  {tc(stop(c))}
+                </div>
+                {!isText &&
+                  (['slip', 'slide', 'roll'] as const).map((mode, i) => (
+                    <div
+                      className="property"
+                      key={mode}
+                      title={
+                        [
+                          '위치를 유지하고 원본 인·아웃 이동',
+                          '앞뒤 컷 길이를 바꾸며 선택 클립 이동',
+                          '다음 컷과의 경계 이동',
+                        ][i]
+                      }
+                    >
+                      <span>{['슬립', '슬라이드', '롤'][i]}</span>
+                      <button className="secondary" onClick={() => adjust(mode, -1)}>
+                        −1f
+                      </button>
+                      <button className="secondary" onClick={() => adjust(mode, 1)}>
+                        +1f
+                      </button>
+                    </div>
+                  ))}
+              </>
+            )}
+          </section>
+        </fieldset>
+      </div>
+    </aside>
+  )
+}

@@ -1,0 +1,406 @@
+import { useEffect, useRef, useState } from 'react'
+import { ArrowUp, AudioLines, Check, Command, Undo2, X } from 'lucide-react'
+import { duration, tc, type Project } from './model.ts'
+import type { Op } from './commands.ts'
+import type { Session } from './store.ts'
+import { analyze as detect, analysisRequest } from './analyze.ts'
+import { AgentUI } from './agent-ui.tsx'
+import { Icon } from './ui.tsx'
+type Draft = {
+  revision: number
+  project: Project
+  changes: string[]
+  message?: string
+  resolved?: (applied: boolean) => void
+  detected?: Op[]
+}
+export function Assistant({
+  s,
+  range,
+  seek,
+  speech,
+  close,
+  pause,
+  undo,
+}: {
+  range?: { a: number; b: number }
+  s: Session
+  speech: () => void
+  seek: (n: number) => void
+  close: () => void
+  pause: () => void
+  undo: () => void
+}) {
+  const [text, setText] = useState('')
+  const [proposal, setProposal] = useState<Draft>()
+  const [error, setError] = useState(''),
+    [loading, setLoading] = useState(false)
+  const [log, setLog] = useState<string[]>([])
+  const [checked, setChecked] = useState<boolean[]>([])
+  const [threshold, setThreshold] = useState(0.7),
+    [padding, setPadding] = useState(0.1)
+  const [scene, setScene] = useState(false),
+    [sensitivity, setSensitivity] = useState(50),
+    [markers, setMarkers] = useState(false),
+    [progress, setProgress] = useState(0)
+  const [audio, setAudio] = useState(false),
+    [ai, setAi] = useState(false)
+  const abort = useRef<AbortController | null>(null)
+  useEffect(() => () => abort.current?.abort(), [])
+  const { project: p, selection, revision } = s.state
+  const item = p.clips.find((c) => c.id === selection),
+    asset = p.assets.find((a) => a.id === item?.asset)
+  const selected =
+    s.picked.length > 1 ? s.picked.length + '개 클립' : asset?.name || item?.text || '선택한 클립 없음'
+  async function analyze() {
+    if (
+      !audio &&
+      !scene &&
+      /^(자동\s*자막|음성\s*인식|자막\s*자동\s*생성|음성으로 편집)(?:\s*(?:해줘|시작|만들기))?$/.test(
+        text.trim(),
+      )
+    ) {
+      speech()
+      return
+    }
+    setError('')
+    pause()
+    setLoading(true)
+    setProgress(0)
+    const controller = new AbortController()
+    abort.current = controller
+    try {
+      const request = audio
+        ? { type: 'silence' as const, minimum: threshold, padding }
+        : scene
+          ? {
+              type: 'scenes' as const,
+              sensitivity,
+              mode: markers ? ('markers' as const) : ('split' as const),
+            }
+          : analysisRequest(text)
+      if (request) {
+        if (!item || s.picked.length > 1) throw Error('분석할 클립 한 개를 선택하세요.')
+        const cuts = await detect(p, item.id, s.files, request, controller.signal, setProgress)
+        if (revision !== s.state.revision) throw Error('프로젝트가 바뀌었습니다. 다시 분석하세요.')
+        const { plan } = await import('./commands.ts')
+        const result = plan(p, [...cuts].reverse())
+        setChecked(cuts.map(() => true))
+        setProposal({
+          ...result,
+          changes: result.changes.reverse(),
+          revision,
+          detected: cuts,
+          message:
+            request.type === 'silence'
+              ? cuts.length + '개 무음 구간 · 잠금 해제된 모든 트랙에서 삭제'
+              : cuts.length + '개 컷 · ' + (request.mode === 'markers' ? '마커 추가' : '선택한 클립만 분할'),
+        })
+      } else {
+        const { parseCommands } = await import('./quick.ts')
+        const preview = parseCommands(p, selection, s.state.head, text, s.picked)
+        setProposal({ ...preview, revision })
+      }
+    } catch (e) {
+      if (!controller.signal.aborted) setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setLoading(false)
+    }
+  }
+  async function subset(next: boolean[]) {
+    if (!proposal?.detected || proposal.revision !== s.state.revision) return
+    setChecked(next)
+    const { plan } = await import('./commands.ts')
+    const filtered = proposal.detected.filter((_, i) => next[i]).reverse()
+    if (proposal.revision === s.state.revision)
+      setProposal({ ...proposal, project: plan(p, filtered).project })
+  }
+  function apply() {
+    if (!proposal || s.state.revision !== proposal.revision) {
+      setError('프로젝트가 바뀌었습니다. 다시 분석하세요.')
+      setProposal(undefined)
+      return
+    }
+    pause()
+    s.commit(proposal.project)
+    proposal.resolved?.(true)
+    const count = proposal.detected ? checked.filter(Boolean).length : proposal.changes.length
+    setLog([...log.slice(-1), count + '개 편집 적용 · ' + tc(duration(proposal.project))])
+    setProposal(undefined)
+    setText('')
+  }
+  return (
+    <aside className="assistant panel">
+      <div className="inspector-head">
+        <Command size={15} />
+        <b>편집 명령</b>
+        <Icon icon={X} className="right" label="명령 닫기" onClick={close} />
+      </div>
+      <div className="assistant-body">
+        <p className="target">대상 · {selected}</p>
+        {log.map((x, i) => (
+          <div className="success" key={i}>
+            <Check size={14} />
+            {x}
+          </div>
+        ))}
+        {proposal ? (
+          <>
+            {proposal.message && <div className="agent-answer">{proposal.message}</div>}
+            <p>
+              예상 길이 {tc(duration(p))} → {tc(duration(proposal.project))}
+            </p>
+            {proposal.detected && (
+              <div className="scan-count">
+                <strong>
+                  선택 {checked.filter(Boolean).length} / {checked.length}
+                </strong>
+                <button onClick={() => void subset(checked.map(() => true))}>모두 선택</button>
+                <button onClick={() => void subset(checked.map(() => false))}>모두 해제</button>
+              </div>
+            )}
+            <div className="review">
+              {proposal.changes.map((line, i) => (
+                <label key={i}>
+                  {proposal.detected && (
+                    <input
+                      type="checkbox"
+                      checked={!!checked[i]}
+                      disabled={proposal.revision !== revision}
+                      onChange={(e) => void subset(checked.map((v, k) => (i === k ? e.target.checked : v)))}
+                    />
+                  )}
+                  <p>{line}</p>
+                  {proposal.detected && (
+                    <button
+                      className="scan-go"
+                      aria-label={String(i + 1) + '번 위치 보기'}
+                      onClick={(e) => {
+                        e.preventDefault()
+                        const op = proposal.detected![i]
+                        seek(op.type === 'ripple' ? op.a : 'frame' in op ? op.frame : 0)
+                      }}
+                    >
+                      보기
+                    </button>
+                  )}
+                </label>
+              ))}
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="method scan-tabs">
+              <button
+                disabled={loading}
+                className={!audio && !ai && !scene ? 'current' : ''}
+                onClick={() => {
+                  setScene(false)
+                  setAudio(false)
+                  setAi(false)
+                  setError('')
+                }}
+              >
+                빠른 명령
+              </button>
+              <button
+                disabled={loading}
+                className={audio ? 'current' : ''}
+                onClick={() => {
+                  setScene(false)
+                  setAudio(true)
+                  setAi(false)
+                  setError('')
+                }}
+              >
+                <AudioLines size={14} />
+                무음 정리
+              </button>
+              <button
+                disabled={loading}
+                className={scene ? 'current' : ''}
+                onClick={() => {
+                  setScene(true)
+                  setAudio(false)
+                  setAi(false)
+                  setError('')
+                }}
+              >
+                장면 찾기
+              </button>
+              <button
+                disabled={loading}
+                className={ai ? 'current' : ''}
+                onClick={() => {
+                  setAi(true)
+                  setScene(false)
+                  setAudio(false)
+                  setError('')
+                }}
+              >
+                AI 연결
+              </button>
+            </div>
+            {ai ? null : scene ? (
+              <>
+                <p>
+                  선택한 영상에서 갑작스러운 장면 변화를 찾습니다. 민감도를 올리면 작은 변화도 감지합니다.
+                </p>
+                <label>
+                  민감도
+                  <input
+                    aria-label="장면 민감도"
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={sensitivity}
+                    onChange={(e) => setSensitivity(+e.target.value)}
+                  />
+                  {sensitivity}
+                </label>
+                <label>
+                  작업
+                  <select
+                    aria-label="장면 처리"
+                    value={markers ? 'markers' : 'split'}
+                    onChange={(e) => setMarkers(e.target.value === 'markers')}
+                  >
+                    <option value="split">클립 분할</option>
+                    <option value="markers">마커 추가</option>
+                  </select>
+                </label>
+                <small>이 기기에서 분석합니다. 디졸브나 빠른 카메라 움직임은 직접 확인하세요.</small>
+              </>
+            ) : audio ? (
+              <>
+                <p>
+                  −42dBFS 아래 구간을 찾아 표시합니다. 선택한 구간은 잠기지 않은 모든 트랙에서 함께
+                  삭제됩니다.
+                </p>
+                <label>
+                  최소 무음 길이 (초)
+                  <input
+                    aria-label="최소 무음 길이"
+                    type="number"
+                    min=".1"
+                    step=".1"
+                    value={threshold}
+                    onChange={(e) => setThreshold(+e.target.value)}
+                  />
+                </label>
+                <label>
+                  양쪽 여백 (초)
+                  <input
+                    aria-label="무음 여백"
+                    type="number"
+                    min="0"
+                    step=".1"
+                    value={padding}
+                    onChange={(e) => setPadding(+e.target.value)}
+                  />
+                </label>
+              </>
+            ) : (
+              <>
+                <p>이 기기에서 처리하는 명령입니다. 아래 형식으로 한 줄에 하나씩 입력하세요.</p>
+                <div className="examples">
+                  {[
+                    '3초부터 5초까지 리플 삭제',
+                    '7초부터 9초까지 자막 산의 아침',
+                    '크기 115%',
+                    '0초에 크기 100%\n3초에 크기 118%',
+                    '2초에 마커',
+                    '9:16',
+                    '속도 50%에서 150%',
+                    '디졸브 18프레임',
+                    '장면 찾아서 분할',
+                    '자동 자막',
+                    '0.7초 이상 무음 앞뒤 0.1초 남기고 줄여',
+                  ].map((x) => (
+                    <button key={x} onClick={() => setText(text ? text + '\n' + x : x)}>
+                      {x}
+                    </button>
+                  ))}
+                </div>
+                <textarea
+                  aria-label="편집 지시"
+                  placeholder="편집할 내용을 입력하세요"
+                  autoFocus
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (!e.nativeEvent.isComposing && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                      e.preventDefault()
+                      void analyze()
+                    }
+                  }}
+                />
+              </>
+            )}
+          </>
+        )}
+        {ai && (
+          <div hidden={!!proposal}>
+            <AgentUI key={p.id} s={s} range={range} pause={pause} onPlan={setProposal} />
+          </div>
+        )}
+        {loading && (
+          <div className="scan-progress">
+            <progress max={1} value={progress} />
+            <span>{Math.floor(progress * 100)}%</span>
+            <button onClick={() => abort.current?.abort()}>분석 중지</button>
+          </div>
+        )}
+        {error && (
+          <p role="alert" className="warning">
+            {error}
+          </p>
+        )}
+      </div>
+      <div className="assistant-action">
+        {proposal ? (
+          <>
+            <button
+              className="secondary"
+              onClick={() => {
+                proposal.resolved?.(false)
+                setProposal(undefined)
+              }}
+            >
+              취소
+            </button>
+            <button
+              className="primary"
+              disabled={revision !== proposal.revision || (!!proposal.detected && !checked.some(Boolean))}
+              onClick={apply}
+            >
+              한 번에 적용
+            </button>
+          </>
+        ) : (
+          <>
+            <Icon
+              icon={Undo2}
+              label="명령 실행 취소"
+              disabled={!s.past.length || loading}
+              onClick={() => {
+                undo()
+                setLog([])
+              }}
+            />
+            {!ai && (
+              <button
+                className="primary"
+                onClick={() => void analyze()}
+                disabled={loading || (!text.trim() && !audio && !scene)}
+              >
+                {loading ? '분석 중' : '변경 미리보기'}
+                <ArrowUp size={15} />
+              </button>
+            )}
+          </>
+        )}
+      </div>
+    </aside>
+  )
+}

@@ -1,0 +1,119 @@
+import { Bank, frames, type Sources } from './media.ts'
+import { stop, type Project } from './model.ts'
+import { silences } from './quick.ts'
+import type { Op, Analysis } from './commands.ts'
+
+const width = 64,
+  height = 36
+function descriptor(pixels: Uint8ClampedArray) {
+  const hist = new Uint16Array(48)
+  for (let i = 0; i < pixels.length; i += 4) {
+    hist[pixels[i] >> 4]++
+    hist[16 + (pixels[i + 1] >> 4)]++
+    hist[32 + (pixels[i + 2] >> 4)]++
+  }
+  return { pixels, hist }
+}
+type Feature = ReturnType<typeof descriptor>
+function difference(a: Feature, b: Feature) {
+  let delta = 0,
+    hist = 0
+  for (let i = 0; i < a.pixels.length; i += 4) {
+    delta +=
+      Math.abs(a.pixels[i] - b.pixels[i]) +
+      Math.abs(a.pixels[i + 1] - b.pixels[i + 1]) +
+      Math.abs(a.pixels[i + 2] - b.pixels[i + 2])
+  }
+  for (let i = 0; i < a.hist.length; i++) hist += Math.abs(a.hist[i] - b.hist[i])
+  const count = width * height * 3
+  return (0.8 * delta) / (255 * count) + (0.2 * hist) / (count * 2)
+}
+async function scenes(project: Project, bank: Bank, request: Extract<Analysis, { type: 'scenes' }>) {
+  const c = project.clips[0],
+    a = project.assets.find((a) => a.id === (c.visual?.id || c.asset))
+  if (a?.kind !== 'video') throw Error('분석할 동영상 클립을 선택하세요.')
+  const canvas = new OffscreenCanvas(width, height)
+  const ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: true })!
+  const raw = {
+    ...project,
+    clips: [
+      {
+        ...c,
+        grade: undefined,
+        angle: 0,
+        opacity: 100,
+        x: 0,
+        y: 0,
+        scale: 100,
+        brightness: 100,
+        saturation: 100,
+        contrast: 100,
+        motion: undefined,
+      },
+    ],
+  }
+  const threshold = 0.38 - (request.sensitivity ?? 50) * 0.003
+  const cuts: number[] = []
+  let first: Feature | undefined,
+    second: Feature | undefined,
+    d = 0,
+    suppress = false
+  for await (const frame of frames(raw, bank, c.start, stop(c))) {
+    try {
+      frame.draw(ctx)
+    } finally {
+      frame.close()
+    }
+    const third = descriptor(ctx.getImageData(0, 0, width, height).data)
+    const e = second ? difference(second, third) : 0
+    if (first && second && d >= threshold && !suppress) {
+      const sustained = difference(first, third)
+      const flash = e >= threshold && sustained < threshold * 0.65
+      const cut = frame.index - 1
+      if (
+        !flash &&
+        sustained >= threshold * 0.72 &&
+        cut - (cuts.at(-1) ?? c.start) >= 4 &&
+        stop(c) - cut >= 4
+      )
+        cuts.push(cut)
+      suppress = flash
+    } else suppress = false
+    first = second
+    second = third
+    d = e
+    if (cuts.length > 200) throw Error('장면이 200개를 넘습니다. 민감도를 낮추거나 클립을 나눠 주세요.')
+    if ((frame.index - c.start) % 15 === 0) self.postMessage({ progress: (frame.index - c.start) / c.len })
+  }
+  if (!cuts.length) throw Error('뚜렷한 컷을 찾지 못했습니다. 민감도를 올려 보세요.')
+  const ops: Op[] =
+    request.mode === 'markers'
+      ? cuts.filter((f) => !project.markers.includes(f)).map((frame) => ({ type: 'marker', frame }))
+      : cuts.map((frame) => ({ type: 'split', id: c.id, frame }))
+  if (!ops.length) throw Error('이미 모든 장면에 마커가 있습니다.')
+  return ops
+}
+self.onmessage = async ({ data }: { data: { project: Project; files: Sources; request: Analysis } }) => {
+  const bank = new Bank()
+  bank.files = data.files
+  const { project, request } = data
+  try {
+    const ops =
+      request.type === 'scenes'
+        ? await scenes(project, bank, request)
+        : await silences(
+            project,
+            project.clips[0],
+            bank,
+            request.minimum ?? 0.7,
+            request.padding ?? 0.1,
+            new AbortController().signal,
+            (n) => self.postMessage({ progress: n }),
+          )
+    self.postMessage({ ops })
+  } catch (e) {
+    self.postMessage({ error: e instanceof Error ? e.message : '미디어 분석에 실패했습니다.' })
+  } finally {
+    bank.dispose()
+  }
+}

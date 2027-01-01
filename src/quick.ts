@@ -1,0 +1,240 @@
+import { themes } from './titles.ts'
+import { rippleTrim } from './model.ts'
+import { type Op, plan } from './commands.ts'
+import { type Project, type Clip, FPS, SPF, at, stop } from './model.ts'
+import { type Bank, mix } from './media.ts'
+
+// Average the stereo power per sequence frame before proposing any ripple cuts.
+export async function silences(
+  p: Project,
+  c: Clip,
+  bank: Bank,
+  minimum: number,
+  padding: number,
+  signal: AbortSignal,
+  progress?: (n: number) => void,
+) {
+  if (!p.assets.some((a) => a.id === c.asset && a.hasSound))
+    throw Error('소리가 있는 원본 클립을 선택하세요.')
+  if (p.locks[c.lane]) throw Error('선택한 트랙이 잠겨 있습니다.')
+  if (
+    !Number.isFinite(minimum) ||
+    !Number.isFinite(padding) ||
+    minimum < 0.1 ||
+    padding < 0 ||
+    padding * 2 >= minimum
+  )
+    throw Error('남길 길이는 무음 길이의 절반보다 짧아야 합니다.')
+  const source = {
+    ...p,
+    muted: {},
+    mixer: undefined,
+    clips: [{ ...c, muted: false, gain: 0, fadeIn: undefined, fadeOut: undefined }],
+  }
+  const ranges: Op[] = []
+  let f = c.start,
+    begin = -1
+  const pad = Math.round(FPS * padding)
+  function flush() {
+    if (begin >= 0 && f - begin >= Math.ceil(FPS * minimum) && f - begin > pad * 2)
+      ranges.push({ type: 'ripple', a: begin + pad, b: f - pad })
+    begin = -1
+  }
+  for await (const { samples } of mix(source, bank, c.start, stop(c))) {
+    signal.throwIfAborted()
+    if ((f - c.start) % 30 === 0) progress?.((f - c.start) / c.len)
+    for (let j = 0; j < samples.length; j += SPF * 2, f++) {
+      let energy = 0
+      for (let i = j; i < j + SPF * 2; i++) energy += samples[i] ** 2
+      if (energy / (SPF * 2) < 10 ** (-42 / 10)) {
+        if (begin === -1) begin = f
+      } else flush()
+    }
+  }
+  flush()
+  if (!ranges.length) throw Error('해당 길이 이상의 무음이 없습니다.')
+  if (ranges.length > 200) throw Error('무음 구간이 200개를 넘습니다. 클립을 나눠서 분석하세요.')
+  return ranges
+}
+export function parseCommands(
+  p: Project,
+  selection: string,
+  head: number,
+  text: string,
+  ids: string[] = selection ? [selection] : [],
+) {
+  const frame = (n: string) => Math.round(Number(n) * FPS)
+  const changes: string[] = []
+  let q = p
+  for (const line of text.trim().split(/\n+/)) {
+    if (changes.length >= 60) throw Error('한 번에 60개까지 입력하세요.')
+    const s = line.trim()
+    const selected = q.clips.find((c) => c.id === selection)
+    let op: Op
+    const span = s.match(/^([\d.]+)\s*초?\s*(?:에서|부터|~|–|-)\s*([\d.]+)\s*초?(?:까지)?\s*(.*)$/)
+    const cut = s.match(/^([\d.]+)\s*초(?:에|에서)?\s*(분할|자르기|마커)(?:\s*추가)?$/)
+    const fade = s.match(/^페이드\s*(인|아웃)\s*([\d.]+)\s*초$/)
+    const motion = s.match(
+      /^([\d.]+)\s*초(?:에|에서)?\s*(?:키프레임\s*)?(크기|회전|불투명도)\s*([+-]?[\d.]+)\s*(?:%|°|도)?$/,
+    )
+    const property = s.match(
+      /^(?:(.+?)\s+)?(음량|크기|회전|채도|밝기|대비|불투명도)\s*([+-]?[\d.]+)\s*(?:dB|%|도|°)?$/i,
+    )
+    const move = s.match(/^선택(?:한)?(?: 클립)?\s*([+-]?\d+)\s*(초|프레임)\s*이동$/)
+    const speed = s.match(/^속도\s*(\d+)\s*%?(?:\s*(?:에서|→|~)\s*(\d+)\s*%?)?(?:\s*(역재생))?$/)
+    const hold = s.match(/^(?:정지\s*(?:화면|프레임)|프레임 고정)\s*([\d.]+)\s*초$/)
+    const transition = s.match(
+      /^(?:크로스\s*)?(디졸브|검정 딥|흰색 딥|와이프)(?:\s*([\d.]+)\s*(초|프레임))?$/,
+    )
+    const bus = s.match(
+      /^(V1|V2|A1|마스터)\s*(게인|밸런스|솔로|음소거)\s*([+-]?[\d.]+|켜기|끄기)\s*(?:dB)?$/i,
+    )
+    const theme = s.match(/^(모든\s*)?자막\s*스타일\s*(기본|인터뷰|강조|필름|라벨|기록)$/)
+    const custom = s.match(/^LUT\s+(.+?)(?:\s+(\d+)\s*%)?$/i)
+    const effects = s.match(/^([1-9]\d*)번\s*영상\s*(모션|색상|효과|음향)\s*붙여넣기$/)
+    if (effects) {
+      const source = q.clips.filter((c) => c.lane === 'V1').sort((a, b) => a.start - b.start)[
+        Number(effects[1]) - 1
+      ]
+      if (!source) throw Error('V1 트랙의 영상 순서를 확인하세요.')
+      op = {
+        type: 'pasteAttributes',
+        sourceId: source.id,
+        ids,
+        fields:
+          effects[2] === '모션'
+            ? ['motion']
+            : effects[2] === '색상'
+              ? ['color']
+              : effects[2] === '음향'
+                ? ['audio', 'fades']
+                : ['grade'],
+      }
+    } else if (custom || /^(크로마 키 (켜기|끄기)|타원 마스크|마스크 해제)$/.test(s)) {
+      if (!selected) throw Error('영상을 선택하세요.')
+      if (custom) {
+        const l = q.looks?.find((l) => l.name === custom[1])
+        if (!l && custom[1] !== '해제') throw Error('프로젝트에 가져온 LUT 파일명을 입력하세요.')
+        op = {
+          type: 'grade',
+          id: selected.id,
+          patch: { look: l?.id ?? null, amount: custom[2] ? +custom[2] : 100 },
+        }
+      } else
+        op = {
+          type: 'grade',
+          id: selected.id,
+          patch: s.includes('마스크')
+            ? { matte: s.startsWith('타원') ? 'ellipse' : null }
+            : { chroma: s.endsWith('켜기') ? { color: '#00ff00', tolerance: 25, softness: 10 } : null },
+        }
+    } else if (theme) {
+      if (!selected) throw Error('자막을 선택하세요.')
+      op = { type: 'captionStyle', id: selected.id, patch: themes[theme[2]], all: !!theme[1] }
+    } else if (bus) {
+      const fields: Record<string, 'gain' | 'balance' | 'mute' | 'solo'> = {
+        게인: 'gain',
+        밸런스: 'balance',
+        솔로: 'solo',
+        음소거: 'mute',
+      }
+      const field = fields[bus[2]]
+      op = {
+        type: 'mixer',
+        bus: bus[1] === '마스터' ? 'master' : (bus[1].toUpperCase() as 'A1' | 'V1' | 'V2'),
+        patch: { [field]: /켜기|끄기/.test(bus[3]) ? bus[3] === '켜기' : Number(bus[3]) },
+      }
+    } else if (transition || s === '전환 해제') {
+      if (!selected) throw Error('전환할 앞쪽 클립을 선택하세요.')
+      const kinds: Record<string, 'dissolve' | 'black' | 'white' | 'wipe'> = {
+        디졸브: 'dissolve',
+        '검정 딥': 'black',
+        '흰색 딥': 'white',
+        와이프: 'wipe',
+      }
+      const kind = transition ? kinds[transition[1]] : 'none'
+      op = {
+        type: 'transition',
+        id: selected.id,
+        kind,
+        frames: transition?.[2] ? Math.round(+transition[2] * (transition[3] === '초' ? FPS : 1)) : undefined,
+      }
+    } else if (speed || hold || s === '역재생' || s === '정방향') {
+      if (!selected) throw Error('클립을 선택하세요.')
+      op = hold
+        ? { type: 'hold', id: selected.id, frame: head, frames: frame(hold[1]) }
+        : {
+            type: 'speed',
+            id: selected.id,
+            from: speed ? +speed[1] : (selected.clock?.from ?? 100),
+            to: speed ? (speed[2] ? +speed[2] : undefined) : selected.clock?.to,
+            reverse: speed ? !!speed[3] : s === '역재생',
+          }
+    } else if (s === '앞 리플 트림' || s === '뒤 리플 트림')
+      op = rippleTrim(q, selected, head, s.startsWith('앞') ? 'left' : 'right')
+    else if (move) op = { type: 'move', ids, delta: Number(move[1]) * (move[2] === '초' ? FPS : 1) }
+    else if (s === '그룹' || s === '그룹 만들기') op = { type: 'group', ids }
+    else if (s === '그룹 해제') op = { type: 'ungroup', ids }
+    else if (s === '선택 복제' || s === '선택 삭제')
+      op = { type: s === '선택 복제' ? 'duplicate' : 'discard', ids }
+    else if (s === '전체 분할')
+      op = {
+        type: 'cutAll',
+        ids: q.clips.filter((c) => !q.locks[c.lane] && at(c, head)).map((c) => c.id),
+        frame: head,
+      }
+    else if (span) {
+      const a = frame(span[1]),
+        b = frame(span[2]),
+        what = span[3]
+      if (/^(?:리플\s*)?삭제$/.test(what)) op = { type: 'ripple', a, b }
+      else if (/^자막\s+./.test(what))
+        op = { type: 'caption', a, b, text: what.replace(/^자막\s+/, '').replace(/^["“]|["”]$/g, '') }
+      else throw Error('구간 뒤에 “리플 삭제” 또는 “자막 내용”을 입력하세요.')
+    } else if (cut || s === '분할' || s === '마커') {
+      const f = cut ? frame(cut[1]) : head
+      if ((cut?.[2] || s) === '마커') op = { type: 'marker', frame: f }
+      else {
+        const c = selected && at(selected, f) ? selected : q.clips.find((x) => x.lane === 'V1' && at(x, f))
+        if (!c) throw Error('분할할 위치에 영상이 없습니다.')
+        op = { type: 'split', id: c.id, frame: f }
+      }
+    } else if (fade) {
+      if (!selected) throw Error('음향이 있는 클립을 선택하세요.')
+      op = { type: 'fade', id: selected.id, side: fade[1] === '인' ? 'in' : 'out', frames: frame(fade[2]) }
+    } else if (motion) {
+      if (!selected) throw Error('키프레임을 추가할 클립을 선택하세요.')
+      const key = motion[2] === '크기' ? 'scale' : motion[2] === '회전' ? 'angle' : 'opacity'
+      op = { type: 'keyframe', id: selected.id, frame: frame(motion[1]), patch: { [key]: Number(motion[3]) } }
+    } else if (property) {
+      const matches = property[1]
+        ? q.clips.filter((c) => q.assets.find((a) => a.id === c.asset)?.name === property[1])
+        : [selected]
+      const c = matches[0]
+      if (!c || matches.length !== 1) throw Error('대상 클립을 선택하고 파일명을 빼고 지시하세요.')
+      const key = (
+        {
+          음량: 'gain',
+          크기: 'scale',
+          회전: 'angle',
+          채도: 'saturation',
+          밝기: 'brightness',
+          대비: 'contrast',
+          불투명도: 'opacity',
+        } as Record<string, string>
+      )[property[2]]
+      if (key === 'gain' && !q.assets.find((x) => x.id === c.asset)?.hasSound)
+        throw Error('소리가 있는 클립을 선택하세요.')
+      if (key !== 'gain' && c.lane === 'A1') throw Error('영상 클립을 선택하세요.')
+      op =
+        c.motion?.length && ['scale', 'angle', 'opacity'].includes(key)
+          ? { type: 'keyframe', id: c.id, frame: head, patch: { [key]: Number(property[3]) } }
+          : { type: 'change', id: c.id, patch: { [key]: Number(property[3]) } }
+    } else if (/^(16:9|9:16|1:1)$/.test(s)) op = { type: 'ratio', ratio: s as Project['ratio'] }
+    else throw Error('해석할 수 없습니다. 아래 예시처럼 한 줄에 한 명령씩 입력하세요.')
+    const preview = plan(q, [op])
+    q = preview.project
+    changes.push(...preview.changes)
+  }
+  return { project: q, changes }
+}

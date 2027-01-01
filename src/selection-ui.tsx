@@ -1,0 +1,126 @@
+import {
+  Copy,
+  CopyPlus,
+  ClipboardPaste,
+  Link2,
+  Unlink2,
+  Layers,
+  Power,
+  Trash2,
+  ChevronLeft,
+  ChevronRight,
+} from 'lucide-react'
+import { tc, type Project, type Action } from './model.ts'
+import { members } from './selection.ts'
+import { Icon } from './ui.tsx'
+
+export const colors = {
+  mint: '민트',
+  blue: '파랑',
+  orange: '주황',
+  purple: '보라',
+  pink: '분홍',
+  none: '기본',
+}
+export function SelectionPanel({
+  p,
+  ids,
+  act,
+  seek,
+  copy,
+  pasteAttributes,
+  duplicate,
+}: {
+  p: Project
+  ids: string[]
+  act: (a: Action) => unknown
+  seek: (f: number) => void
+  pasteAttributes: () => void
+  copy: () => void
+  duplicate: () => void
+}) {
+  const clips = members(p, ids).sort((x, y) => x.start - y.start)
+  const locked = clips.some((c) => p.locks[c.lane])
+  const grouped = clips[0].group && clips.every((c) => c.group === clips[0].group)
+  const enable = clips.some((c) => c.disabled)
+  return (
+    <aside className="inspector panel">
+      <div className="inspector-head">
+        <Layers size={16} />
+        <b>{grouped ? '클립 그룹' : '다중 선택'}</b>
+        <span>{clips.length}개 클립</span>
+        <div className="attr-tools">
+          <Icon icon={ClipboardPaste} size={15} label="속성 붙여넣기" onClick={pasteAttributes} />
+        </div>
+      </div>
+      <div className="scroll">
+        <fieldset disabled={locked}>
+          {locked && <p className="warning">잠긴 트랙이 포함되어 있습니다.</p>}
+          <section className="batch-actions">
+            <button className="secondary" onClick={() => act({ type: grouped ? 'ungroup' : 'group', ids })}>
+              {grouped ? <Unlink2 size={14} /> : <Link2 size={14} />} {grouped ? '묶음 해제' : '하나로 묶기'}
+            </button>
+            <button className="secondary" onClick={() => act({ type: 'enabled', ids, on: enable })}>
+              <Power size={14} />
+              {enable ? '모두 켜기' : '모두 끄기'}
+            </button>
+            <button className="secondary" onClick={copy}>
+              <Copy size={14} />
+              복사
+            </button>
+            <button className="secondary" onClick={duplicate}>
+              <CopyPlus size={14} />
+              복제
+            </button>
+          </section>
+          <section>
+            <div className="property">
+              <span>위치 조정</span>
+              <Icon
+                icon={ChevronLeft}
+                label="선택 1프레임 앞으로"
+                onClick={() => act({ type: 'move', ids, delta: -1 })}
+              />
+              <time>1f</time>
+              <Icon
+                icon={ChevronRight}
+                label="선택 1프레임 뒤로"
+                onClick={() => act({ type: 'move', ids, delta: 1 })}
+              />
+            </div>
+            <div className="label-strip">
+              <span>라벨</span>
+              {(Object.keys(colors) as (keyof typeof colors)[]).map((color) => (
+                <button
+                  key={color}
+                  title={colors[color]}
+                  data-label={color}
+                  aria-label={colors[color] + ' 라벨'}
+                  onClick={() => act({ type: 'tag', ids, color })}
+                />
+              ))}
+            </div>
+          </section>
+        </fieldset>
+        <section className="batch-items">
+          {clips.slice(0, 100).map((c) => (
+            <button key={c.id} onClick={() => seek(c.start)}>
+              <strong>{c.lane}</strong>
+              <span>{p.assets.find((a) => a.id === (c.visual?.id || c.asset))?.name || c.text}</span>
+              <time>{tc(c.start)}</time>
+            </button>
+          ))}
+          {clips.length > 100 && <small>외 {clips.length - 100}개</small>}
+        </section>
+        <button
+          className="secondary remove-all"
+          disabled={locked}
+          onClick={() => act({ type: 'discard', ids })}
+        >
+          <Trash2 size={14} />
+          선택 삭제
+        </button>
+      </div>
+    </aside>
+  )
+}

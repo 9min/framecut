@@ -1,0 +1,1539 @@
+import { AttributeDialog } from './attributes-ui.tsx'
+import { formats, type Format } from './delivery.ts'
+import { Meter, MixerPanel } from './mixer-ui.tsx'
+import { Exchange } from './exchange.tsx'
+import { FileOutput } from 'lucide-react'
+import { Speech } from './speech.tsx'
+import { Overlay } from './overlay.tsx'
+import { SlidersVertical, Scan, Grid3X3 } from 'lucide-react'
+import { clones, members } from './selection.ts'
+import { SelectionPanel } from './selection-ui.tsx'
+import type { Transport } from './commands.ts'
+import { axes, pose } from './motion.ts'
+import { useProxies } from './proxy.tsx'
+import { AssetModal, sourceClip, type Span } from './source.tsx'
+import { rippleTrim } from './model.ts'
+import { parseCaptions, serializeCaptions } from './captions.ts'
+import { Assistant } from './assistant.tsx'
+import { Command } from 'lucide-react'
+import { Versions } from './versions.tsx'
+import { openings } from './vertical.ts'
+import { Smartphone } from 'lucide-react'
+import { Takes, type Take } from './takes.tsx'
+import { Pairing } from './pairing.tsx'
+import { createRoot } from 'react-dom/client'
+import { useEffect, useRef, useState } from 'react'
+import {
+  ArrowUpFromLine,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  CloudCheck,
+  CloudAlert,
+  CloudUpload,
+  FilePlus2,
+  FolderOpen,
+  Keyboard,
+  Maximize2,
+  Menu,
+  Monitor,
+  PanelLeft,
+  PanelRight,
+  Pause,
+  Play,
+  Redo2,
+  Repeat2,
+  SkipBack,
+  SkipForward,
+  Square,
+  Undo2,
+  Upload,
+  Download,
+  Film,
+} from 'lucide-react'
+import {
+  type Action,
+  at,
+  blank,
+  clamp,
+  clip,
+  duration,
+  edit,
+  endOfLane,
+  fitAspect,
+  FPS,
+  parseTc,
+  selectVideo,
+  stop,
+  tc,
+  type Clip,
+  type Asset,
+  type Lane,
+  type Project,
+} from './model.ts'
+import { Session, restore, initial, getFiles, savedProjects } from './store.ts'
+import { backup, unpack, download } from './archive.ts'
+import { inspect, type Sources } from './media.ts'
+import { Monitor as Player } from './playback.ts'
+import { Inspector } from './inspector.tsx'
+import { Library } from './library.tsx'
+import { Timeline } from './timeline.tsx'
+import { Icon, Modal } from './ui.tsx'
+import '@fontsource-variable/pretendard'
+import './styles.css'
+
+const root = createRoot(document.getElementById('root')!)
+const engine = new Player()
+function start(session: Session) {
+  engine.bank.files = session.files
+  root.render(<App s={session} />)
+}
+restore()
+  .then(({ files, ...s }) => start(new Session(s, files)))
+  .catch((e) =>
+    root.render(
+      <div className="startup">
+        <h2>복원할 수 없습니다</h2>
+        <p>{String(e)}</p>
+        <button onClick={() => location.reload()}>다시 시도</button>
+      </div>,
+    ),
+  )
+function App({ s }: { s: Session }) {
+  const [, force] = useState(0)
+  const refresh = () => force((x) => x + 1)
+  const [direct, setDirect] = useState(false),
+    [guides, setGuides] = useState(false)
+  function toggleDirect() {
+    pause()
+    if (!direct && item && !at(item, s.state.head)) seek(item.start)
+    if (
+      !direct &&
+      (!item ||
+        s.picked.length !== 1 ||
+        item.lane === 'A1' ||
+        project.locks[item.lane] ||
+        item.disabled ||
+        project.muted[item.lane])
+    ) {
+      message('잠기지 않은 영상, 사진 또는 자막 하나를 선택하세요.')
+      return
+    }
+    setDirect(!direct)
+  }
+  const [temp, setTemp] = useState<Project>()
+  const { project, selection, revision } = s.state
+  const p = temp || project
+  const head = s.state.head
+  const counter = useRef<HTMLButtonElement>(null),
+    follow = useRef<(f: number) => void>(() => {})
+  const [playing, setPlaying] = useState(false)
+  const [range, setRange] = useState<{ a?: number; b?: number }>({})
+  const zoomControl = useRef<{ value: number; set: (n: number) => void }>({ value: 1, set: () => {} })
+  const setZoom = (n: number) => zoomControl.current.set(n)
+  const [repeat, setRepeat] = useState(false),
+    [snap, setSnap] = useState(true)
+  const [title, setTitle] = useState(false),
+    [editingHead, setEditingHead] = useState(false)
+  const [toast, setToast] = useState(''),
+    [busy, setBusy] = useState(''),
+    [modal, setModal] = useState('')
+  const [projects, setProjects] = useState<Awaited<ReturnType<typeof savedProjects>>>([])
+  const clipboard = useRef<{ project: string; clips: Clip[] } | null>(null)
+  const archiveFile = useRef<HTMLInputElement>(null)
+  const [take, setTake] = useState<Take>()
+  const marks = useRef(new Map<string, Span>())
+  const [sample, setSample] = useState<Asset>()
+  const [regionOnly, setRegionOnly] = useState(false)
+  const [size, setSize] = useState(1080),
+    [progress, setProgress] = useState<number>()
+  const [assist, setAssist] = useState(false)
+  function toggleAssistant() {
+    pause()
+    if (innerWidth <= 950) setLeft(false)
+    setAssist(!assist)
+    setRight(true)
+  }
+  const [format, setFormat] = useState<Format>('mp4')
+  const [quality, setQuality] = useState(720),
+    [left, setLeft] = useState(innerWidth > 950),
+    [right, setRight] = useState(innerWidth > 950)
+  const [tlHeight, setTlHeight] = useState<number>()
+  const [dropping, setDropping] = useState(false)
+  const stage = useRef<HTMLDivElement>(null),
+    file = useRef<HTMLInputElement>(null),
+    worker = useRef<Worker | null>(null),
+    messageTimer = useRef(0)
+  const total = duration(p)
+  const region =
+    range.a !== undefined && range.b !== undefined && range.b > range.a && range.b <= total
+      ? { a: range.a, b: range.b }
+      : undefined
+  const frame = Math.max(0, Math.min(head, total - 1))
+  const span = format === 'png' ? { a: frame, b: frame + 1 } : regionOnly ? region : undefined
+  const exportName =
+    project.title + (span ? '_' + span.a + (format === 'png' ? '' : '-' + span.b) : '') + '.' + format
+  const exportFrames = span ? span.b - span.a : total
+  const [width, height] = fitAspect(p.ratio, quality)
+  const proxies = useProxies(
+    engine,
+    project.assets,
+    () => {
+      pause()
+      engine.seek(s.state.project, s.state.head)
+    },
+    message,
+  )
+  const item = p.clips.find((c) => c.id === selection)
+  function message(m: unknown) {
+    setToast(m instanceof Error ? m.message : String(m))
+    window.clearTimeout(messageTimer.current)
+    messageTimer.current = window.setTimeout(() => setToast(''), 3300)
+  }
+  function sync() {
+    refresh()
+  }
+  s.notify = sync
+  engine.onTick = (f) => {
+    s.setView(f)
+    if (counter.current) counter.current.textContent = tc(f)
+    follow.current(f)
+  }
+  engine.onError = message
+  engine.onEnd = () => {
+    if (repeat && s.state.head >= (range.b || total)) {
+      const f = range.a || 0
+      void engine.play(project, f, range.b || total)
+    } else setPlaying(false)
+  }
+  useEffect(() => {
+    if (modal !== 'project' && projects.length) setProjects([])
+  }, [modal, projects.length])
+  useEffect(() => {
+    marks.current.clear()
+    engine.bank.colors?.dispose()
+    engine.bank.colors = undefined
+    engine.bank.stills.evict(0)
+  }, [project.id])
+  useEffect(() => engine.bank.retain(project.assets), [project.assets])
+  useEffect(() => {
+    if (!engine.running) engine.seek(p, s.state.head)
+  }, [p, quality])
+  useEffect(() => {
+    window.addEventListener('pagehide', pause)
+    return () => window.removeEventListener('pagehide', pause)
+  }, [])
+  function pause() {
+    if (engine.running) engine.halt()
+    setPlaying(false)
+  }
+  function seek(f: number) {
+    pause()
+    const n = clamp(Math.round(f), 0, duration(s.state.project))
+    s.setView(n)
+    refresh()
+    engine.seek(s.state.project, n)
+  }
+  function play() {
+    if (playing || !total) {
+      pause()
+      return
+    }
+    const end = repeat && range.b ? Math.min(range.b, total) : total
+    let f = s.state.head
+    if (f >= end || (repeat && f < (range.a || 0))) f = repeat ? range.a || 0 : 0
+    if (f >= end) {
+      message('재생 구간을 확인하세요.')
+      return
+    }
+    setPlaying(true)
+    void engine.play(project, f, end)
+  }
+  function select(sel: string) {
+    s.setView(s.state.head, sel)
+    refresh()
+  }
+  function act(a: Action, sel?: string, f?: number, files?: Sources) {
+    try {
+      pause()
+      setTemp(undefined)
+      s.act(a, sel, f, files)
+      return true
+    } catch (e) {
+      message(e)
+      return false
+    }
+  }
+  function patch(part: Partial<Clip>, transient = false) {
+    if (!item) return
+    const animated = item.motion?.length && axes.some((k) => k in part)
+    const a: Action = animated
+      ? { type: 'keyframe', id: item.id, frame: s.state.head, patch: part }
+      : { type: 'change', id: item.id, patch: part }
+    if (transient) {
+      pause()
+      try {
+        setTemp(edit(project, a))
+      } catch (e) {
+        message(e)
+      }
+    } else {
+      const original = project.clips.find((c) => c.id === item.id)!
+      const value = animated ? { ...original, ...pose(original, s.state.head) } : original
+      if (Object.entries(part).every(([k, v]) => value[k as keyof Clip] === v)) {
+        setTemp(undefined)
+        return
+      }
+      act(a)
+    }
+  }
+  function history(back: boolean) {
+    pause()
+    setTemp(undefined)
+    setRange({})
+    void s.history(back).catch(message)
+  }
+  function split(key?: string, f = s.state.head) {
+    if (!key && s.picked.length > 1) {
+      act({ type: 'cutAll', ids: s.picked, frame: f })
+      return
+    }
+    const c = key
+      ? project.clips.find((x) => x.id === key)
+      : item && at(item, f)
+        ? item
+        : selectVideo(project, f)
+    if (!c) {
+      message('분할할 클립에 재생 헤드를 놓으세요.')
+      return
+    }
+    act({ type: 'split', id: c.id, frame: f }, c.id, f)
+  }
+  function rippleEdge(side: 'left' | 'right') {
+    try {
+      const change = rippleTrim(project, item, s.state.head, side)
+      if (act(change, undefined, change.a)) setRange({})
+    } catch (e) {
+      message(e)
+    }
+  }
+  function remove(ripple: boolean) {
+    if (ripple && range.a !== undefined && range.b !== undefined) {
+      if (act({ type: 'ripple', a: range.a, b: range.b }, '', range.a)) setRange({})
+      return
+    }
+    if (s.picked.length > 1) {
+      if (!ripple) act({ type: 'discard', ids: s.picked }, '')
+      else message('여러 클립을 리플 삭제하려면 I와 O로 구간을 지정하세요.')
+      return
+    }
+    if (item && !project.locks[item.lane]) {
+      if (ripple) act({ type: 'ripple', a: item.start, b: stop(item) }, '', item.start)
+      else act({ type: 'remove', id: item.id }, '')
+    } else message('잠기지 않은 클립을 선택하세요.')
+  }
+  function duplicate() {
+    if (!s.picked.length) return
+    const before = project.clips.length
+    try {
+      const next = edit(project, { type: 'duplicate', ids: s.picked })
+      pasteSelection(next, next.clips.slice(before))
+    } catch (e) {
+      message(e)
+    }
+  }
+  function pasteSelection(next: Project, added: Clip[]) {
+    pause()
+    setTemp(undefined)
+    const ids = added.map((c) => c.id)
+    s.commit(next, ids[0], Math.min(...added.map((c) => c.start)), {}, true, ids)
+  }
+  function copySelected(cut: boolean) {
+    if (!s.picked.length) return
+    const clips = members(project, s.picked)
+    if (cut && !act({ type: 'discard', ids: s.picked }, '')) return
+    clipboard.current = { project: project.id, clips }
+    message(clips.length + '개 클립을 ' + (cut ? '잘라냈습니다.' : '복사했습니다.'))
+  }
+  function pasteAttributes() {
+    const saved = clipboard.current
+    if (!saved || saved.project !== project.id || saved.clips.length !== 1)
+      return message('먼저 클립 하나를 복사하세요. ⌘ 또는 Ctrl과 C를 누릅니다.')
+    if (!s.picked.some((id) => id !== saved.clips[0].id))
+      return message('속성을 받을 다른 클립을 선택하세요.')
+    open('pasteAttributes')
+  }
+  function paste() {
+    const saved = clipboard.current
+    if (!saved || saved.project !== project.id) return message('현재 프로젝트에서 먼저 클립을 복사하세요.')
+    const clips = clones(saved.clips, s.state.head)
+    try {
+      pasteSelection(edit(project, { type: 'import', assets: [], clips }), clips)
+    } catch (e) {
+      message(e)
+    }
+  }
+  function pick(keys: string[]) {
+    s.pick(keys)
+    refresh()
+  }
+  function group(undo = false) {
+    if (s.picked.length) act({ type: undo ? 'ungroup' : 'group', ids: s.picked })
+  }
+  function cutAll() {
+    const ids = project.clips
+      .filter((c) => !project.locks[c.lane] && at(c, s.state.head) && c.start < s.state.head)
+      .map((c) => c.id)
+    if (!ids.length) return message('분할할 클립 안에 재생 헤드를 놓으세요.')
+    act({ type: 'cutAll', ids, frame: s.state.head })
+  }
+  function nudge(delta: number) {
+    if (s.picked.length) act({ type: 'move', ids: s.picked, delta })
+  }
+  function addText(template?: string) {
+    const span = range.a !== undefined && range.b !== undefined && range.b > range.a
+    const c = clip(undefined, span ? range.a! : s.state.head)
+    if (span) c.len = range.b! - c.start
+    else if (total > c.start) c.len = Math.min(c.len, total - c.start)
+    if (template) {
+      c.text = template
+      c.y = template === '나의 여행' ? 0 : 32
+      c.size = template === '나의 여행' ? 100 : 62
+    }
+    if (act({ type: 'add', clip: c }, c.id, c.start)) {
+      setRange({})
+      if (innerWidth <= 950) setLeft(false)
+      setRight(true)
+      setAssist(false)
+      requestAnimationFrame(() => {
+        const box = document.querySelector('textarea')
+        box?.focus()
+        box?.select()
+      })
+    }
+  }
+  function place(asset: Asset, mode: 'insert' | 'overwrite', span: Span) {
+    const c = sourceClip(clip(asset, s.state.head), span)
+    if (act({ type: 'place', clip: c, mode }, c.id, c.start)) setSample(undefined)
+  }
+  function insert(asset: Asset, lane: Lane = asset.kind === 'audio' ? 'A1' : 'V1', f?: number, span?: Span) {
+    const c = sourceClip(clip(asset, f ?? endOfLane(project, lane), lane), span)
+    if (act({ type: 'add', clip: c }, c.id, c.start)) setSample(undefined)
+  }
+  async function importText(f: File) {
+    try {
+      if (f.size > 5 * 1024 * 1024) throw Error('자막 파일은 5MB까지 지원합니다.')
+      const clips = parseCaptions(await f.text())
+      if (act({ type: 'import', assets: [], clips }, clips[0].id, clips[0].start)) {
+        message(clips.length + '개 자막을 추가했습니다.')
+        if (innerWidth <= 950) setLeft(false)
+      }
+    } catch (e) {
+      message(e)
+    }
+  }
+  function exportText(format: 'vtt' | 'srt') {
+    try {
+      download(
+        new Blob([serializeCaptions(project.clips, format)], { type: 'text/plain;charset=utf-8' }),
+        project.title + '.' + format,
+      )
+    } catch (e) {
+      message(e)
+    }
+  }
+  async function importFiles(list: File[]) {
+    if (!list.length || busy) return
+    if (list.length === 1 && /\.(srt|vtt)$/i.test(list[0].name)) {
+      return importText(list[0])
+    }
+    setAssist(false)
+    pause()
+    const assets: Asset[] = [],
+      files: Sources = {}
+    try {
+      for (const f of list) {
+        setBusy('가져오는 중 · ' + f.name)
+        const asset = await inspect(f)
+        assets.push(asset)
+        files[asset.id] = f
+      }
+      const now = s.state.project,
+        vs = endOfLane(now, 'V1'),
+        as = endOfLane(now, 'A1')
+      let v = vs,
+        a = as
+      const clips = assets.map((asset) => {
+        const video = asset.kind !== 'audio'
+        const c = clip(asset, video ? v : a)
+        if (video) v += c.len
+        else a += c.len
+        return c
+      })
+      if (innerWidth <= 950) setLeft(false)
+      if (act({ type: 'import', assets, clips }, clips[0].id, clips[0].start, files))
+        message(assets.length + '개 파일을 타임라인에 추가했습니다.')
+    } catch (e) {
+      message(e)
+    } finally {
+      setBusy('')
+    }
+  }
+  function stepCut(dir: number) {
+    const cuts = Array.from(
+      new Set([0, total, ...p.markers, ...p.clips.flatMap((c) => [c.start, stop(c)])]),
+    ).sort((a, b) => a - b)
+    seek(
+      dir < 0
+        ? (cuts.filter((n) => n < s.state.head).at(-1) ?? 0)
+        : (cuts.find((n) => n > s.state.head) ?? total),
+    )
+  }
+  function cancel() {
+    worker.current?.terminate()
+    worker.current = null
+    setProgress(undefined)
+  }
+  async function saveToDisk() {
+    try {
+      const picker = (
+        window as Window & {
+          showSaveFilePicker?: (o: {
+            suggestedName: string
+            types: unknown[]
+          }) => Promise<FileSystemFileHandle>
+        }
+      ).showSaveFilePicker
+      if (!picker) return
+      const handle = await picker({
+        suggestedName: exportName,
+        types: [{ description: format.toUpperCase(), accept: { [formats[format]]: ['.' + format] } }],
+      })
+      render(handle)
+    } catch (e) {
+      if (!(e instanceof DOMException && e.name === 'AbortError')) message(e)
+    }
+  }
+  function render(handle?: FileSystemFileHandle) {
+    if (worker.current || !total) return
+    pause()
+    setProgress(0)
+    const w = new Worker(new URL('./export.worker.ts', import.meta.url), { type: 'module' })
+    worker.current = w
+    w.onerror = (e) => {
+      message(e.message)
+      cancel()
+    }
+    w.onmessage = ({ data }) => {
+      if (data.error) {
+        message(data.error)
+        cancel()
+        return
+      }
+      if (data.buffer || data.saved) {
+        if (data.buffer) download(new Blob([data.buffer], { type: formats[format] }), exportName)
+        cancel()
+        setModal('')
+        message(format.toUpperCase() + ' 내보내기를 마쳤습니다.')
+      } else setProgress(data.progress)
+    }
+    const sourceIds = new Set(project.clips.flatMap((c) => [c.asset, c.visual?.id]))
+    const files = Object.fromEntries(Object.entries(s.files).filter(([key]) => sourceIds.has(key)))
+    w.postMessage({ p: project, files, size, handle, span, format })
+  }
+  function open(m: string) {
+    pause()
+    setModal(m)
+    if (m === 'export') setFormat('mp4')
+    setRegionOnly(false)
+    if (m === 'project') void s.saved().then(savedProjects).then(setProjects).catch(message)
+  }
+  async function restoreProject(
+    read: () => Promise<{ project: Project; files: Sources; selection?: string; head?: number }>,
+  ) {
+    setBusy('원본을 확인하는 중')
+    setModal('')
+    try {
+      const result = await read()
+      pause()
+      setRange({})
+      setZoom(1)
+      setTemp(undefined)
+      setRepeat(false)
+      s.commit(result.project, result.selection || '', result.head || 0, result.files)
+      await s.saved()
+      message('프로젝트를 열었습니다.')
+    } catch (e) {
+      message(e)
+    } finally {
+      setBusy('')
+    }
+  }
+  async function exportBackup() {
+    setBusy('원본을 포함해 백업하는 중')
+    setModal('')
+    try {
+      download(await backup(project, s.files), project.title + '.framecut')
+    } catch (e) {
+      message(e)
+    } finally {
+      setBusy('')
+    }
+  }
+  function reset(demo = false) {
+    pause()
+    const next = demo ? initial() : { project: blank(), head: 0, selection: '' }
+    s.commit(next.project, next.selection, next.head)
+    setModal('')
+    setZoom(1)
+    setRange({})
+    setTemp(undefined)
+    setRepeat(false)
+  }
+  function versions() {
+    openings(project)
+    open('versions')
+  }
+  async function saveVersion(next: Project) {
+    setModal('')
+    pause()
+    const revision = s.state.revision
+    try {
+      await s.saved()
+      if (s.state.revision !== revision) throw Error('프로젝트가 바뀌었습니다. 다시 시도하세요.')
+      if (!revision) {
+        s.commit(project, selection, head, {}, false)
+        await s.saved()
+      }
+      s.commit(next, next.clips.find((c) => c.start === 0 && c.lane === 'V1')?.id || '', 0)
+      setRange({})
+      setZoom(1)
+      setRepeat(false)
+      setAssist(false)
+      await s.saved()
+      message('원본과 세로 버전을 모두 저장했습니다.')
+    } catch (e) {
+      message(e)
+    }
+  }
+  function runControl(control: Transport) {
+    if (busy || document.querySelector('dialog[open]'))
+      throw Error('열려 있는 창을 닫거나 현재 작업이 끝난 뒤에 요청하세요.')
+    switch (control.type) {
+      case 'range':
+        if (control.b <= control.a || control.b > total) throw Error('시퀀스 안에 구간을 설정하세요.')
+        pause()
+        setRange({ a: control.a, b: control.b })
+        break
+      case 'clear_range':
+        pause()
+        setRange({})
+        break
+      case 'repeat':
+        pause()
+        setRepeat(control.on)
+        break
+      case 'quality':
+        pause()
+        setQuality(control.size)
+        break
+      case 'zoom':
+        setZoom(
+          Math.min(control.factor, Math.max(5, (9 * Math.max(60, total)) / Math.max(1, innerWidth - 180))),
+        )
+        break
+      case 'pause':
+        pause()
+        break
+      case 'play':
+        if (!total) throw Error('시퀀스가 비어 있습니다.')
+        if (!engine.running) play()
+        break
+      case 'compare_vertical':
+        versions()
+        return { awaitingSelection: true }
+      case 'guides':
+        setGuides(control.on)
+        break
+      case 'snap':
+        setSnap(control.on)
+        break
+      case 'open_panel':
+        open(control.name)
+        return { awaitingSelection: true }
+      case 'open_source': {
+        const asset = project.assets.find((a) => a.id === control.asset)
+        if (!asset) throw Error('미디어를 찾을 수 없습니다.')
+        const span = control.span
+        if (span) {
+          if (asset.kind === 'image' || span.b <= span.a || span.b > asset.frames)
+            throw Error('유효한 원본 구간을 지정하세요.')
+          marks.current.set(asset.id, span)
+        }
+        pause()
+        setSample(asset)
+        return { awaitingSelection: true }
+      }
+      case 'transcribe':
+        open('speech')
+        return { awaitingSelection: true }
+      case 'prepare_export':
+        if (!total || (control.useRange && !region)) throw Error('내보내기 구간을 먼저 설정하세요.')
+        open('export')
+        setFormat(control.format ?? 'mp4')
+        setRegionOnly(control.useRange)
+        setSize(control.size)
+        return { awaitingSave: true }
+    }
+    return { accepted: true }
+  }
+  const mark = () => act({ type: 'marker', frame: s.state.head })
+  useEffect(() => {
+    function keydown(e: KeyboardEvent) {
+      const target = e.target as HTMLElement
+      if (
+        modal ||
+        sample ||
+        take ||
+        document.querySelector('dialog[open]') ||
+        e.isComposing ||
+        target.matches('input,textarea,select,[contenteditable=true]')
+      )
+        return
+      if (e.ctrlKey || e.metaKey) {
+        const commands: Record<string, () => void> = {
+          KeyA: () => pick(project.clips.filter((c) => !project.locks[c.lane]).map((c) => c.id)),
+          KeyG: () => group(e.shiftKey),
+          KeyC: () => copySelected(false),
+          KeyX: () => copySelected(true),
+          KeyV: e.altKey ? pasteAttributes : paste,
+          KeyU: () => {
+            if (s.picked.length) act({ type: 'enabled', ids: s.picked, on: !!item?.disabled })
+          },
+        }
+        if (commands[e.code]) {
+          e.preventDefault()
+          commands[e.code]()
+          return
+        }
+        if (e.code === 'KeyK') {
+          e.preventDefault()
+          toggleAssistant()
+        }
+        if (e.code === 'KeyZ') {
+          e.preventDefault()
+          history(!e.shiftKey)
+        }
+        if (e.code === 'KeyD') {
+          e.preventDefault()
+          duplicate()
+        }
+        if (e.code === 'KeyO') {
+          e.preventDefault()
+          file.current?.click()
+        }
+        if (e.code === 'KeyS') {
+          e.preventDefault()
+          message(s.status)
+        }
+        return
+      }
+      const key = e.code
+      const ops: Record<string, () => void> = {
+        Space: play,
+        KeyD: () => {
+          if (item) act({ type: 'transition', kind: 'dissolve', id: item.id })
+          else message('전환을 적용할 앞쪽 클립을 선택하세요.')
+        },
+        KeyK: pause,
+        KeyQ: () => rippleEdge('left'),
+        KeyW: () => rippleEdge('right'),
+        KeyL: () => {
+          if (!playing) play()
+        },
+        KeyJ: () => seek(s.state.head - FPS),
+        ArrowLeft: () =>
+          e.altKey ? nudge(e.shiftKey ? -10 : -1) : seek(s.state.head - (e.shiftKey ? 10 : 1)),
+        ArrowRight: () =>
+          e.altKey ? nudge(e.shiftKey ? 10 : 1) : seek(s.state.head + (e.shiftKey ? 10 : 1)),
+        ArrowUp: () => stepCut(-1),
+        ArrowDown: () => stepCut(1),
+        Home: () => seek(0),
+        End: () => seek(total),
+        KeyS: () => (e.shiftKey ? cutAll() : split()),
+        KeyT: () => addText(),
+        KeyH: () => setGuides(!guides),
+        KeyF: toggleDirect,
+        KeyN: () => setSnap(!snap),
+        KeyM: mark,
+        KeyI: () => setRange({ ...range, a: s.state.head }),
+        KeyO: () => setRange({ ...range, b: s.state.head }),
+        Backspace: () => remove(e.shiftKey),
+        Delete: () => remove(e.shiftKey),
+        Escape: () => {
+          setRange({})
+          setTemp(undefined)
+          setDirect(false)
+          select('')
+        },
+        Equal: () =>
+          setZoom(
+            Math.min(
+              Math.max(5, (9 * Math.max(total, 60)) / Math.max(1, innerWidth - 180)),
+              zoomControl.current.value * 1.3,
+            ),
+          ),
+        Minus: () => setZoom(Math.max(0.55, zoomControl.current.value / 1.3)),
+        KeyZ: () => {
+          if (e.shiftKey) setZoom(1)
+        },
+        Slash: () => open('keys'),
+        KeyV: () => {
+          window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+        },
+      }
+      if (ops[key]) {
+        e.preventDefault()
+        ops[key]()
+      }
+    }
+    window.addEventListener('keydown', keydown)
+    return () => window.removeEventListener('keydown', keydown)
+  })
+  const fullscreen = () => {
+    if (document.fullscreenElement) void document.exitFullscreen()
+    else void stage.current?.requestFullscreen()
+  }
+  const failed = s.status.startsWith('저장 실패')
+  useEffect(() => {
+    if (s.status === '저장됨') return
+    const protect = (e: BeforeUnloadEvent) => {
+      if (s.status === '저장됨') return
+      e.preventDefault()
+      e.returnValue = true
+    }
+    window.addEventListener('beforeunload', protect)
+    return () => window.removeEventListener('beforeunload', protect)
+  }, [s.status])
+  return (
+    <main
+      className="app"
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes('Files')) {
+          e.preventDefault()
+          setDropping(true)
+        }
+      }}
+      onDrop={(e) => {
+        e.preventDefault()
+        setDropping(false)
+        void importFiles(Array.from(e.dataTransfer.files))
+      }}
+    >
+      <input
+        ref={archiveFile}
+        type="file"
+        data-testid="archive"
+        hidden
+        accept=".framecut"
+        onChange={(e) => {
+          const f = e.target.files?.[0]
+          if (f) void restoreProject(() => unpack(f))
+          e.target.value = ''
+        }}
+      />
+      <input
+        ref={file}
+        type="file"
+        accept="video/*,audio/*,image/jpeg,image/png,image/webp,.mov,.mkv,.srt,.vtt"
+        multiple
+        hidden
+        onChange={(e) => {
+          void importFiles(Array.from(e.target.files || []))
+          e.target.value = ''
+        }}
+      />
+      <header className="top">
+        <div className="brand">
+          <img src="/logo.svg" alt="" />
+          Framecut
+        </div>
+        <i />
+        <Icon icon={Menu} label="프로젝트 메뉴" onClick={() => open('project')} />
+        {title ? (
+          <input
+            className="project-name"
+            aria-label="프로젝트 이름"
+            defaultValue={project.title}
+            autoFocus
+            onFocus={(e) => e.target.select()}
+            onBlur={(e) => {
+              if (e.target.value.trim() !== project.title) act({ type: 'rename', title: e.target.value })
+              setTitle(false)
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') e.currentTarget.blur()
+              if (e.key === 'Escape') {
+                e.currentTarget.value = project.title
+                e.currentTarget.blur()
+              }
+            }}
+          />
+        ) : (
+          <button className="project-name" onClick={() => setTitle(true)} title="이름 변경">
+            {project.title}
+          </button>
+        )}
+        <span
+          title={s.status}
+          className={'saved ' + (failed ? 'warning' : '')}
+          onClick={() => message(s.status)}
+        >
+          {failed ? <CloudAlert /> : s.status === '저장 중' ? <CloudUpload /> : <CloudCheck />}
+          <span>{failed ? '저장 실패' : s.status}</span>
+        </span>
+        <i />
+        <Icon label="실행 취소" icon={Undo2} disabled={!s.past.length} onClick={() => history(true)} />
+        <Icon label="다시 실행" icon={Redo2} disabled={!s.future.length} onClick={() => history(false)} />
+        <button
+          className={'mcp-button right ' + (assist ? 'connected' : '')}
+          title="편집 명령 (⌘ / Ctrl + K)"
+          aria-label="편집 명령"
+          onClick={toggleAssistant}
+        >
+          <Command size={15} />
+          <span>편집 명령</span>
+        </button>
+        <Pairing
+          s={s}
+          controls={{
+            run: runControl,
+            read: () => ({
+              range,
+              zoom: zoomControl.current.value,
+              guides,
+              snap,
+              panel: modal || undefined,
+              source: sample?.id,
+              sourceMarks: Object.fromEntries(marks.current),
+              playing: engine.running,
+              repeat,
+              quality,
+              exportProgress: progress,
+            }),
+          }}
+          seek={seek}
+          pause={pause}
+          add={(f) => void importFiles([f])}
+        />
+        <Icon label="단축키" icon={Keyboard} size={19} onClick={() => open('keys')} />
+        <i />
+        <Icon
+          label="미디어 패널"
+          icon={PanelLeft}
+          onClick={() => {
+            if (innerWidth <= 950) setRight(false)
+            setLeft(!left)
+          }}
+        />
+        <Icon
+          label="속성 패널"
+          icon={PanelRight}
+          onClick={() => {
+            if (innerWidth <= 950) setLeft(false)
+            setRight(!right)
+          }}
+        />
+        <button className="primary export" disabled={!total} onClick={() => open('export')}>
+          <ArrowUpFromLine size={16} />
+          내보내기
+        </button>
+      </header>
+      {failed && (
+        <div role="alert" className="save-error">
+          <span>
+            {s.status.includes('다른 탭')
+              ? '다른 탭에서 저장한 변경이 있습니다. 이 탭을 백업한 뒤 새로고침하세요.'
+              : '자동 저장에 실패했습니다. 저장 공간을 확인하고 이 탭의 작업을 백업하세요.'}
+          </span>
+          <button className="secondary" onClick={exportBackup}>
+            <Download size={15} />이 탭 백업
+          </button>
+        </div>
+      )}
+      <div className={'workspace ' + (!left ? 'no-left ' : '') + (!right ? 'no-right' : '')}>
+        {left && (
+          <Library
+            speech={() => open('speech')}
+            project={project}
+            exportText={exportText}
+            importText={importText}
+            jump={(c) => {
+              select(c.id)
+              seek(c.start)
+              setAssist(false)
+              if (innerWidth <= 950) setLeft(false)
+              setRight(true)
+            }}
+            importFile={() => file.current?.click()}
+            insert={(a) => insert(a)}
+            addText={addText}
+            inspect={(a) => {
+              pause()
+              setSample(a)
+            }}
+          />
+        )}
+        <div className="monitor panel" ref={stage}>
+          <header>
+            <b>미리보기</b>
+            <div className="right" />
+            <Meter engine={engine} />
+            <Icon icon={Scan} label="화면에서 변형 (F)" active={direct} onClick={toggleDirect} />
+            <Icon icon={Grid3X3} label="안전 영역 (H)" active={guides} onClick={() => setGuides(!guides)} />
+            <Icon icon={SlidersVertical} label="오디오 트랙 믹서" onClick={() => open('mixer')} />
+            {proxies.control}
+            <label className="select">
+              <Monitor />
+              {p.ratio}
+              <ChevronDown />
+              <select
+                aria-label="화면 비율"
+                value={p.ratio}
+                onChange={(e) => act({ type: 'ratio', ratio: e.target.value as Project['ratio'] })}
+              >
+                {['16:9', '9:16', '1:1'].map((r) => (
+                  <option key={r}>{r}</option>
+                ))}
+              </select>
+            </label>
+            <label className="select">
+              {quality}p<ChevronDown />
+              <select
+                aria-label="미리보기 해상도"
+                value={quality}
+                onChange={(e) => {
+                  pause()
+                  setQuality(+e.target.value)
+                }}
+              >
+                {[360, 540, 720, 1080].map((r) => (
+                  <option value={r} key={r}>
+                    {r}p
+                  </option>
+                ))}
+              </select>
+            </label>
+          </header>
+          <div className="stage" onDoubleClick={fullscreen}>
+            <canvas
+              ref={(el) => {
+                engine.canvas = el
+              }}
+              width={width}
+              height={height}
+              aria-label="영상 미리보기"
+              onClick={play}
+            />
+            {(direct || guides) && (
+              <Overlay
+                engine={engine}
+                project={p}
+                head={head}
+                selection={s.picked.length === 1 ? item : undefined}
+                enabled={direct && !playing && !temp?.clips.some((c) => c.id === selection && c.disabled)}
+                guides={guides}
+                patch={patch}
+                clear={() => setTemp(undefined)}
+              />
+            )}
+            {!total && (
+              <button className="empty-stage" onClick={() => file.current?.click()}>
+                <Upload size={26} />
+                영상, 이미지, 음원을 놓으세요<span>클릭하여 파일 가져오기</span>
+              </button>
+            )}
+          </div>
+          <div className="transport">
+            <div className="times">
+              {editingHead ? (
+                <input
+                  aria-label="재생 위치"
+                  defaultValue={tc(head)}
+                  autoFocus
+                  onFocus={(e) => e.target.select()}
+                  onBlur={(e) => {
+                    try {
+                      seek(parseTc(e.target.value))
+                    } catch (e) {
+                      message(e)
+                    }
+                    setEditingHead(false)
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') e.currentTarget.blur()
+                    if (e.key === 'Escape') {
+                      e.currentTarget.value = tc(head)
+                      e.currentTarget.blur()
+                    }
+                  }}
+                />
+              ) : (
+                <button
+                  ref={counter}
+                  title="재생 위치"
+                  aria-label="재생 위치"
+                  onClick={() => {
+                    pause()
+                    setEditingHead(true)
+                  }}
+                >
+                  {tc(head)}
+                </button>
+              )}
+              <span>/</span>
+              <span>{tc(total)}</span>
+            </div>
+            <div className="player-buttons">
+              <Icon icon={SkipBack} label="이전 컷" onClick={() => stepCut(-1)} />
+              <Icon label="이전 프레임" icon={ChevronLeft} onClick={() => seek(s.state.head - 1)} />
+              <Icon
+                label={playing ? '일시 정지' : '재생'}
+                icon={playing ? Pause : Play}
+                size={21}
+                className="play"
+                disabled={!total}
+                onClick={play}
+              />
+              <Icon label="다음 프레임" icon={ChevronRight} onClick={() => seek(s.state.head + 1)} />
+              <Icon icon={SkipForward} label="다음 컷" onClick={() => stepCut(1)} />
+            </div>
+            <Icon
+              label="반복 재생"
+              icon={Repeat2}
+              active={repeat}
+              className="right"
+              onClick={() => setRepeat(!repeat)}
+            />
+            <Icon label="전체 화면" icon={Maximize2} onClick={fullscreen} />
+          </div>
+        </div>
+        {right &&
+          (assist ? (
+            <Assistant
+              speech={() => open('speech')}
+              key={p.id}
+              range={region}
+              s={s}
+              seek={seek}
+              pause={pause}
+              close={() => {
+                setAssist(false)
+                setRight(innerWidth > 950)
+              }}
+              undo={() => history(true)}
+            />
+          ) : s.picked.length > 1 ? (
+            <SelectionPanel
+              p={project}
+              ids={s.picked}
+              act={act}
+              seek={seek}
+              pasteAttributes={pasteAttributes}
+              copy={() => copySelected(false)}
+              duplicate={duplicate}
+            />
+          ) : (
+            <Inspector
+              copy={() => copySelected(false)}
+              pasteAttributes={pasteAttributes}
+              head={head}
+              dispatch={act}
+              seek={seek}
+              adjust={(type, delta) => item && act({ type, id: item.id, delta })}
+              item={item}
+              p={p}
+              patch={patch}
+            />
+          ))}
+      </div>
+      <div
+        className="splitter"
+        onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
+        onPointerMove={(e) => {
+          if (e.currentTarget.hasPointerCapture(e.pointerId))
+            setTlHeight(clamp(innerHeight - e.clientY - 9, 226, innerHeight - 340))
+        }}
+        onDoubleClick={() => setTlHeight(undefined)}
+      />
+      <div className="timeline-zone" style={{ height: tlHeight }}>
+        <Timeline
+          files={s.files}
+          {...{
+            p,
+            head,
+            follow,
+            playing,
+            current: () => s.state.head,
+            selected: selection,
+            picked: s.picked,
+            pick,
+            group,
+            seek,
+            select,
+            act,
+            split,
+            remove,
+            insert,
+            addText: () => addText(),
+            mark,
+            range,
+            setRange,
+            dup: duplicate,
+            zoomControl,
+            snap,
+            toggleSnap: () => setSnap(!snap),
+          }}
+        />
+      </div>
+      {modal === 'pasteAttributes' && clipboard.current && clipboard.current.project === project.id && (
+        <AttributeDialog
+          p={project}
+          source={clipboard.current.clips[0]}
+          targets={members(project, s.picked).filter((c) => c.id !== clipboard.current?.clips[0].id)}
+          act={act}
+          close={() => setModal('')}
+        />
+      )}
+      {modal === 'mixer' && (
+        <MixerPanel
+          p={project}
+          engine={engine}
+          play={play}
+          playing={playing}
+          act={(a) => {
+            const resume = engine.running
+            if (act(a) && resume) {
+              setPlaying(true)
+              void engine.play(
+                s.state.project,
+                s.state.head,
+                repeat && region ? region.b : duration(s.state.project),
+              )
+            }
+          }}
+          close={() => setModal('')}
+        />
+      )}
+      {modal === 'keys' && (
+        <Modal title="키보드 단축키" close={() => setModal('')}>
+          <div className="shortcuts">
+            {Object.entries({
+              '편집 명령': '⌘ / Ctrl + K',
+              '재생 · 일시 정지': 'Space',
+              '1초 뒤로 · 정지 · 재생': 'J K L',
+              '프레임 단위 이동': '← →',
+              '10프레임 이동': 'Shift + ← →',
+              '이전 · 다음 컷': '↑ ↓',
+              '분할 · 모든 트랙 분할': 'S / Shift + S',
+              '추가 선택 · 전체 선택': 'Shift+클릭 / ⌘·Ctrl+A',
+              '그룹 · 해제': '⌘·Ctrl + G / Shift + G',
+              '속성 붙여넣기': '⌘·Ctrl + Alt + V',
+              '복사 · 잘라내기 · 붙여넣기': '⌘·Ctrl + C / X / V',
+              '선택 이동': 'Alt + ← →',
+              '클립 켜기 · 끄기': '⌘·Ctrl + U',
+              '삭제 · 리플 삭제': 'Delete · Shift + Delete',
+              '구간 시작 · 끝': 'I O',
+              '앞 · 뒤 리플 트림': 'Q W',
+              '이후 선택 · 현재 트랙만': 'A / A 후 Shift+클릭',
+              '소스 삽입 · 덮어쓰기': ', .',
+              '크로스 디졸브': 'D',
+              '마커 · 스냅': 'M N',
+              '자막 추가': 'T',
+              '화면 변형 · 안전 영역': 'F H',
+              '확대 · 축소': '+ −',
+              복제: '⌘ / Ctrl + D',
+              '실행 취소': '⌘ / Ctrl + Z',
+              '다시 실행': '⇧ + ⌘ / Ctrl + Z',
+            }).map(([l, k]) => (
+              <div key={l}>
+                {l}
+                <kbd>{k}</kbd>
+              </div>
+            ))}
+          </div>
+        </Modal>
+      )}
+      {modal === 'speech' && <Speech s={s} close={() => setModal('')} seek={seek} />}
+      {modal === 'exchange' && (
+        <Exchange
+          p={project}
+          close={() => setModal('')}
+          apply={(next) =>
+            void restoreProject(async () => ({ project: next, files: {}, selection: next.clips[0]?.id }))
+          }
+        />
+      )}
+      {modal === 'project' && (
+        <Modal title="프로젝트" close={() => setModal('')}>
+          <p>이 브라우저에 자동 저장됩니다. 다른 기기에서 편집하려면 원본을 포함해 백업하세요.</p>
+          <div className="menu-list">
+            <button onClick={() => reset()}>
+              <FilePlus2 />새 프로젝트
+            </button>
+            <button
+              onClick={() => {
+                try {
+                  versions()
+                } catch (e) {
+                  setModal('')
+                  message(e)
+                }
+              }}
+            >
+              <Smartphone />
+              세로 버전 비교
+            </button>
+            <button
+              onClick={() => {
+                setModal('')
+                file.current?.click()
+              }}
+            >
+              <FolderOpen />
+              파일 가져오기
+            </button>
+            <button
+              onClick={() => {
+                act({ type: 'clear' }, '', 0)
+                setModal('')
+              }}
+            >
+              <Square />
+              시퀀스 비우기
+            </button>
+            <button onClick={() => reset(true)}>
+              <Film />
+              여행 필름 샘플 열기
+            </button>
+            <button onClick={() => open('exchange')}>
+              <FileOutput />
+              다른 편집기와 교환
+            </button>
+            <button onClick={exportBackup}>
+              <Download />
+              원본 포함 백업
+            </button>
+            <button onClick={() => archiveFile.current?.click()}>
+              <Upload />
+              백업 복원
+            </button>
+          </div>
+          <div className="menu-list">
+            {projects.some((x) => x.project.id !== p.id) && <b>최근 프로젝트</b>}
+            {projects
+              .filter((x) => x.project.id !== p.id)
+              .map((x) => (
+                <button
+                  key={x.project.id}
+                  title={x.project.title}
+                  onClick={() => restoreProject(async () => ({ ...x, files: await getFiles(x) }))}
+                >
+                  <FolderOpen />
+                  {x.project.title} <small className="right">{tc(duration(x.project))}</small>
+                </button>
+              ))}
+          </div>
+        </Modal>
+      )}
+      {modal === 'versions' && (
+        <Versions
+          p={project}
+          bank={engine.bank}
+          close={() => setModal('')}
+          save={(q) => void saveVersion(q)}
+        />
+      )}
+      {take && take.revision === revision && (
+        <Takes
+          take={take}
+          p={project}
+          bank={engine.bank}
+          close={() => setTake(undefined)}
+          apply={(a) => {
+            if (act(a, take.clip.id, take.a)) setTake(undefined)
+          }}
+        />
+      )}
+      {sample && (
+        <AssetModal
+          marks={marks.current}
+          overlay={(span) => insert(sample, 'V2', s.state.head, span)}
+          proxy={proxies.options(sample)}
+          compare={
+            sample.kind === 'video' &&
+            item &&
+            (item.lane === 'V1' || item.lane === 'V2') &&
+            !p.locks[item.lane]
+              ? (span) => {
+                  const a = range.a ?? item.start,
+                    b = range.b ?? stop(item)
+                  if (a < item.start || b > stop(item) || a >= b || b - a > span.b - span.a) {
+                    setSample(undefined)
+                    message('한 클립 안에서 후보 길이보다 짧게 I/O 구간을 설정하세요.')
+                    return
+                  }
+                  setTake({ clip: item, asset: sample, a, b, revision, cue: span.a })
+                  setSample(undefined)
+                }
+              : undefined
+          }
+          place={(m, span) => place(sample, m, span)}
+          asset={sample}
+          files={s.files}
+          close={() => setSample(undefined)}
+          add={(span) => insert(sample, undefined, undefined, span)}
+        />
+      )}
+      {modal === 'export' && (
+        <Modal
+          title="영상 내보내기"
+          close={() => {
+            if (worker.current) cancel()
+            setModal('')
+          }}
+        >
+          <div className="method output-formats">
+            {(['mp4', 'wav', 'png'] as const).map((v, i) => (
+              <button
+                key={v}
+                className={format === v ? 'current' : ''}
+                aria-pressed={format === v}
+                disabled={progress !== undefined}
+                onClick={() => setFormat(v)}
+              >
+                {['MP4 영상', 'WAV 오디오', 'PNG 현재 프레임'][i]}
+              </button>
+            ))}
+          </div>
+          <p className="output-name">{exportName}</p>
+          <div className="export-options">
+            {format !== 'png' && region && (
+              <label>
+                범위
+                <select
+                  aria-label="내보내기 범위"
+                  value={regionOnly ? 'region' : 'all'}
+                  disabled={progress !== undefined}
+                  onChange={(e) => setRegionOnly(e.target.value === 'region')}
+                >
+                  <option value="all">전체 시퀀스</option>
+                  <option value="region">I/O 선택 구간</option>
+                </select>
+              </label>
+            )}
+            {format !== 'wav' && (
+              <label>
+                해상도
+                <select
+                  aria-label="해상도"
+                  value={size}
+                  disabled={progress !== undefined}
+                  onChange={(e) => setSize(+e.target.value)}
+                >
+                  {[2160, 1080, 720].map((n) => (
+                    <option key={n} value={n}>
+                      {fitAspect(p.ratio, n).join(' × ')}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {format === 'png' ? (
+              <div>
+                현재 프레임<span>{tc(frame)}</span>
+              </div>
+            ) : (
+              <div>
+                재생 시간<span>{tc(exportFrames)} · 30 fps</span>
+              </div>
+            )}
+            {format === 'wav' ? (
+              <>
+                <div>
+                  오디오<span>PCM 24비트 · 48kHz 스테레오</span>
+                </div>
+                <div>
+                  예상 용량<span>{((44 + exportFrames * 9600) / 1e6).toFixed(2)} MB</span>
+                </div>
+              </>
+            ) : (
+              format === 'mp4' && (
+                <>
+                  <div>
+                    비디오<span>MP4 · H.264 · {size === 2160 ? '40' : size === 1080 ? '12' : '6'} Mbps</span>
+                  </div>
+                  <div>
+                    예상 용량
+                    <span>
+                      약{' '}
+                      {Math.max(
+                        0.1,
+                        ((exportFrames / 30) * ((size === 2160 ? 40 : size === 1080 ? 12 : 6) + 0.192)) / 8,
+                      ).toFixed(1)}{' '}
+                      MB
+                    </span>
+                  </div>
+                </>
+              )
+            )}
+          </div>
+          {format !== 'png' && ((format === 'mp4' && size === 2160) || exportFrames > 30 * 300) && (
+            <p className="export-hint">
+              긴 영상은 디스크에 바로 쓰면 메모리를 아낄 수 있습니다. 4K 지원 여부는 기기의 인코더에 따라
+              달라집니다.
+            </p>
+          )}
+          {progress === undefined ? (
+            <>
+              <button className="primary wide" onClick={() => render()}>
+                <Download />
+                {format.toUpperCase()}로 저장
+              </button>
+              {'showSaveFilePicker' in window && (
+                <button className="secondary wide" onClick={saveToDisk}>
+                  폴더 지정 · 디스크에 바로 쓰기
+                </button>
+              )}
+            </>
+          ) : (
+            <>
+              <progress max={1} value={progress} />
+              <button className="secondary wide" onClick={cancel}>
+                내보내기 취소 · {Math.round(progress * 100)}%
+              </button>
+            </>
+          )}
+          {toast && <p role="alert">{toast}</p>}
+        </Modal>
+      )}
+      {dropping && (
+        <div className="dropping" onDragLeave={() => setDropping(false)}>
+          <Upload size={32} />
+          파일을 놓아 편집 시작
+        </div>
+      )}
+      {(busy || toast) && !modal && <output>{busy || toast}</output>}
+    </main>
+  )
+}
+if (import.meta.env.DEV)
+  Object.assign(window, {
+    __fcStats: () => structuredClone(engine.stats),
+    __fcCache: () => ({
+      inputs: engine.bank.map.size,
+      blobs: Object.keys(engine.bank.files).length,
+      retired: engine.bank.retired.length,
+      colors: !!engine.bank.colors,
+    }),
+  })
