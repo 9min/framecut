@@ -26,6 +26,7 @@ const jobs = group.length
       'track-move',
       'zone',
       'detach',
+      'pair',
       'normalize',
       'volume',
       'duck',

@@ -9,6 +9,10 @@ export async function project(name, test, files = ['A', 'B']) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
+  page.on('console', (entry) => {
+    if (entry.type() === 'error' && /two children with the same key/.test(entry.text()))
+      errors.push(entry.text())
+  })
   page.setDefaultTimeout(6500)
   const btn = (name) => page.getByRole('button', { name, exact: true })
   const click = (name) => btn(name).click()

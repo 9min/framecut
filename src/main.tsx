@@ -293,6 +293,10 @@ function App({ s }: { s: Session }) {
       if (!keep) pause()
       setTemp(undefined)
       if ((keep && a.type === 'split') || a.type === 'detachAudio') sel = next.clips.at(-1)?.id
+      if (a.type === 'pairAudio') {
+        sel = a.mode === 'move' ? a.audioId : a.id
+        if (a.mode === 'merge') message('편집한 음량과 페이드를 영상에 합쳤습니다.')
+      }
       if (a.type === 'detachAudio') {
         const lane = next.clips.at(-1)!.lane
         message(lane + '에 소리를 분리하고 영상의 내장 소리를 껐습니다.')

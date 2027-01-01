@@ -34,6 +34,7 @@ const labels = {
   zone: '트랙별 들어내기·리플 삭제',
   match: '원본 프레임 양방향 찾기',
   detach: '연결 오디오 분리',
+  pair: '영상과 오디오 싱크·재결합',
   normalize: '피크 정규화',
   volume: '음량 키프레임',
   duck: '기준 트랙 덕킹',

@@ -263,6 +263,19 @@ try {
   await page.locator('.A1 .clip').waitFor()
   const updated = await invoke('editor_context')
   const target = updated.clips.find((c) => c.lane === 'A1')
+  const syncId = updated.clips.find((c) => c.lane === 'V1' && c.asset === target.asset && c.start === 0).id
+  const pair = await invoke('edit_preview', {
+    projectId,
+    revision: updated.revision,
+    operations: [
+      { type: 'change', id: syncId, patch: { muted: true } },
+      { type: 'pairAudio', id: syncId, audioId: target.id, mode: 'move' },
+      { type: 'pairAudio', id: syncId, audioId: target.id, mode: 'link' },
+    ],
+  })
+  assert.equal(pair.result.clips.find((c) => c.id === target.id).start, 30)
+  assert.match(pair.changes[1], /\+30프레임/)
+  assert.ok(pair.result.clips.find((c) => c.id === syncId).group)
   const duck = await invoke('editor_analyze', {
     projectId,
     revision: updated.revision,

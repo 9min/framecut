@@ -1,5 +1,5 @@
 import { checkVolume, volumeEdit, type VolumePoint, type VolumeEdit } from './volume.ts'
-import { audioTarget, type DetachEdit } from './audio-edits.ts'
+import { audioTarget, joinAudio, type DetachEdit, type PairEdit } from './audio-edits.ts'
 import { transfer, type PasteAttributes } from './attributes.ts'
 import { checkGrade, checkLooks, grading, type Look, type Grade, type GradeEdit } from './grade.ts'
 import { checkStyle, styleClips, type TitleEdit, type TitleStyle } from './titles.ts'
@@ -208,6 +208,7 @@ export const actions = {
   track: '트랙 관리',
   sync: '트랙 동기화',
   detachAudio: '오디오 분리',
+  pairAudio: '영상과 오디오 연결',
   pasteAttributes: '속성 붙여넣기',
   grade: '영상 효과',
   importLook: 'LUT 가져오기',
@@ -252,6 +253,7 @@ export type Action =
   | TrackEdit
   | SyncEdit
   | DetachEdit
+  | PairEdit
   | PasteAttributes
   | GradeEdit
   | TitleEdit
@@ -387,6 +389,8 @@ function preservesPlayback(p: Project, q: Project, a: Action) {
         after = transitionLayout(q)
       return before.length === after.length && before.every((s, i) => s === after[i])
     }
+    case 'pairAudio':
+      return a.mode === 'link'
     case 'rename':
     case 'tag':
     case 'group':
@@ -423,6 +427,9 @@ export function edit(p: Project, a: Action): Project {
     }
     case 'track':
       return validate(changeTracks(p, a))
+    case 'pairAudio':
+      q.clips = joinAudio(p, a)
+      break
     case 'detachAudio': {
       const source = find(a.id)
       const { lane, project } = audioTarget(p, source, a.lane)

@@ -3300,6 +3300,51 @@ dialog:has(.track-panel) {
   margin-left: auto;
 }
 
+.audio-pair {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 12px;
+  padding: 10px;
+  background: #17191e;
+  border: 1px solid #353840;
+  border-radius: 7px;
+  font-size: 12px;
+}
+.audio-pair > div,
+.audio-pair strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: space-between;
+}
+.audio-pair span {
+  color: var(--mint);
+  font-variant-numeric: tabular-nums;
+}
+.audio-pair span.drift {
+  color: #ffbd88;
+}
+.audio-pair button.secondary {
+  justify-content: center;
+  font-size: 12px;
+  padding: 5px 8px;
+  gap: 4px;
+  flex: auto;
+}
+.audio-pair small {
+  font-size: 11px;
+  line-height: 1.5;
+  color: #b2b8c2;
+  word-break: keep-all;
+}
+.audio-pair select {
+  max-width: 100%;
+  background: #22252c;
+  color: inherit;
+  border: 1px solid #464b53;
+  padding: 5px;
+  border-radius: 5px;
+}
 .peak-button {
   width: 100%;
   gap: 6px;

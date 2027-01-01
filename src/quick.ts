@@ -1,5 +1,6 @@
 import { isAudio as isAudioTrack } from './tracks.ts'
 import { nextLane, type Channel, type Lane } from './tracks.ts'
+import { audioPairs } from './audio-edits.ts'
 import { themes } from './titles.ts'
 import { rippleTrim } from './model.ts'
 import { type Op, plan } from './commands.ts'
@@ -105,7 +106,21 @@ export function parseCommands(
     const toLane = s.match(/^(?:선택한?\s*클립\s*)?([AV][1-8])(?:으)?로\s*이동$/i)
     const detach = s.match(/^(?:오디오|음향|소리)\s*분리(?:\s+(A[1-8]))?$/i)
     const sync = s.match(/^([AV][1-8]|T1)\s*(리플|삽입)\s*동기화\s*(켜기|끄기)$/i)
-    if (sync) {
+    const pair = s.match(/^(?:영상과\s*)?(?:오디오|소리)\s*(싱크\s*맞추기|동기화|연결|(?:다시\s*)?합치기)$/)
+    if (pair) {
+      const candidates = audioPairs(
+        q,
+        q.clips.filter((c) => ids.includes(c.id)),
+      )
+      if (candidates.length !== 1) throw Error('같은 원본의 영상과 분리된 오디오 한 쌍을 선택하세요.')
+      const { video, audio } = candidates[0]
+      op = {
+        type: 'pairAudio',
+        id: video.id,
+        audioId: audio.id,
+        mode: pair[1] === '연결' ? 'link' : pair[1].endsWith('합치기') ? 'merge' : 'move',
+      }
+    } else if (sync) {
       op = {
         type: 'sync',
         lane: sync[1].toUpperCase() as Lane,

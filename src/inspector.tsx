@@ -1,5 +1,6 @@
 import { isAudio as isAudioTrack, layout, type Channel } from './tracks.ts'
-import type { DetachEdit } from './audio-edits.ts'
+import { AudioPairPanel } from './pair-ui.tsx'
+import type { DetachEdit, PairEdit } from './audio-edits.ts'
 import { VolumeUI } from './volume-ui.tsx'
 import type { VolumeEdit } from './volume.ts'
 import { GradeUI } from './grade-ui.tsx'
@@ -46,6 +47,7 @@ type Props = {
       | VolumeEdit
       | FadeEdit
       | DetachEdit
+      | PairEdit
       | SpeedEdit
       | HoldEdit
       | TransitionEdit
@@ -281,6 +283,9 @@ export function Inspector({
                       </button>
                     )}
                   </div>
+                  {c.clock?.from !== 0 && (
+                    <AudioPairPanel key={'pair:' + c.id} p={p} first={item!} act={dispatch} />
+                  )}
                   {c.clock?.from !== 0 && (
                     <div className="audio-tools">
                       <button
