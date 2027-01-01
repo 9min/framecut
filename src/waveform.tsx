@@ -2,6 +2,7 @@ import { isAudio as isAudioTrack } from './tracks.ts'
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { type Asset, type Clip } from './model.ts'
 import { sourceTime } from './retime.ts'
+import { volumeDb } from './volume.ts'
 import { fadeLevel } from './fades.ts'
 import type { Sources } from './media.ts'
 
@@ -67,6 +68,19 @@ export const Wave = memo(function Wave({
       for (let j = from; j < to; j++) peak = Math.max(peak, peaks[j] || 0)
       const h = Math.max(1, Math.min(32, peak * 0.41 * gain * fadeLevel(c, a)))
       ctx.fillRect(i, 32 - h, Math.max(0.79, step - 1), h * 2)
+    }
+    if (c.volume && !c.muted) {
+      const y = (db: number) => 4 + ((12 - db) * 56) / 72
+      ctx.beginPath()
+      ctx.moveTo(0, y(volumeDb(c.volume, c.offset)))
+      for (const point of c.volume) {
+        if (point.frame < c.offset || point.frame >= c.offset + c.len) continue
+        ctx.lineTo(((point.frame - c.offset) * length) / c.len, y(point.db))
+      }
+      ctx.lineTo(length, y(volumeDb(c.volume, c.offset + c.len)))
+      ctx.strokeStyle = '#ffe39b'
+      ctx.lineWidth = isAudio ? 2 : 4
+      ctx.stroke()
     }
   }, [asset, c, peaks, length])
   return (

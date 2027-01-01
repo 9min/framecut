@@ -1,3 +1,4 @@
+import { scaleVolume } from './volume.ts'
 import { isAudio as isAudioTrack } from './tracks.ts'
 import { pose, type Point } from './motion.ts'
 import type { Clip, Project, Range } from './model.ts'
@@ -84,7 +85,16 @@ export function retimed(c: Clip, a: SpeedEdit): Clip {
     }
     motion = [...keys.values()].sort((a, b) => a.frame - b.frame)
   }
-  return { ...c, clock, len, offset, motion, fadeIn: fade(c.fadeIn), fadeOut: fade(c.fadeOut) }
+  return {
+    ...c,
+    clock,
+    len,
+    offset,
+    motion,
+    volume: scaleVolume(c, offset, len),
+    fadeIn: fade(c.fadeIn),
+    fadeOut: fade(c.fadeOut),
+  }
 }
 export function timing(p: Project, c: Clip, a: SpeedEdit | HoldEdit) {
   const kind = p.assets.find((x) => x.id === c.asset)?.kind
@@ -121,6 +131,7 @@ export function timing(p: Project, c: Clip, a: SpeedEdit | HoldEdit) {
       offset: 0,
       clock: { lo: f, hi: f, duration: delta, from: 0, to: 0, reverse: false },
       muted: true,
+      volume: undefined,
       fadeIn: undefined,
       fadeOut: undefined,
     })

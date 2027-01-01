@@ -3316,3 +3316,62 @@ dialog:has(.peak-panel) {
   width: 100%;
   height: 6px;
 }
+
+.volume-ui {
+  margin: 7px 0 5px;
+  font-size: 12px;
+  border-block: 1px solid #33373c;
+}
+.volume-ui summary {
+  padding: 10px 0;
+  cursor: pointer;
+  color: #d4dae4;
+}
+.volume-ui summary span {
+  float: right;
+  color: var(--mint);
+  font-size: 11px;
+}
+.volume-ui > svg {
+  display: block;
+  width: 100%;
+  height: 90px;
+  cursor: crosshair;
+  touch-action: none;
+  border-radius: 6px;
+  background: #111418;
+  border: 1px solid #30343b;
+}
+.volume-ui circle {
+  cursor: grab;
+}
+.volume-ui circle:hover {
+  stroke: white;
+  stroke-width: 2px;
+}
+.volume-ui .property fieldset {
+  flex: 1;
+  min-width: 0;
+}
+.volume-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-bottom: 6px;
+}
+.volume-bar time {
+  margin-right: auto;
+  font-size: 11px;
+  color: #aeb5c1;
+  font-variant-numeric: tabular-nums;
+}
+.volume-bar .active svg {
+  fill: currentColor;
+}
+.volume-ui small {
+  display: block;
+  color: #9ba4b0;
+  font-size: 11px;
+  line-height: 1.5;
+  margin: 2px 0 10px;
+}

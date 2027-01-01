@@ -1,3 +1,4 @@
+import { volumeDb } from './volume.ts'
 import type { Clip, Range } from './model.ts'
 export type FadeEdit = { type: 'fade'; id: string; side: 'in' | 'out'; frames: number }
 
@@ -22,7 +23,7 @@ export function fadeLevel(c: Clip, sourceFrame: number) {
   let amp = 1
   if (i && sourceFrame < i.b) amp = Math.max(0, (sourceFrame - i.a) / (i.b - i.a))
   if (o && sourceFrame > o.a) amp *= Math.max(0, (o.b - sourceFrame) / (o.b - o.a))
-  return amp
+  return c.volume ? amp * 10 ** (volumeDb(c.volume, sourceFrame) / 20) : amp
 }
 export function visibleFade(c: Clip, side: 'in' | 'out') {
   const f = side === 'in' ? c.fadeIn : c.fadeOut

@@ -1,5 +1,7 @@
 import { isAudio as isAudioTrack, layout, type Channel } from './tracks.ts'
 import type { DetachEdit } from './audio-edits.ts'
+import { VolumeUI } from './volume-ui.tsx'
+import type { VolumeEdit } from './volume.ts'
 import { GradeUI } from './grade-ui.tsx'
 import type { GradeEdit } from './grade.ts'
 import { Titles } from './titles-ui.tsx'
@@ -38,7 +40,16 @@ type Props = {
   pasteAttributes: () => void
   head: number
   dispatch: (
-    a: MotionEdit | FadeEdit | DetachEdit | SpeedEdit | HoldEdit | TransitionEdit | TitleEdit | GradeEdit,
+    a:
+      | MotionEdit
+      | VolumeEdit
+      | FadeEdit
+      | DetachEdit
+      | SpeedEdit
+      | HoldEdit
+      | TransitionEdit
+      | TitleEdit
+      | GradeEdit,
   ) => void
   seek: (n: number) => void
   adjust: (mode: 'slip' | 'slide' | 'roll', delta: number) => void
@@ -227,7 +238,13 @@ export function Inspector({
           )}
           {src?.hasSound && (
             <section>
-              {header('오디오', AudioLines, { muted: false, gain: 0, fadeIn: undefined, fadeOut: undefined })}
+              {header('오디오', AudioLines, {
+                muted: false,
+                gain: 0,
+                volume: undefined,
+                fadeIn: undefined,
+                fadeOut: undefined,
+              })}
               {!fold.includes('오디오') && (
                 <>
                   {slider('gain', '음량', -60, 12, 'dB', 0)}
@@ -265,6 +282,9 @@ export function Inspector({
                       <AudioLines size={14} />
                       피크 정규화
                     </button>
+                  )}
+                  {c.clock?.from !== 0 && (
+                    <VolumeUI key={c.id} c={c} head={head} seek={seek} dispatch={dispatch} />
                   )}
                   {(['in', 'out'] as const).map((side) => {
                     const name = side === 'in' ? '페이드 인' : '페이드 아웃'

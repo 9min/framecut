@@ -31,6 +31,7 @@ const labels = {
   'track-move': '수직 이동·시각 유지',
   detach: '연결 오디오 분리',
   normalize: '피크 정규화',
+  volume: '음량 키프레임',
   attributes: '속성 붙여넣기',
   source: '원본 구간과 리플 트림',
   retime: '속도·역재생·정지',

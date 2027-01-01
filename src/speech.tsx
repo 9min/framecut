@@ -45,6 +45,7 @@ export function Speech({ s, close, seek }: { s: Session; close: () => void; seek
           ...input,
           muted: false,
           gain: 0,
+          volume: undefined,
           fadeIn: undefined,
           fadeOut: undefined,
           exit: undefined,

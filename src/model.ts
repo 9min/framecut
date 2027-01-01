@@ -1,3 +1,4 @@
+import { checkVolume, volumeEdit, type VolumePoint, type VolumeEdit } from './volume.ts'
 import { audioTarget, type DetachEdit } from './audio-edits.ts'
 import { transfer, type PasteAttributes } from './attributes.ts'
 import { checkGrade, checkLooks, grading, type Look, type Grade, type GradeEdit } from './grade.ts'
@@ -45,6 +46,7 @@ export type Clip = {
   disabled?: boolean
   color?: 'mint' | 'blue' | 'pink' | 'orange' | 'purple'
   motion?: Point[]
+  volume?: VolumePoint[]
   fadeIn?: Range
   fadeOut?: Range
   asset: string
@@ -219,6 +221,7 @@ export const actions = {
   cutAll: '동시 분할',
   tag: '클립 색상',
   fade: '오디오 페이드',
+  volume: '음량 키프레임',
   keyframe: '키프레임 설정',
   removeKey: '키프레임 삭제',
   resetMotion: '모션 초기화',
@@ -251,6 +254,7 @@ export type Action =
   | SpeedEdit
   | HoldEdit
   | BatchEdit
+  | VolumeEdit
   | FadeEdit
   | MotionEdit
   | { type: 'take'; id: string; asset: string; a: number; b: number; offset: number }
@@ -306,6 +310,12 @@ export function validate(p: Project) {
     checkStyle(c)
     validateExit(c)
     checkMotion(c)
+    checkVolume(c.volume)
+    if (c.volume)
+      guard(
+        assets.get(c.asset)?.hasSound && c.clock?.from !== 0,
+        '소리가 있는 클립에만 음량 키프레임을 설정할 수 있습니다.',
+      )
     checkFade(c.fadeIn)
     checkFade(c.fadeOut)
     if (c.lane !== 'T1') {
@@ -410,6 +420,7 @@ export function edit(p: Project, a: Action): Project {
         clock,
         muted,
         gain,
+        volume: source.volume,
         fadeIn,
         fadeOut,
         color,
@@ -455,6 +466,15 @@ export function edit(p: Project, a: Action): Project {
     case 'enabled':
       q.clips = batch(p, a)
       break
+    case 'volume': {
+      const c = find(a.id)
+      guard(
+        p.assets.find((src) => src.id === c.asset)?.hasSound && c.clock?.from !== 0,
+        '음향이 있는 클립을 선택하세요.',
+      )
+      update(c, { volume: volumeEdit(c, a) })
+      break
+    }
     case 'fade': {
       const c = find(a.id)
       guard(p.assets.find((src) => src.id === c.asset)?.hasSound, '음향이 있는 클립을 선택하세요.')

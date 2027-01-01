@@ -67,9 +67,20 @@ try {
   assert.equal((await invoke('editor_context')).revision, revision)
   const audio = await invoke('edit_preview', {
     ...scope,
-    operations: [{ type: 'detachAudio', id: ctx.clips[0].id }],
+    operations: [
+      {
+        type: 'volume',
+        id: ctx.clips[0].id,
+        points: [
+          { frame: 0, db: 0 },
+          { frame: 30, db: -6 },
+        ],
+      },
+      { type: 'detachAudio', id: ctx.clips[0].id },
+    ],
   })
   assert.equal(audio.result.clips[0].muted, true)
+  assert.equal(audio.result.clips.at(-1).volume[1].db, -6)
   assert.equal(audio.result.clips.at(-1).lane, 'A1')
   assert.equal(audio.result.clips.at(-1).asset, ctx.clips[0].asset)
   const rows = await invoke('edit_preview', {

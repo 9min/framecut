@@ -25,6 +25,7 @@ const jobs = group.length
       'track-move',
       'detach',
       'normalize',
+      'volume',
       'attributes',
       'source',
       'retime',

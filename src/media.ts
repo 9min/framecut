@@ -434,7 +434,8 @@ export async function* mix(p: Project, bank: Bank, from: number, end = duration(
               for (let i = lo; i < hi; i++) {
                 const pos = ((i - begin) * a.sampleRate) / SR,
                   j = Math.min(arr.length - 1, Math.floor(pos))
-                const level = c.fadeIn || c.fadeOut ? fadeLevel(c, i / SPF - c.start + c.offset) : 1
+                const level =
+                  c.volume || c.fadeIn || c.fadeOut ? fadeLevel(c, i / SPF - c.start + c.offset) : 1
                 samples[(i - f * SPF) * 2 + ch] +=
                   gain[ch] * level * (arr[j] + (arr[Math.min(arr.length - 1, j + 1)] - arr[j]) * (pos - j))
               }

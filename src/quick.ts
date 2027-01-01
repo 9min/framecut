@@ -31,7 +31,7 @@ export async function silences(
     ...p,
     muted: {},
     mixer: undefined,
-    clips: [{ ...c, muted: false, gain: 0, fadeIn: undefined, fadeOut: undefined }],
+    clips: [{ ...c, muted: false, gain: 0, volume: undefined, fadeIn: undefined, fadeOut: undefined }],
   }
   const ranges: Op[] = []
   let f = c.start,
@@ -75,6 +75,9 @@ export function parseCommands(
     let op: Op
     const span = s.match(/^([\d.]+)\s*초?\s*(?:에서|부터|~|–|-)\s*([\d.]+)\s*초?(?:까지)?\s*(.*)$/)
     const cut = s.match(/^([\d.]+)\s*초(?:에|에서)?\s*(분할|자르기|마커)(?:\s*추가)?$/)
+    const level = s.match(
+      /^(?:([\d.]+)\s*초(?:에)?\s*)?(?:음량|볼륨)\s*키(?:프레임)?\s*(삭제|초기화|[-+−]?\d+(?:\.\d+)?)\s*(?:dB)?$/i,
+    )
     const fade = s.match(/^페이드\s*(인|아웃)\s*([\d.]+)\s*초$/)
     const motion = s.match(
       /^([\d.]+)\s*초(?:에|에서)?\s*(?:키프레임\s*)?(크기|회전|불투명도)\s*([+-]?[\d.]+)\s*(?:%|°|도)?$/,
@@ -138,7 +141,7 @@ export function parseCommands(
             : effects[2] === '색상'
               ? ['color']
               : effects[2] === '음향'
-                ? ['audio', 'fades']
+                ? ['audio', 'volume', 'fades']
                 : ['grade'],
       }
     } else if (custom || /^(크로마 키 (켜기|끄기)|타원 마스크|마스크 해제)$/.test(s)) {
@@ -230,6 +233,22 @@ export function parseCommands(
         const c = selected && at(selected, f) ? selected : q.clips.find((x) => x.lane === 'V1' && at(x, f))
         if (!c) throw Error('분할할 위치에 영상이 없습니다.')
         op = { type: 'split', id: c.id, frame: f }
+      }
+    } else if (level) {
+      if (!selected || ids.length !== 1) throw Error('음량을 조절할 클립 하나를 선택하세요.')
+      const reset = level[2] === '초기화'
+      op = {
+        type: 'volume',
+        id: selected.id,
+        replace: reset,
+        points: reset
+          ? []
+          : [
+              {
+                frame: level[1] ? frame(level[1]) : head,
+                db: level[2] === '삭제' ? null : Number(level[2].replace('−', '-')),
+              },
+            ],
       }
     } else if (fade) {
       if (!selected) throw Error('음향이 있는 클립을 선택하세요.')

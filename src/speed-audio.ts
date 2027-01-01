@@ -47,7 +47,7 @@ export async function timedAudio(
     const t = a + i / SPF
     const x = Math.max(0, sourceTime(c, t) * SPF - begin - (reverse ? 1 : 0)),
       j = Math.floor(x)
-    const level = c.fadeIn || c.fadeOut ? fadeLevel(c, t) : 1
+    const level = c.volume || c.fadeIn || c.fadeOut ? fadeLevel(c, t) : 1
     for (let ch = 0; ch < 2; ch++) {
       const v = pcm[j * 2 + ch]
       out[((first - from) * SPF + i) * 2 + ch] +=

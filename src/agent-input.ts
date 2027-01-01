@@ -76,6 +76,7 @@ export const agentInput = z.strictObject({
           .optional(),
         asset: z.string(),
         gain: scalar,
+        volume: z.array(z.object({ frame: scalar, db: scalar })).optional(),
         text: z.string(),
         size: scalar,
         muted: z.boolean(),
