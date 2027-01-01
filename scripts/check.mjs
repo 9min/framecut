@@ -105,6 +105,7 @@ const jobs = group.length
       'preview-color',
       'mosaic',
       'track-mask',
+      'track-polygon',
       'soft-mask',
       'polygon',
       'adjustment',

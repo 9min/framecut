@@ -33,12 +33,19 @@ const rounded = (box: MaskRegion) => ({
   width: round(box.width),
   height: round(box.height),
 })
-const shapeName = { none: '사각형', round: '둥근 사각형', ellipse: '타원' }
+const shapeName = { none: '사각형', round: '둥근 사각형', ellipse: '타원', polygon: '다각형 유지' }
 type Point = { x: number; y: number }
 type Grab = { origin: Point; region: MaskRegion; mode: 'move' | 'draw' | 'size'; id: number }
 
 function startingBox(c: Clip, f: number) {
   const q = maskRegion(c, f)
+  if (c.grade?.polygon)
+    return {
+      x: clamp(q.x, 0, 100),
+      y: clamp(q.y, 0, 100),
+      width: clamp(q.width, 2, 100),
+      height: clamp(q.height, 2, 100),
+    }
   if (
     q.width > 80 ||
     q.height > 80 ||
@@ -72,7 +79,7 @@ function Editor({ p, layer: c, files, head, input, apply }: Props & { input: Pro
   const last = stop(c) - 1
   const [f, seek] = useState(() => clamp(head, c.start, last))
   const [box, setBox] = useState(() => startingBox(c, f))
-  const [shape, setShape] = useState<Shape>(c.grade?.matte ?? 'ellipse')
+  const [shape, setShape] = useState<Shape>(c.grade?.polygon ? 'polygon' : (c.grade?.matte ?? 'ellipse'))
   const existing = c.grade?.pixelSize
   const neutral =
     !hasTone(c) && !c.grade?.look && c.saturation === 100 && c.brightness === 100 && c.contrast === 100
@@ -90,7 +97,7 @@ function Editor({ p, layer: c, files, head, input, apply }: Props & { input: Pro
   const request = useRef<AbortController | undefined>(undefined)
   const [w, h] = fitAspect(p.ratio, 540)
   const working = progress !== undefined
-  const replace = maskReplacement(c)
+  const replace = maskReplacement(c, shape)
   const allowed = !replace || agree
   const path: MaskPath = useMemo(
     () => ({
@@ -147,6 +154,10 @@ function Editor({ p, layer: c, files, head, input, apply }: Props & { input: Pro
       return
     }
     const points = path.points.filter((p) => p.frame !== f)
+    if (points.length >= 2000) {
+      setError('경로에 키가 2,000개 있습니다. 기존 키를 수정하세요.')
+      return
+    }
     points.push({ x: area.x, y: area.y, frame: f })
     points.sort((a, b) => a.frame - b.frame)
     // Keep at most 100 corrections in this dialog, even on long paths.
@@ -280,6 +291,14 @@ function Editor({ p, layer: c, files, head, input, apply }: Props & { input: Pro
                       height: display.height + '%',
                     }}
                   >
+                    {shape === 'polygon' && (
+                      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                        <polygon
+                          vectorEffect="non-scaling-stroke"
+                          points={temporary.grade?.polygon?.map((v) => v.x + ',' + v.y).join(' ')}
+                        />
+                      </svg>
+                    )}
                     <b />
                     {!result && <span data-handle="size" />}
                   </div>
@@ -356,8 +375,12 @@ function Editor({ p, layer: c, files, head, input, apply }: Props & { input: Pro
               <select
                 aria-label="추적 모양"
                 value={shape}
-                onChange={(e) => setShape(e.target.value as Shape)}
+                onChange={(e) => {
+                  setShape(e.target.value as Shape)
+                  setAgree(false)
+                }}
               >
+                {c.grade?.polygon && <option value="polygon">다각형 유지</option>}
                 {(['ellipse', 'round', 'none'] as const).map((v) => (
                   <option key={v} value={v}>
                     {shapeName[v]}
@@ -414,10 +437,13 @@ function Editor({ p, layer: c, files, head, input, apply }: Props & { input: Pro
                 />
               </div>
             )}
+            {shape === 'polygon' && (
+              <p>윤곽 안의 무늬를 기준으로 위치를 추적합니다. 크기와 회전은 고정됩니다.</p>
+            )}
             {replace && (
               <label className="mask-replace">
                 <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
-                기존 모션 키·회전·크기{c.grade?.polygon ? '·다각형 영역' : ''} 교체
+                기존 모션 키·회전·크기{c.grade?.polygon && shape !== 'polygon' ? '·다각형 영역' : ''} 교체
               </label>
             )}
           </fieldset>

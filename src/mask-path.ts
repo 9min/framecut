@@ -1,10 +1,11 @@
 import type { Clip, Project } from './model.ts'
 import { layout, isVideo } from './tracks.ts'
+import { outlineBox } from './track-outline.ts'
 import { pose } from './motion.ts'
 
 type Center = { x: number; y: number }
 export type MaskRegion = Center & { width: number; height: number }
-export type Shape = 'ellipse' | 'round' | 'none'
+export type Shape = 'ellipse' | 'round' | 'none' | 'polygon'
 export type MaskPath = {
   type: 'maskPath'
   id: string
@@ -52,6 +53,17 @@ export function maskRegion(c: Clip, frame: number): MaskRegion {
     top = r?.top ?? 0,
     right = r?.right ?? 0,
     bottom = r?.bottom ?? 0
+  if (c.grade?.polygon) {
+    const box = outlineBox(c.grade.polygon)
+    const scaleX = ((100 - left - right) * a.scale) / 10000
+    const scaleY = ((100 - top - bottom) * a.scale) / 10000
+    return {
+      x: 50 + a.x + ((left - 50) * a.scale) / 100 + (box.left + box.width / 2) * scaleX,
+      y: 50 + a.y + ((top - 50) * a.scale) / 100 + (box.top + box.height / 2) * scaleY,
+      width: box.width * scaleX,
+      height: box.height * scaleY,
+    }
+  }
   return {
     x: 50 + a.x + ((left - right) * a.scale) / 200,
     y: 50 + a.y + ((top - bottom) * a.scale) / 200,
@@ -59,17 +71,17 @@ export function maskRegion(c: Clip, frame: number): MaskRegion {
     height: ((100 - top - bottom) * a.scale) / 100,
   }
 }
-export function maskReplacement(c: Clip) {
-  return !!c.grade?.polygon || !!c.motion?.length || c.angle !== 0 || c.scale !== 100
+export function maskReplacement(c: Clip, shape?: Shape) {
+  return (!!c.grade?.polygon && shape !== 'polygon') || !!c.motion?.length || c.angle !== 0 || c.scale !== 100
 }
 
 export function applyPath(c: Clip, a: MaskPath): Partial<Clip> {
   if (!c.adjustment) throw Error('마스크 경로는 조정 레이어에서 사용하세요.')
-  if (maskReplacement(c) && !a.replace)
+  if (maskReplacement(c, a.shape) && !a.replace)
     throw Error('기존 모션과 회전·크기, 다각형 영역을 교체할지 확인하세요.')
   if (
     ![a.width, a.height].every((v) => v >= 2 && v <= 100) ||
-    !['ellipse', 'round', 'none'].includes(a.shape) ||
+    !['ellipse', 'round', 'none', 'polygon'].includes(a.shape) ||
     !a.points.length ||
     a.points.length > 2000
   )
@@ -79,8 +91,8 @@ export function applyPath(c: Clip, a: MaskPath): Partial<Clip> {
   const grade = {
     ...c.grade,
     ...(a.pixelSize !== undefined ? { pixelSize: a.pixelSize } : {}),
-    matte: a.shape,
-    polygon: undefined,
+    matte: a.shape === 'polygon' ? undefined : a.shape,
+    polygon: a.shape === 'polygon' ? outlineBox(c.grade?.polygon).shape : undefined,
     crop: { left: padX, right: padX, top: padY, bottom: padY },
   }
   let previous = c.start - 1

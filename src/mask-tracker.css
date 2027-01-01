@@ -246,3 +246,14 @@ dialog:has(.mask-editor) > section {
     width: 61px;
   }
 }
+.mask-rect.polygon {
+  outline: 1px dashed #bcded988;
+}
+.mask-rect.polygon polygon {
+  fill: #52dfbd1f;
+  stroke: var(--mint);
+  stroke-width: 2;
+}
+.mask-rect.polygon svg {
+  overflow: visible;
+}

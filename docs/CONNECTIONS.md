@@ -228,7 +228,7 @@ claude mcp add --transport stdio framecut -- "$(command -v node)" "$PWD/scripts/
 }
 ```
 
-결과의 `tracking`에는 기준 프레임, 검사한 프레임 수, 키 수, 최저 상관도와 해당 프레임이 있습니다. `operations`의 `maskPath`는 중심 좌표를 담은 `points`로 위치 키를 만듭니다. `shape`는 `ellipse`, `round`, `none`(각진 사각형) 중 하나입니다. 필요하면 `pixelSize`를 추가한 뒤 `edit_preview`를 다시 요청하세요. 기존 키프레임·회전·크기를 교체하려면 `replace: true`가 필요합니다. 사용자가 확인한 뒤 `edit_apply`를 승인합니다.
+결과의 `tracking`에는 기준 프레임, 검사한 프레임 수, 키 수, 최저 상관도와 해당 프레임이 있습니다. `operations`의 `maskPath`는 중심 좌표를 담은 `points`로 위치 키를 만듭니다. `shape`는 `ellipse`, `round`, `none`(각진 사각형), `polygon` 중 하나입니다. 조정 레이어에 다각형이 있으면 `{"type":"trackMask","frame":60}`만 보내도 해당 윤곽을 사용합니다. `polygon`은 기존 점들의 상대 위치를 유지하고 안의 무늬를 따라갑니다. 다각형을 다른 도형으로 교체할 때는 `replace: true`가 필요합니다. 필요하면 `pixelSize`를 추가한 뒤 `edit_preview`를 다시 요청하세요. 기존 키프레임·회전·크기를 교체하려면 `replace: true`가 필요합니다. 사용자가 확인한 뒤 `edit_apply`를 승인합니다.
 
 ### 렌더 대기열
 

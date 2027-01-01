@@ -228,13 +228,14 @@ export function analyze(
   if (request.type === 'trackMask') {
     const target = clips[0]
     const source = maskSource(p, target)
-    if (maskReplacement(target) && !request.replace)
-      throw Error('기존 모션이 있습니다. 마스크 추적 창에서 교체할지 확인하세요.')
+    const shape = request.shape ?? (target.grade?.polygon ? 'polygon' : (target.grade?.matte ?? 'none'))
+    if (shape === 'polygon' && !target.grade?.polygon) throw Error('먼저 다각형 마스크를 그리세요.')
+    if (maskReplacement(target, shape) && !request.replace)
+      throw Error('기존 모션·회전·크기 또는 다각형을 교체할지 마스크 추적 창에서 확인하세요.')
     const ids = mediaIds(source)
     const src = Object.fromEntries(Object.entries(files).filter(([key]) => ids.has(key)))
     const anchor = request.frame ?? target.start
     const region = request.region ?? maskRegion(target, anchor)
-    const shape = request.shape ?? target.grade?.matte ?? 'none'
     return runAnalysis<AnalysisResult>(
       source,
       src,

@@ -1,3 +1,5 @@
+import type { Vertex } from './polygon.ts'
+import { outlineBox, insideOutline } from './track-outline.ts'
 import type { MaskRegion, MaskPath, TrackingResult, Shape } from './mask-path.ts'
 import type { Clip } from './model.ts'
 
@@ -11,12 +13,20 @@ type Target = {
   cx: number
   cy: number
   radius: number
+  rx: number
+  ry: number
 }
 
 // Match a fixed reference in a small velocity-predicted window. Normalized
 // correlation is insensitive to a uniform exposure change. Never extrapolate
 // through a cut or a lost target.
-export function reference(picture: Uint8Array, width: number, height: number, box: MaskRegion): Target {
+export function reference(
+  picture: Uint8Array,
+  width: number,
+  height: number,
+  box: MaskRegion,
+  outline?: Vertex[],
+): Target {
   const cx = Math.round((box.x * width) / 100),
     cy = Math.round((box.y * height) / 100)
   const rx = Math.round((box.width * width) / 205),
@@ -35,8 +45,28 @@ export function reference(picture: Uint8Array, width: number, height: number, bo
       '화면 안쪽에서 무늬가 뚜렷한 부분만 둘러싸세요. 가로와 세로는 각각 화면의 80% 이내여야 합니다.',
     )
   const indices = []
+  let solid = !outline
+  const dx = 10000 / (box.width * width),
+    dy = 10000 / (box.height * height)
   for (let j = -ry; j <= ry; j += Math.ceil(ry / 14))
-    for (let i = -rx; i <= rx; i += Math.ceil(rx / 14)) indices.push(j * width + i)
+    for (let i = -rx; i <= rx; i += Math.ceil(rx / 14)) {
+      if (outline) {
+        const x = 50 + i * dx,
+          y = 50 + j * dy
+        if (!insideOutline(outline, x, y)) continue
+        // A thin diagonal can intersect a whole row of lattice points yet
+        // contain no usable pixel footprint.
+        if (!solid)
+          solid =
+            insideOutline(outline, x - dx / 2, y) &&
+            insideOutline(outline, x + dx / 2, y) &&
+            insideOutline(outline, x, y - dy / 2) &&
+            insideOutline(outline, x, y + dy / 2)
+      }
+      indices.push(j * width + i)
+    }
+  if (!solid || indices.length < 16)
+    throw Error('다각형 안에 비교 가능한 점이 부족합니다. 영역을 넓혀 주세요.')
   const offsets = Int32Array.from(indices)
   const pixels = Float32Array.from(indices, (i) => picture[cy * width + cx + i])
   const mean = pixels.reduce((sum, v) => sum + v, 0) / pixels.length
@@ -51,6 +81,8 @@ export function reference(picture: Uint8Array, width: number, height: number, bo
   for (let i = 0; i < pixels.length; i++) pixels[i] *= scale
   return {
     offsets,
+    rx,
+    ry,
     pixels,
     width,
     height,
@@ -76,10 +108,7 @@ function correlate(target: Target, frame: Uint8Array, x: number, y: number) {
 }
 
 export function follower(target: Target) {
-  const { width, height, cx, cy, radius, offsets } = target
-  const start = offsets[0]
-  const left = -start % width,
-    top = Math.floor(-start / width)
+  const { width, height, cx, cy, radius, rx: left, ry: top } = target
   let x = cx,
     y = cy,
     dx = 0,
@@ -185,7 +214,13 @@ export async function trackRegion(
     next: ReturnType<typeof follower> | undefined
   for await (const image of read(anchor, end)) {
     if (!target) {
-      target = reference(image, width, height, box)
+      target = reference(
+        image,
+        width,
+        height,
+        box,
+        shape === 'polygon' ? outlineBox(c.grade?.polygon).shape : undefined,
+      )
       next = follower(target)
       put({ x: target.cx, y: target.cy, score: 1, frame: n }, n)
     } else put(next!(image, n), n)
