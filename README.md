@@ -110,6 +110,8 @@ React와 TypeScript, Vite를 사용합니다. 미디어 입출력은 Mediabunny�
 | `RUN=local npm run bench:preview` | 정적 웹 빌드에 같은 60초 프로젝트를 복원하고 재생 상태 창에서 세 번의 측정값 확인 |
 | `RUN=local npm run report` | 재생·편집 계측과 음높이·음량 조정 전후를 직접 비교할 `.loop/evidence/local/performance.html` 생성 |
 
+[1080p 두 트랙 재생 기록](docs/PERFORMANCE.md#렌더-대기열-도입-후-60초-재생)에는 정적 빌드에서 60초씩 세 번 재생한 결과와 탐색 지연, 개발판의 재생 중 클립 선택 시간이 있습니다.
+
 전체 검사에는 Google Chrome, FFmpeg와 ffprobe가 필요합니다. [검증 절차](docs/TESTING.md)에 한국어 음성 시험과 ZIP 검수 방법을 정리했습니다. 정적 파일만 배포할 경우 음성 인식 서버와 AI 연결 프로세스는 별도로 실행해야 합니다.
 
 [검증된 범위](.loop/STATE.md) · [남은 작업](.loop/BACKLOG.md) · [개선 기록](.loop/LEARNINGS.md) · [제작자 검수지](docs/CREATOR_REVIEW.md) · [개발 시작 안내](START.md)
