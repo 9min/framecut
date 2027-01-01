@@ -1,4 +1,4 @@
-import { type ReactNode, useLayoutEffect, useRef, useState } from 'react'
+import { type ReactNode, useMemo, useLayoutEffect, useRef, useState } from 'react'
 import { X, type LucideIcon } from 'lucide-react'
 import { clamp } from './model.ts'
 export function Icon({
@@ -22,6 +22,7 @@ export function Icon({
   className?: string
   size?: number
 }) {
+  const glyph = useMemo(() => <I size={size} />, [I, size])
   return (
     <button
       type="button"
@@ -32,7 +33,7 @@ export function Icon({
       className={'icon ' + className + (active ? ' active' : '')}
       onClick={onClick}
     >
-      <I size={size} />
+      {glyph}
       {children}
     </button>
   )

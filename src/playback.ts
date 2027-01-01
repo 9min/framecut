@@ -1,4 +1,5 @@
 import { type Project, type Range, FPS, duration, samePlayback, stop } from './model.ts'
+import { pacedFrame } from './paced-frame.ts'
 import { position, handoff } from './repeat.ts'
 import { PlayQueue, type Meter } from './play-queue.ts'
 import { Bank, frames, type Frame } from './media.ts'
@@ -256,7 +257,8 @@ export class Monitor {
         }
         return live()
       }
-      const tick = () => {
+      let previousDisplay: number | undefined
+      const tick = (animation = performance.now()) => {
         if (!live()) return
         const now = performance.now(),
           clock = ac.currentTime
@@ -293,6 +295,9 @@ export class Monitor {
           this.onEnd()
           return
         }
+        if (!armed && !fading && !loop && previousDisplay !== undefined && ac.state === 'running') {
+          target = pacedFrame((clock - epoch) * FPS, last, animation - previousDisplay, active.end)
+        }
         if (target > last) {
           const q = active.pictures
           while (q.length > 1 && q[1].index <= target) q.shift()!.close()
@@ -306,6 +311,7 @@ export class Monitor {
               if (stats.frames.length < 18000) stats.frames.push(now - prev)
             }
             prev = now
+            previousDisplay = animation
             const timeline = position(last, loop)
             stats.cycles = completed + (loop ? Math.floor((last - loop.a) / (loop.b - loop.a)) : 0)
             this.draw(frame, timeline)

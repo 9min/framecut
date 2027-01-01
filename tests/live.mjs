@@ -68,9 +68,14 @@ try {
     if (!(await pause.count())) break
   }
   const report = await page.evaluate(() => {
-    const { drawn, missed, underruns, maxGap, starved } = window.__fcStats()
+    const { drawn, missed, underruns, maxGap, starved, frames } = window.__fcStats()
+    const gaps = frames.toSorted((a, b) => a - b)
+    const interval = (q) => gaps[Math.ceil(gaps.length * q) - 1]
     return {
       count: window.pressSamples.length,
+      frameP95: interval(0.95),
+      frameP99: interval(0.99),
+      over50: gaps.filter((gap) => gap > 50).length,
       starved,
       commitP95: window.selectionCommits.toSorted((a, b) => a - b)[94],
       slowPaints: window.slowPaints,

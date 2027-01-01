@@ -1,3 +1,4 @@
+import { InspectorSection } from './inspector-section.tsx'
 import { useRef, useState } from 'react'
 import { ChevronDown, Palette, Upload, RotateCcw } from 'lucide-react'
 import { parseCube, type Grade, type GradeEdit } from './grade.ts'
@@ -28,149 +29,157 @@ export function GradeUI({ p, c, dispatch }: { p: Project; c: Clip; dispatch: (a:
     }
   }
   return (
-    <details className="edit-tool grades">
-      <summary>
-        <Palette size={16} />
-        {c.adjustment ? '색상 LUT · 마스크' : '색상 LUT · 키 · 마스크'}
-        <span>{active.length ? active.length + '개' : '없음'}</span>
-        <ChevronDown size={14} />
-      </summary>
-      <div>
-        <input
-          type="file"
-          hidden
-          accept=".cube"
-          aria-label="LUT 파일"
-          ref={file}
-          onChange={(e) => {
-            const f = e.target.files?.[0]
-            e.target.value = ''
-            if (f) void add(f)
-          }}
-        />
-        <div className="property">
-          <select
-            aria-label="색상 LUT"
-            value={g.look || ''}
-            onChange={(e) => patch({ look: e.target.value || null })}
-          >
-            <option value="">LUT 없음</option>
-            {p.looks?.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.name}
-              </option>
-            ))}
-          </select>
-          <button className="secondary" onClick={() => file.current?.click()}>
-            <Upload size={12} />
-            .cube
-          </button>
-        </div>
-        {error && (
-          <p className="warning" role="alert">
-            {error}
-          </p>
-        )}
-        {g.look && (
-          <div className="property">
-            <span>강도</span>
-            <NumberBox
-              label="LUT 강도"
-              min={0}
-              max={100}
-              value={g.amount ?? 100}
-              change={(amount) => patch({ amount })}
-              unit="%"
+    <InspectorSection
+      className="edit-tool grades"
+      heading={
+        <>
+          <Palette size={16} />
+          {c.adjustment ? '색상 LUT · 마스크' : '색상 LUT · 키 · 마스크'}
+          <span>{active.length ? active.length + '개' : '없음'}</span>
+          <ChevronDown size={14} />
+        </>
+      }
+    >
+      {() => (
+        <>
+          <div>
+            <input
+              type="file"
+              hidden
+              accept=".cube"
+              aria-label="LUT 파일"
+              ref={file}
+              onChange={(e) => {
+                const f = e.target.files?.[0]
+                e.target.value = ''
+                if (f) void add(f)
+              }}
             />
-          </div>
-        )}
-        <small>SDR · 3D LUT 2~65 · RGB 0~1</small>
-        {!c.adjustment && (
-          <>
             <div className="property">
-              <label>
-                <input
-                  type="checkbox"
-                  aria-label="크로마 키"
-                  checked={!!k}
-                  onChange={() =>
-                    patch({ chroma: k ? null : { color: '#00ff00', tolerance: 25, softness: 10 } })
-                  }
-                />
-                크로마 키
-              </label>
-              {k && (
-                <input
-                  key={k.color}
-                  aria-label="제거 색상"
-                  type="color"
-                  defaultValue={k.color}
-                  onChange={(e) => patch({ chroma: { ...k, color: e.target.value } })}
-                />
-              )}
+              <select
+                aria-label="색상 LUT"
+                value={g.look || ''}
+                onChange={(e) => patch({ look: e.target.value || null })}
+              >
+                <option value="">LUT 없음</option>
+                {p.looks?.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.name}
+                  </option>
+                ))}
+              </select>
+              <button className="secondary" onClick={() => file.current?.click()}>
+                <Upload size={12} />
+                .cube
+              </button>
             </div>
-            {k && (
+            {error && (
+              <p className="warning" role="alert">
+                {error}
+              </p>
+            )}
+            {g.look && (
               <div className="property">
+                <span>강도</span>
                 <NumberBox
-                  prefix="범위"
-                  label="키 범위"
+                  label="LUT 강도"
                   min={0}
                   max={100}
-                  value={k.tolerance}
-                  change={(tolerance) => patch({ chroma: { ...k, tolerance } })}
-                />
-                <NumberBox
-                  prefix="경계"
-                  label="키 경계"
-                  min={0}
-                  max={100}
-                  value={k.softness}
-                  change={(softness) => patch({ chroma: { ...k, softness } })}
+                  value={g.amount ?? 100}
+                  change={(amount) => patch({ amount })}
+                  unit="%"
                 />
               </div>
             )}
-          </>
-        )}
-        <div className="property">
-          <span>마스크</span>
-          <select
-            aria-label="마스크 모양"
-            value={g.matte ?? 'none'}
-            onChange={(e) => patch({ matte: e.target.value as Grade['matte'] })}
-          >
-            <option value="none">없음</option>
-            <option value="ellipse">타원</option>
-            <option value="round">둥근 사각형</option>
-          </select>
-        </div>
-        <div className="property">
-          <span>자르기</span>
-          <Icon icon={RotateCcw} label="자르기 초기화" onClick={() => patch({ crop: null })} />
-        </div>
-        <div className="grade-crop">
-          {(['left', 'right', 'top', 'bottom'] as const).map((v, i) => {
-            const label = ['왼쪽', '오른쪽', '위', '아래'][i]
-            return (
-              <NumberBox
-                key={v}
-                prefix={label}
-                label={label + ' 자르기'}
-                min={0}
-                max={99}
-                unit="%"
-                value={crop[v]}
-                change={(n) => patch({ crop: { ...crop, [v]: n } })}
-              />
-            )
-          })}
-        </div>
-        <button
-          className="secondary wide"
-          onClick={() => patch({ look: null, amount: null, chroma: null, crop: null, matte: null })}
-        >
-          {c.adjustment ? 'LUT · 마스크 · 자르기 초기화' : 'LUT · 키 · 마스크 · 자르기 초기화'}
-        </button>
-      </div>
-    </details>
+            <small>SDR · 3D LUT 2~65 · RGB 0~1</small>
+            {!c.adjustment && (
+              <>
+                <div className="property">
+                  <label>
+                    <input
+                      type="checkbox"
+                      aria-label="크로마 키"
+                      checked={!!k}
+                      onChange={() =>
+                        patch({ chroma: k ? null : { color: '#00ff00', tolerance: 25, softness: 10 } })
+                      }
+                    />
+                    크로마 키
+                  </label>
+                  {k && (
+                    <input
+                      key={k.color}
+                      aria-label="제거 색상"
+                      type="color"
+                      defaultValue={k.color}
+                      onChange={(e) => patch({ chroma: { ...k, color: e.target.value } })}
+                    />
+                  )}
+                </div>
+                {k && (
+                  <div className="property">
+                    <NumberBox
+                      prefix="범위"
+                      label="키 범위"
+                      min={0}
+                      max={100}
+                      value={k.tolerance}
+                      change={(tolerance) => patch({ chroma: { ...k, tolerance } })}
+                    />
+                    <NumberBox
+                      prefix="경계"
+                      label="키 경계"
+                      min={0}
+                      max={100}
+                      value={k.softness}
+                      change={(softness) => patch({ chroma: { ...k, softness } })}
+                    />
+                  </div>
+                )}
+              </>
+            )}
+            <div className="property">
+              <span>마스크</span>
+              <select
+                aria-label="마스크 모양"
+                value={g.matte ?? 'none'}
+                onChange={(e) => patch({ matte: e.target.value as Grade['matte'] })}
+              >
+                <option value="none">없음</option>
+                <option value="ellipse">타원</option>
+                <option value="round">둥근 사각형</option>
+              </select>
+            </div>
+            <div className="property">
+              <span>자르기</span>
+              <Icon icon={RotateCcw} label="자르기 초기화" onClick={() => patch({ crop: null })} />
+            </div>
+            <div className="grade-crop">
+              {(['left', 'right', 'top', 'bottom'] as const).map((v, i) => {
+                const label = ['왼쪽', '오른쪽', '위', '아래'][i]
+                return (
+                  <NumberBox
+                    key={v}
+                    prefix={label}
+                    label={label + ' 자르기'}
+                    min={0}
+                    max={99}
+                    unit="%"
+                    value={crop[v]}
+                    change={(n) => patch({ crop: { ...crop, [v]: n } })}
+                  />
+                )
+              })}
+            </div>
+            <button
+              className="secondary wide"
+              onClick={() => patch({ look: null, amount: null, chroma: null, crop: null, matte: null })}
+            >
+              {c.adjustment ? 'LUT · 마스크 · 자르기 초기화' : 'LUT · 키 · 마스크 · 자르기 초기화'}
+            </button>
+          </div>
+        </>
+      )}
+    </InspectorSection>
   )
 }

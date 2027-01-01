@@ -996,6 +996,7 @@ function App({ s }: { s: Session }) {
         take ||
         document.querySelector('dialog[open]') ||
         e.isComposing ||
+        (e.code === 'Space' && target.matches('summary')) ||
         target.matches('input,textarea,select,[contenteditable=true]')
       )
         return

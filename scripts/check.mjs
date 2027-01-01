@@ -89,6 +89,7 @@ const jobs = group.length
       'screens',
       'startup',
       'panels',
+      'inspector',
       'recovery',
       'projects',
       'relink',
