@@ -104,8 +104,8 @@ export class Monitor {
     })
     this.clean = () => {
       q.splice(0).forEach((f) => f.close())
-      void source.return(undefined)
-      void sound.return(undefined)
+      void source.return(undefined).catch((e) => this.onError(String(e)))
+      void sound.return(undefined).catch((e) => this.onError(String(e)))
     }
     const fail = (e: unknown) => {
       if (live()) {

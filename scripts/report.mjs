@@ -46,6 +46,7 @@ const labels = {
   large: '1,000컷',
   live: '재생 중 100회 선택',
   'live-cuts': '재생 중 분할·취소',
+  layers: '4분할 화면과 원본 프레임',
   engine: '디스크 출력',
   proxy: '4K 프록시',
   motion: '키프레임',

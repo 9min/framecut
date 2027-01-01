@@ -41,6 +41,7 @@ const jobs = group.length
       'live',
       'live-cuts',
       'engine',
+      'layers',
       'proxy',
       'motion',
       'range',

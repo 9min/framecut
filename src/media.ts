@@ -220,6 +220,11 @@ async function* reverseFrames(
     }
   }
 }
+// A failed read or cancellation must not orphan another decoder or its late frame.
+async function settleAll(pending: Promise<unknown>[]) {
+  const results = await Promise.allSettled(pending)
+  for (const r of results) if (r.status === 'rejected') throw r.reason
+}
 export type Frame = { index: number; draw: (ctx: Context) => void; close: () => void }
 export async function* frames(
   p: Project,
@@ -287,11 +292,12 @@ export async function* frames(
   const order = [...layout(p).order.filter(isVideo).reverse(), 'T1']
   const visible = new Map<string, Clip>()
   const byId = new Map(p.assets.map((a) => [a.id, a]))
-  async function sample(c: Clip, i: number, handle?: Clip): Promise<Layer> {
-    const clip = handle || c
-    if (c.lane === 'T1') return { clip }
+  async function sample(c: Clip, i: number, layer: Layer, handle = false): Promise<void> {
     const asset = byId.get(c.visual?.id || c.asset)!
-    if (asset.kind === 'image') return { clip, sample: await bank.stills.get(asset, bank.files[asset.id]) }
+    if (asset.kind === 'image') {
+      layer.sample = await bank.stills.get(asset, bank.files[asset.id])
+      return
+    }
     let read = readers.get(c)
     if (!read) {
       const src = await bank.video(asset)
@@ -305,15 +311,15 @@ export async function* frames(
     const value = (await read.next()).value
     if (!value) throw Error('프레임을 읽을 수 없습니다 · ' + asset.name + ' / ' + i)
     if (i === stop(c) - 1) {
+      readers.delete(c)
       try {
         await read.return()
       } catch (e) {
         value.close()
         throw e
       }
-      readers.delete(c)
     }
-    return { clip, sample: value }
+    layer.sample = value
   }
   try {
     for (let i = first; i < end; i++) {
@@ -328,11 +334,14 @@ export async function* frames(
           const c = video[cursor++]
           visible.set(c.lane, c)
         }
+        // Keep paint order independent of decoder completion order.
+        const pending: Promise<void>[] = []
         for (const lane of order) {
           const c = visible.get(lane)
           if (!c || !at(c, i)) continue
-          const l: (typeof layers)[number] = await sample(c, i)
+          const l: (typeof layers)[number] = { clip: c }
           layers.push(l)
+          if (c.lane !== 'T1') pending.push(sample(c, i, l))
           if (!cuts.size) continue
           const pair = cuts.get(c)
           const s =
@@ -343,9 +352,13 @@ export async function* frames(
                 : undefined
           if (!s) continue
           l.seam = s
-          if (s.kind !== 'black' && s.kind !== 'white')
-            l.extra = i < s.cut ? await sample(s.lead, i, s.right) : await sample(s.tail, i, s.left)
+          if (s.kind !== 'black' && s.kind !== 'white') {
+            l.extra = { clip: i < s.cut ? s.right : s.left }
+            pending.push(sample(i < s.cut ? s.lead : s.tail, i, l.extra, true))
+          }
         }
+        if (pending.length === 1) await pending[0]
+        else if (pending.length > 1) await settleAll(pending)
       } catch (e) {
         close()
         throw e
@@ -364,7 +377,7 @@ export async function* frames(
       }
     }
   } finally {
-    for (const it of readers.values()) await it.return()
+    if (readers.size) await settleAll(Array.from(readers.values(), async (it) => it.return()))
   }
 }
 type Reader = { it: AsyncGenerator<AudioSample, void, unknown>; origin: number; sample?: AudioSample }
@@ -432,17 +445,23 @@ export async function* mix(p: Project, bank: Bank, from: number, end = duration(
           r.sample = undefined
         }
         if (stop(c) <= next) {
+          readers.delete(c.id)
           r.sample?.close()
           await r.it.return()
-          readers.delete(c.id)
         }
       }
       yield { samples, timestamp: f / FPS }
     }
   } finally {
-    for (const r of readers.values()) {
-      r.sample?.close()
-      await r.it.return()
-    }
+    if (readers.size)
+      await settleAll(
+        Array.from(readers.values(), async (r) => {
+          try {
+            r.sample?.close()
+          } finally {
+            await r.it.return()
+          }
+        }),
+      )
   }
 }
