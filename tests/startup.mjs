@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { preview } from 'vite'
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -36,6 +37,11 @@ try {
   }
   writeFileSync(folder + '/startup.json', JSON.stringify(runs, null, 2))
   console.log(runs)
+  for (const r of runs) {
+    assert.deepEqual(r.errs, [])
+    assert.ok(r.firstUI > 0 && r.firstFrame >= r.firstUI)
+    assert.ok(r.js.length && r.js.every((n) => n > 0))
+  }
 } finally {
   await b.close()
   await srv.close()

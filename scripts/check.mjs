@@ -80,6 +80,7 @@ const jobs = group.length
       'tour',
       'screens',
       'startup',
+      'panels',
       'recovery',
       'production',
     ]

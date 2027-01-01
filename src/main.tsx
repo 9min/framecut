@@ -1,18 +1,26 @@
-import { DeliveryReview, type Receipt, type Result as ReviewResult } from './delivery-review.tsx'
+import {
+  DuckPanel,
+  PeakPanel,
+  TrackPanel,
+  ZonePanel,
+  AttributeDialog,
+  Exchange,
+  Speech,
+  Versions,
+  Multicam,
+  RecordingDialog,
+  DeliveryReview,
+  Takes,
+  Assistant,
+} from './panels.tsx'
+import type { Receipt, Result as ReviewResult } from './delivery-review.tsx'
 import { PlaybackHealth, playbackReport } from './playback-health.tsx'
-import { DuckPanel } from './duck-ui.tsx'
-import { PeakPanel } from './normalize-ui.tsx'
 import { LocateFixed } from 'lucide-react'
 import { matchSource, sourceUses, type Match } from './match.ts'
-import { ZonePanel } from './zone-ui.tsx'
-import { TrackPanel } from './tracks-ui.tsx'
 import { isAudio, isVideo, layout, followers, captionTarget, textRows } from './tracks.ts'
-import { AttributeDialog } from './attributes-ui.tsx'
 import { formats, type Format } from './delivery.ts'
 import { Meter, MixerPanel } from './mixer-ui.tsx'
-import { Exchange } from './exchange.tsx'
 import { FileOutput } from 'lucide-react'
-import { Speech } from './speech.tsx'
 import { Overlay } from './overlay.tsx'
 import { SlidersVertical, Scan, Grid3X3 } from 'lucide-react'
 import { clones, members } from './selection.ts'
@@ -24,17 +32,13 @@ import type { SourceSound } from './model.ts'
 import { AssetModal, sourceClip, type Span } from './source.tsx'
 import { rippleTrim } from './model.ts'
 import { parseCaptions, serializeCaptions } from './captions.ts'
-import { Assistant } from './assistant.tsx'
 import { Command } from 'lucide-react'
-import { Versions } from './versions.tsx'
 import { openings } from './vertical.ts'
 import { Smartphone } from 'lucide-react'
-import { Multicam } from './multicam-ui.tsx'
-import { RecordingDialog } from './recording-ui.tsx'
 import { IndependentDialog, NestDialog, SequenceBack } from './sequences-ui.tsx'
 import { mediaIds } from './sequences.ts'
 import { cameraRun } from './multicam.ts'
-import { Takes, type Take } from './takes.tsx'
+import type { Take } from './takes.tsx'
 import { Pairing } from './pairing.tsx'
 import { createRoot } from 'react-dom/client'
 import { useEffect, useRef, useState } from 'react'

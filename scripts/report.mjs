@@ -88,6 +88,7 @@ const labels = {
   tour: '여행 필름 백업·복원·출력',
   screens: '화면 크기',
   startup: '첫 프레임',
+  panels: '배포 도구 로딩 중단·재시도',
   recovery: '저장 충돌·손상 복구',
   production: '배포 빌드 출력',
 }
