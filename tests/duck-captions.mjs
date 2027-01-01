@@ -42,6 +42,8 @@ await project(
     await shot()
     await click('덕킹 적용')
     await page.locator('.volume-ui summary').click()
+    // The graph mounts with the on-demand inspector fields.
+    await page.locator('.volume-ui svg[role="img"]').waitFor()
     const dots = page.locator('.volume-ui circle')
     assert.equal(await dots.count(), 8)
     await key('Meta+z')
