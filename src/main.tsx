@@ -1,5 +1,10 @@
 import {
   ProjectMenu,
+  ExpandDialog,
+  IndependentDialog,
+  NestDialog,
+  MixerPanel,
+  AssetModal,
   RelinkDialog,
   CaptionReview,
   ExportDialog,
@@ -29,7 +34,7 @@ import { LocateFixed } from 'lucide-react'
 import { matchSource, sourceUses, type Match } from './match.ts'
 import { isAudio, isVideo, layout, followers, captionTarget, textRows } from './tracks.ts'
 import { checkEditions, editions } from './language-delivery.ts'
-import { Meter, MixerPanel } from './mixer-ui.tsx'
+import { Meter } from './meter.tsx'
 import { Overlay } from './overlay.tsx'
 import { studio } from './studio.ts'
 import peaks from './peaks.json'
@@ -40,12 +45,12 @@ import type { Transport } from './commands.ts'
 import { axes, pose } from './motion.ts'
 import { preloadProxies, useProxies } from './proxy.tsx'
 import type { SourceSound } from './model.ts'
-import { AssetModal, sourceClip, type Span } from './source.tsx'
+import type { Span } from './source.tsx'
 import { rippleTrim } from './model.ts'
 import { parseCaptions, serializeCaptions } from './captions.ts'
 import { Command } from 'lucide-react'
 import { openings } from './vertical.ts'
-import { ExpandDialog, IndependentDialog, NestDialog, SequenceBack } from './sequences-ui.tsx'
+import { SequenceBack } from './sequences-ui.tsx'
 import { cameraRun } from './multicam.ts'
 import type { Take } from './takes.tsx'
 import { Pairing } from './pairing.tsx'
@@ -625,7 +630,7 @@ function App({ s }: { s: Session }) {
       mode === 'add' && !atHead
         ? Math.max(endOfLane(project, lane), isAudio(audio) ? endOfLane(project, audio) : 0)
         : s.state.head
-    const c = sourceClip(clip(asset, target, lane), span)
+    const c = { ...clip(asset, target, lane), offset: span.a, len: span.b - span.a }
     if (act({ type: 'place', clip: c, mode, audio }, c.id, c.start)) setSample(undefined)
   }
   function insert(asset: Asset, lane: Lane = asset.kind === 'audio' ? 'A1' : 'V1', f?: number) {
@@ -890,7 +895,7 @@ function App({ s }: { s: Session }) {
     setRight(true)
   }
   function runControl(control: Transport, fromClick = false) {
-    if (busy || modal || document.querySelector('dialog[open]'))
+    if (busy || modal || sample || document.querySelector('dialog[open]'))
       throw Error('열려 있는 창을 닫거나 현재 작업이 끝난 뒤에 요청하세요.')
     switch (control.type) {
       case 'review_captions': {

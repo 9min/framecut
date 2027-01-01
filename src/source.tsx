@@ -1,14 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Match, SourceUse } from './match.ts'
 import { ListVideo, LocateFixed, ChevronLeft, ChevronRight, Play, Pause, RotateCcw, Plus } from 'lucide-react'
-import { FPS, clamp, tc, type Asset, type Clip, type Project, type SourceSound } from './model.ts'
+import { FPS, clamp, tc, type Asset, type Project, type SourceSound } from './model.ts'
 import { Icon, Modal, NumberBox } from './ui.tsx'
 import { isAudio, type Channel } from './tracks.ts'
 import type { Sources } from './media.ts'
 export type Span = { a: number; b: number }
-export function sourceClip(c: Clip, span?: Span) {
-  return span ? { ...c, offset: span.a, len: span.b - span.a } : c
-}
 export function AssetModal({
   locate,
   jumpTo,

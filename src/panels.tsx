@@ -58,6 +58,13 @@ function onDemand<P extends Props>(load: () => Promise<ComponentType<P>>, side =
     return side ? <aside className="assistant panel" aria-busy="true" /> : null
   }
 }
+export const NestDialog = onDemand(() => import('./sequence-dialogs.tsx').then((m) => m.NestDialog))
+export const IndependentDialog = onDemand(() =>
+  import('./sequence-dialogs.tsx').then((m) => m.IndependentDialog),
+)
+export const ExpandDialog = onDemand(() => import('./sequence-dialogs.tsx').then((m) => m.ExpandDialog))
+export const MixerPanel = onDemand(() => import('./mixer-ui.tsx').then((m) => m.MixerPanel))
+export const AssetModal = onDemand(() => import('./source.tsx').then((m) => m.AssetModal))
 export const RelinkDialog = onDemand(() => import('./relink-ui.tsx').then((m) => m.RelinkDialog))
 export const ProjectMenu = onDemand(() => import('./project-menu.tsx').then((m) => m.ProjectMenu))
 export const CaptionReview = onDemand(() => import('./caption-review-ui.tsx').then((m) => m.CaptionReview))

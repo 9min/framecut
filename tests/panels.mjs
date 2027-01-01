@@ -12,6 +12,18 @@ try {
   page.on('pageerror', (e) => errors.push(e.message))
   page.setDefaultTimeout(5000)
   const click = (name) => page.getByRole('button', { name, exact: true }).click()
+  const lazy = { source: 0, mixer: 0, nest: 0 }
+  const offline = new Set(['source', 'mixer', 'nest'])
+  await page.route(/\/assets\/(?:source|mixer-ui|sequence-dialogs)-[^/]+\.js(\?.*)?$/, async (route) => {
+    const mode = route.request().url().includes('/mixer-ui-')
+      ? 'mixer'
+      : route.request().url().includes('/sequence-dialogs-')
+        ? 'nest'
+        : 'source'
+    lazy[mode]++
+    if (offline.has(mode)) return route.abort('internetdisconnected')
+    return route.continue()
+  })
   let count = 0
   await page.route(/\/assets\/tracks-ui-[^/]+\.js(\?.*)?$/, async (route) => {
     if (++count === 1) return route.abort('internetdisconnected')
@@ -27,7 +39,7 @@ try {
   })
   await page.goto('http://127.0.0.1:5195')
   await page.locator('.stage canvas[data-frame]').waitFor()
-  assert.equal(assistant + count, 0)
+  assert.equal(assistant + count + lazy.source + lazy.mixer + lazy.nest, 0)
   const labels = () => page.locator('.V1 .clip').count()
   const before = await labels()
   await page.keyboard.press('s')
@@ -60,8 +72,35 @@ try {
   await page.locator('.assistant-body').waitFor()
   await click('명령 닫기')
   assert.equal(assistant, 1)
+  for (const tool of ['source', 'mixer', 'nest']) {
+    const open = () =>
+      tool === 'nest'
+        ? page.keyboard.press('Shift+n')
+        : tool === 'mixer'
+          ? click('오디오 트랙 믹서')
+          : page.locator('.asset-name').first().click()
+    assert.equal(lazy[tool], 0)
+    await open()
+    await page.getByText('도구를 열 수 없습니다', { exact: true }).waitFor()
+    const failed = lazy[tool]
+    assert.ok(failed >= 1)
+    assert.equal(await labels(), before + 1)
+    offline.delete(tool)
+    await click('다시 시도')
+    const target = page.locator(
+      tool === 'nest' ? '.nest-form' : tool === 'mixer' ? '.mix-board' : '.source-view',
+    )
+    await target.waitFor()
+    assert.equal(await labels(), before + 1)
+    assert.equal(lazy[tool], failed + 1)
+    await click('닫기')
+    await open()
+    await target.waitFor()
+    await click('닫기')
+    assert.equal(lazy[tool], failed + 1)
+  }
   assert.deepEqual(errors, [])
-  const summary = { before, after: await labels(), count, assistant, errors }
+  const summary = { before, after: await labels(), count, assistant, lazy, errors }
   writeFileSync(dir + '/panels.json', JSON.stringify(summary, null, 2))
   console.log('PASS lazy panels', summary)
 } finally {
