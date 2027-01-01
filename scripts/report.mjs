@@ -24,6 +24,7 @@ const total = (key) => results.reduce((s, r) => s + r[key], 0)
 const pairs = proxy.before.samples.map((ms, i) => [ms, proxy.after.samples[i]])
 const max = Math.ceil(Math.max(...pairs.flat()) / 50) * 50
 const labels = {
+  'mask-keys': '마스크 경로 수동 편집과 키 복원, 출력 세 지점 비교',
   'track-polygon': '다각형 내부만 추적, MCP 경로와 MP4 120프레임의 안팎 확인',
   polygon: '다각형 그리기, 꼭짓점 편집, 반전과 페더, 복원 후 MP4 60프레임 비교',
   'late-audio': '오디오 준비를 늦춘 뒤 전환점 조정과 출력 신호, 재시도 및 누락 확인',

@@ -15,6 +15,7 @@ export type MaskPath = {
   points: (Center & { frame: number })[]
   replace?: boolean
   pixelSize?: number
+  keepOutside?: boolean
 }
 export type MaskTask = {
   type: 'trackMask'
@@ -75,6 +76,73 @@ export function maskReplacement(c: Clip, shape?: Shape) {
   return (!!c.grade?.polygon && shape !== 'polygon') || !!c.motion?.length || c.angle !== 0 || c.scale !== 100
 }
 
+// Only reopen motion that can be represented exactly by a mask path.
+// Curves, zoom and opacity automation stay editable in the motion panel.
+export function savedMaskPath(c: Clip): MaskPath | undefined {
+  const keys = c.motion,
+    r = c.grade?.crop
+  if (
+    !c.adjustment ||
+    !keys?.length ||
+    !r ||
+    r.left !== r.right ||
+    r.top !== r.bottom ||
+    c.angle !== 0 ||
+    c.scale !== 100 ||
+    keys.some(
+      (k) =>
+        k.scale !== 100 ||
+        k.angle !== 0 ||
+        k.opacity !== c.opacity ||
+        k.curve !== 'linear' ||
+        Math.abs(k.x) > 50 ||
+        Math.abs(k.y) > 50,
+    )
+  )
+    return
+  if (c.grade?.polygon) {
+    const b = outlineBox(c.grade.polygon)
+    if (b.width !== 100 || b.height !== 100) return
+  }
+  const width = 100 - r.left - r.right,
+    height = 100 - r.top - r.bottom
+  if (width < 2 || height < 2) return
+  const start = c.offset,
+    end = start + c.len - 1
+  const points = keys
+    .filter((k) => k.frame >= start && k.frame <= end)
+    .map((k) => ({
+      frame: k.frame - start + c.start,
+      x: 50 + k.x,
+      y: 50 + k.y,
+    }))
+  const hidden = keys.length - points.length
+  // Pin the two cuts to their sampled positions when the adjacent key is
+  // trimmed out. Edits should not flatten an incoming or outgoing segment.
+  function boundary(frame: number) {
+    const { x, y } = pose(c, frame)
+    return { frame, x: 50 + x, y: 50 + y }
+  }
+  if (keys[0].frame < start && points[0]?.frame !== c.start) points.unshift(boundary(c.start))
+  const last = c.start + c.len - 1
+  if (keys[keys.length - 1].frame > end && points.at(-1)?.frame !== last) points.push(boundary(last))
+  if (!points.length || points.length + hidden > 2000) return
+  return {
+    type: 'maskPath',
+    id: c.id,
+    points,
+    width,
+    height,
+    shape: c.grade?.polygon ? 'polygon' : (c.grade?.matte ?? 'none'),
+    replace: true,
+    keepOutside: !!hidden || undefined,
+    pixelSize: c.grade?.pixelSize,
+  }
+}
+export function outsideKeys(c: Clip) {
+  return (c.motion ?? []).filter((k) => k.frame < c.offset || k.frame >= c.offset + c.len)
+}
+
 export function applyPath(c: Clip, a: MaskPath): Partial<Clip> {
   if (!c.adjustment) throw Error('마스크 경로는 조정 레이어에서 사용하세요.')
   if (maskReplacement(c, a.shape) && !a.replace)
@@ -116,5 +184,11 @@ export function applyPath(c: Clip, a: MaskPath): Partial<Clip> {
     }
   })
   const { x, y } = motion[0]
+  if (a.keepOutside) {
+    if (!savedMaskPath(c)) throw Error('기존 마스크 경로에서만 잘라낸 구간의 키를 유지할 수 있습니다.')
+    const all = [...outsideKeys(c), ...motion].sort((a, b) => a.frame - b.frame)
+    if (all.length > 2000) throw Error('잘라낸 구간을 포함해 키를 2,000개까지 사용할 수 있습니다.')
+    return { grade, x, y, scale: 100, angle: 0, motion: all }
+  }
   return { grade, x, y, scale: 100, angle: 0, motion: motion.length > 1 ? motion : undefined }
 }

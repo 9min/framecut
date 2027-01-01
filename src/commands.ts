@@ -226,6 +226,12 @@ export const operation = z.discriminatedUnion('type', [
     id: key,
     ...maskSize,
     shape: maskShape,
+    keepOutside: z
+      .boolean()
+      .optional()
+      .describe(
+        'Preserve existing keys outside the trimmed layer when correcting an existing linear position-only mask path.',
+      ),
     pixelSize: z.number().int().min(4).max(216).optional(),
     points: z
       .array(z.strictObject({ frame, x: pct, y: pct }))
@@ -1136,6 +1142,7 @@ export function describe(p: Project, op: Op) {
         '% · ' +
         op.points.length +
         '개 위치' +
+        (op.keepOutside ? ' · 잘라낸 구간의 위치 키 유지' : '') +
         (op.pixelSize ? ' · 모자이크 ' + op.pixelSize : '') +
         (op.replace ? ' · 기존 모션과 크기·회전 교체' : '')
       )

@@ -1,12 +1,25 @@
 import { hasTone } from './tone.ts'
 import { useState, useEffect, useRef, useMemo, type PointerEvent } from 'react'
-import { ChevronLeft, ChevronRight, Scan, Undo2, Redo2 } from 'lucide-react'
+import {
+  ChevronLeft,
+  ChevronRight,
+  Scan,
+  Undo2,
+  Redo2,
+  Diamond,
+  DiamondPlus,
+  DiamondMinus,
+  ChevronsLeft,
+  ChevronsRight,
+} from 'lucide-react'
 import { clamp, stop, tc, fitAspect, type Clip, type Project } from './model.ts'
 import type { Sources } from './media.ts'
 import { Monitor } from './playback.ts'
 import { analyze } from './analyze.ts'
 import {
   maskReplacement,
+  savedMaskPath,
+  outsideKeys,
   maskSource,
   maskRegion,
   applyPath,
@@ -97,27 +110,45 @@ function Editor({ p, layer: c, files, head, input, apply }: Props & { input: Pro
   const request = useRef<AbortController | undefined>(undefined)
   const [w, h] = fitAspect(p.ratio, 540)
   const working = progress !== undefined
+  const saved = useMemo(() => savedMaskPath(c), [c])
+  const [restored, restore] = useState(false)
+  const editing = steps.length > 0
   const replace = maskReplacement(c, shape)
-  const allowed = !replace || agree
+  const confirm = replace && (!restored || shape !== saved?.shape)
+  const allowed = !confirm || agree
+  const draft = steps[cursor]
+  const staticFrame = editing ? undefined : f
   const path: MaskPath = useMemo(
     () => ({
-      ...(result
-        ? steps[cursor]
+      ...(draft
+        ? draft
         : {
             type: 'maskPath',
             id: c.id,
             width: box.width,
             height: box.height,
-            points: [{ x: box.x, y: box.y, frame: f }],
+            points: [{ x: box.x, y: box.y, frame: staticFrame! }],
           }),
       shape,
       replace: replace || undefined,
       pixelSize: block || undefined,
     }),
-    [result, steps, cursor, c, box, f, shape, replace, block],
+    [draft, c, box, staticFrame, shape, replace, block],
   )
   const temporary = useMemo(() => ({ ...c, ...applyPath(c, path) }), [c, path])
-  const visible = result ? maskRegion(temporary, f) : box
+  const visible = editing ? maskRegion(temporary, f) : box
+  const hidden = useMemo(() => (path.keepOutside ? outsideKeys(c).length : 0), [c, path.keepOutside])
+  const at = path.points.findIndex((p) => p.frame >= f)
+  const onKey = at !== -1 && path.points[at].frame === f
+  const previous = path.points[at === -1 ? path.points.length - 1 : at - 1]
+  const next = at === -1 ? undefined : path.points[onKey ? at + 1 : at]
+  const marks = useMemo(
+    () =>
+      draft?.points
+        .map((p) => 'M' + ((p.frame - c.start) * 1000) / Math.max(1, c.len - 1) + ' 0v6')
+        .join(' '),
+    [draft, c],
+  )
   const preview = useMemo(
     () => (compare ? { ...input, clips: [...input.clips, temporary] } : input),
     [compare, input, temporary],
@@ -149,16 +180,21 @@ function Editor({ p, layer: c, files, head, input, apply }: Props & { input: Pro
       width: clamp(next.width, 2, 100),
       height: clamp(next.height, 2, 100),
     })
-    if (!result) {
+    if (!editing) {
       setBox(area)
       return
     }
+    putKey(area)
+  }
+  function putKey(area?: Point) {
+    setError('')
     const points = path.points.filter((p) => p.frame !== f)
-    if (points.length >= 2000) {
+    if (points.length + hidden >= 2000) {
       setError('경로에 키가 2,000개 있습니다. 기존 키를 수정하세요.')
       return
     }
-    points.push({ x: area.x, y: area.y, frame: f })
+    if (area) points.push({ x: area.x, y: area.y, frame: f })
+    if (!points.length) return
     points.sort((a, b) => a.frame - b.frame)
     // Keep at most 100 corrections in this dialog, even on long paths.
     const history = steps.slice(Math.max(0, cursor - 99), cursor + 1)
@@ -174,7 +210,7 @@ function Editor({ p, layer: c, files, head, input, apply }: Props & { input: Pro
   }
   function begin(e: PointerEvent<HTMLDivElement>) {
     if (working || compare || e.button !== 0 || grab.current || f !== ready) return
-    const mode = result
+    const mode = editing
       ? 'move'
       : (e.target as HTMLElement).dataset.handle === 'size'
         ? 'size'
@@ -239,7 +275,22 @@ function Editor({ p, layer: c, files, head, input, apply }: Props & { input: Pro
       }
     }
   }
+  function openPath(op: MaskPath, existing: boolean) {
+    restore(existing)
+    if (existing) {
+      setShape(op.shape)
+      setBlock(op.pixelSize ?? 0)
+      setAgree(false)
+    }
+    setCompare(false)
+    setError('')
+    setResult(undefined)
+    setSteps([op])
+    step(0)
+  }
   function discard() {
+    restore(false)
+    setAgree(false)
     setCompare(false)
     setBox(rounded(visible))
     setSteps([])
@@ -273,7 +324,7 @@ function Editor({ p, layer: c, files, head, input, apply }: Props & { input: Pro
               />
               {!compare && ready === f && (
                 <>
-                  {result && (
+                  {editing && (
                     <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
                       <polyline
                         vectorEffect="non-scaling-stroke"
@@ -300,7 +351,7 @@ function Editor({ p, layer: c, files, head, input, apply }: Props & { input: Pro
                       </svg>
                     )}
                     <b />
-                    {!result && <span data-handle="size" />}
+                    {!editing && <span data-handle="size" />}
                   </div>
                 </>
               )}
@@ -314,16 +365,23 @@ function Editor({ p, layer: c, files, head, input, apply }: Props & { input: Pro
               onClick={() => seek(f - 1)}
             />
             <span>{tc(f)}</span>
-            <input
-              type="range"
-              aria-label="추적 위치"
-              style={fill(((f - c.start) / Math.max(1, c.len - 1)) * 100)}
-              min={c.start}
-              max={last}
-              value={f}
-              disabled={working}
-              onChange={(e) => seek(+e.target.value)}
-            />
+            <div className="mask-seek">
+              <input
+                type="range"
+                aria-label="추적 위치"
+                style={fill(((f - c.start) / Math.max(1, c.len - 1)) * 100)}
+                min={c.start}
+                max={last}
+                value={f}
+                disabled={working}
+                onChange={(e) => seek(+e.target.value)}
+              />
+              {editing && (
+                <svg preserveAspectRatio="none" aria-hidden="true" viewBox="0 0 1000 6">
+                  <path d={marks} />
+                </svg>
+              )}
+            </div>
             <Icon
               label="추적 다음 프레임"
               icon={ChevronRight}
@@ -357,10 +415,12 @@ function Editor({ p, layer: c, files, head, input, apply }: Props & { input: Pro
           </div>
         </div>
         <div className="mask-options">
-          <strong>{result ? '경로 확인' : '기준 화면 선택'}</strong>
+          <strong>
+            {editing ? (restored ? '저장된 경로' : result ? '경로 확인' : '수동 경로') : '기준 화면 선택'}
+          </strong>
           <p>
-            {result
-              ? '선을 따라 움직이며 영역을 확인하세요. 박스를 끌면 현재 위치에 키프레임을 만듭니다.'
+            {editing
+              ? '시간을 옮기고 영역을 끌면 위치 키가 생깁니다. 키 사이는 직선으로 연결됩니다.'
               : '아래 영상에서 추적할 대상을 드래그로 감싸세요. 질감이 보이는 위치에서 시작하면 더 정확합니다.'}
           </p>
           {(c.grade?.invertMask || !!c.grade?.feather) && (
@@ -370,6 +430,12 @@ function Editor({ p, layer: c, files, head, input, apply }: Props & { input: Pro
             </p>
           )}
           <fieldset disabled={working}>
+            {!editing && saved && (
+              <button className="mask-open" onClick={() => openPath(saved, true)}>
+                <Diamond size={14} />
+                저장된 경로 편집
+              </button>
+            )}
             <label>
               모양
               <select
@@ -404,7 +470,7 @@ function Editor({ p, layer: c, files, head, input, apply }: Props & { input: Pro
             <div className="mask-values">
               {(['x', 'y', 'width', 'height'] as const).map((k, i) => {
                 const name = ['중심 X', '중심 Y', '너비', '높이'][i]
-                return i >= 2 && result ? null : (
+                return i >= 2 && editing ? null : (
                   <NumberBox
                     key={k}
                     label={'영역 ' + name}
@@ -418,29 +484,61 @@ function Editor({ p, layer: c, files, head, input, apply }: Props & { input: Pro
                 )
               })}
             </div>
-            {result && (
-              <div className="mask-changes">
-                <span>
-                  {result.checked}장 · 키 {path.points.length}개
-                </span>
-                <Icon
-                  icon={Undo2}
-                  label="경로 수정 취소"
-                  disabled={!cursor}
-                  onClick={() => step(cursor - 1)}
-                />
-                <Icon
-                  icon={Redo2}
-                  label="경로 수정 다시 실행"
-                  disabled={cursor + 1 >= steps.length}
-                  onClick={() => step(cursor + 1)}
-                />
-              </div>
+            {editing && (
+              <>
+                <div className="mask-key-actions">
+                  <Icon
+                    icon={ChevronsLeft}
+                    label="이전 위치 키"
+                    disabled={!previous}
+                    onClick={() => previous && seek(previous.frame)}
+                  />
+                  <Icon
+                    icon={onKey ? DiamondMinus : DiamondPlus}
+                    label={onKey ? '위치 키 삭제' : '위치 키 추가'}
+                    active={onKey}
+                    onClick={() => putKey(onKey ? undefined : visible)}
+                    disabled={onKey ? path.points.length <= 1 : path.points.length + hidden >= 2000}
+                  >
+                    {onKey ? '키 삭제' : '키 추가'}
+                  </Icon>
+                  <Icon
+                    icon={ChevronsRight}
+                    label="다음 위치 키"
+                    disabled={!next}
+                    onClick={() => next && seek(next.frame)}
+                  />
+                </div>
+                <div className="mask-changes">
+                  <span>
+                    {result && result.checked + '장 · '}키 {path.points.length}개
+                  </span>
+                  <Icon
+                    icon={Undo2}
+                    label="경로 수정 취소"
+                    disabled={!cursor}
+                    onClick={() => step(cursor - 1)}
+                  />
+                  <Icon
+                    icon={Redo2}
+                    label="경로 수정 다시 실행"
+                    disabled={cursor + 1 >= steps.length}
+                    onClick={() => step(cursor + 1)}
+                  />
+                </div>
+                {hidden > 0 && <small>잘라낸 구간의 키 {hidden}개도 유지합니다.</small>}
+              </>
+            )}
+            {!editing && (
+              <button className="mask-manual" disabled={!allowed} onClick={() => openPath(path, false)}>
+                <DiamondPlus size={14} />
+                수동 경로 시작
+              </button>
             )}
             {shape === 'polygon' && (
               <p>윤곽 안의 무늬를 기준으로 위치를 추적합니다. 크기와 회전은 고정됩니다.</p>
             )}
-            {replace && (
+            {confirm && (
               <label className="mask-replace">
                 <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
                 기존 모션 키·회전·크기{c.grade?.polygon && shape !== 'polygon' ? '·다각형 영역' : ''} 교체
@@ -460,7 +558,7 @@ function Editor({ p, layer: c, files, head, input, apply }: Props & { input: Pro
           </>
         ) : (
           <>
-            {result ? (
+            {editing ? (
               <button className="secondary" onClick={discard}>
                 다시 선택
               </button>
@@ -469,7 +567,7 @@ function Editor({ p, layer: c, files, head, input, apply }: Props & { input: Pro
                 영역만 적용
               </button>
             )}
-            {result ? (
+            {editing ? (
               <button className="primary" disabled={!allowed} onClick={() => apply(path, f)}>
                 경로 적용
               </button>

@@ -257,3 +257,68 @@ dialog:has(.mask-editor) > section {
 .mask-rect.polygon svg {
   overflow: visible;
 }
+
+.mask-seek {
+  display: flex;
+  min-width: 30px;
+  flex: 1;
+  position: relative;
+}
+.mask-seek svg {
+  position: absolute;
+  top: calc(100% + 1px);
+  left: 6px;
+  width: calc(100% - 12px);
+  height: 5px;
+  overflow: visible;
+  pointer-events: none;
+}
+.mask-seek path {
+  stroke: var(--mint);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+  opacity: 0.8;
+}
+.mask-key-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #111317;
+  border: 1px solid #ffffff12;
+  border-radius: 7px;
+  padding: 2px;
+}
+.mask-key-actions .icon:nth-child(2) {
+  width: auto;
+  padding: 0 11px;
+  gap: 7px;
+  font-size: 12px;
+}
+.mask-options small {
+  color: #b4bdcb;
+  font-size: 11px;
+}
+.mask-open,
+.mask-manual {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 32px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 6px;
+}
+.mask-open {
+  background: #174439;
+  color: var(--mint);
+  border: 1px solid #82f0cd42;
+}
+.mask-manual {
+  color: #dee2ed;
+  background: #292e36;
+}
+.mask-open:hover:not(:disabled),
+.mask-manual:hover:not(:disabled) {
+  filter: brightness(1.25);
+}
