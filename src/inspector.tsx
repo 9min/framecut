@@ -2,11 +2,10 @@ import { blendLabels, blendModes, type BlendMode } from './blends.ts'
 import type { FlattenCamera } from './flatten-camera.ts'
 import { FlattenUI, ToneUI, VolumeUI, GradeUI, TransitionUI, SpeedUI } from './inspector-tools.tsx'
 import { isAudio as isAudioTrack, layout, isText as captionLane, textRows, type Lane } from './tracks.ts'
-import { AudioPairPanel } from './pair-ui.tsx'
+import { AudioPairUI, TitleControls } from './inspector-tools.tsx'
 import type { DetachEdit, PairEdit } from './audio-edits.ts'
 import type { VolumeEdit } from './volume.ts'
 import type { GradeEdit } from './grade.ts'
-import { Titles } from './titles-ui.tsx'
 import type { TitleEdit } from './titles.ts'
 import type { TransitionEdit } from './transitions.ts'
 import type { SpeedEdit, HoldEdit } from './retime.ts'
@@ -201,8 +200,8 @@ export function Inspector({
               </button>
             )}
           </div>
-          {!seq && c.clock?.from !== 0 && (
-            <AudioPairPanel key={'pair:' + c.id} p={p} first={item!} act={dispatch} />
+          {!seq && src?.kind === 'video' && c.clock?.from !== 0 && (isAudio || c.muted) && (
+            <AudioPairUI key={'pair:' + c.id} p={p} first={item!} act={dispatch} />
           )}
           {!seq && c.clock?.from !== 0 && (
             <div className="audio-tools">
@@ -400,7 +399,7 @@ export function Inspector({
                     onBlur={(e) => patch({ text: e.target.value })}
                   />
                   {slider('size', '글자 크기', 16, 180, 'px', 62)}
-                  <Titles c={c} multiple={targets.length > 1} dispatch={dispatch} />
+                  <TitleControls c={c} multiple={targets.length > 1} dispatch={dispatch} />
                 </>
               )}
             </section>

@@ -314,6 +314,11 @@ const Browser = memo(function Browser({
                   title="클릭하여 미리보기 · 드래그하여 추가"
                 >
                   {a.poster ? <img draggable="false" src={a.poster} alt="" /> : <AudioLines size={30} />}
+                  {a.sourceColor && (
+                    <span className="source-color-mark" title={'원본 보정 · ' + a.sourceColor.name}>
+                      원본 색
+                    </span>
+                  )}
                   <span className="duration">{short(a.frames)}</span>
                 </button>
                 <button title={a.name} className="asset-name" onClick={() => inspect(a)}>

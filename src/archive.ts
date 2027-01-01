@@ -20,7 +20,7 @@ export async function backup(p: Project, files: Sources) {
     }
     if (!b) throw Error(a.name + ' 원본을 연결하세요.')
     parts.push(b)
-    manifest.push({ id: a.id, name: a.name, size: b.size, type: b.type })
+    manifest.push({ id: a.id, name: a.name, size: b.size, type: b.type, sourceColor: a.sourceColor })
   }
   const payload = encoder.encode(JSON.stringify({ ...p, assets: manifest }))
   if (payload.byteLength > cap) throw Error('프로젝트 메타데이터가 너무 큽니다.')

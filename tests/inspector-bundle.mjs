@@ -21,6 +21,13 @@ try {
     await delayed
     return route.continue()
   })
+  const fields = { 'titles-ui': 0, 'pair-ui': 0 }
+  let restricted = true
+  await page.route(/\/assets\/(titles-ui|pair-ui)-[^/]+\.js(\?.*)?$/, (route) => {
+    const name = route.request().url().includes('/titles-ui-') ? 'titles-ui' : 'pair-ui'
+    fields[name]++
+    return restricted ? route.abort('internetdisconnected') : route.continue()
+  })
   const click = (name) => page.getByRole('button', { name, exact: true }).click()
   await page.goto('http://127.0.0.1:5197')
   await page.locator('.stage canvas[data-frame]').waitFor()
@@ -65,8 +72,37 @@ try {
   await page.locator('.volume-ui svg[role=img]').waitFor()
   assert.equal(requests, 2)
   assert.equal(await clips.count(), count)
+  assert.deepEqual(fields, { 'titles-ui': 0, 'pair-ui': 0 })
+  const recover = async (module, loaded) => {
+    await page.locator('.inspector [role="alert"]').waitFor()
+    const skipped = fields[module]
+    assert.ok(skipped >= 1)
+    restricted = false
+    await click('다시 시도')
+    await loaded.waitFor()
+    assert.equal(fields[module], skipped + 1)
+    restricted = true
+  }
+  await page.locator('.T1 .clip').first().click()
+  await recover('titles-ui', page.locator('.title-styles'))
+  assert.equal(fields['pair-ui'], 0)
+  await page.locator('input[type=file][multiple]').setInputFiles('.loop/media/A.mp4')
+  await click('클립 A.mp4')
+  assert.equal(fields['pair-ui'], 0)
+  await click('오디오 분리')
+  await recover('pair-ui', page.getByRole('button', { name: '오디오 다시 합치기', exact: true }))
+  await click('오디오 다시 합치기')
+  assert.equal(await clips.count(), count + 1)
   assert.deepEqual(errors, [])
-  const metrics = { startupRequests: 0, requests, failures: 1, sections: 5, clips: count, draft: true }
+  const metrics = {
+    fields,
+    startupRequests: 0,
+    requests,
+    failures: 3,
+    sections: 5,
+    clips: count,
+    draft: true,
+  }
   writeFileSync(folder + '/inspector-bundle.json', JSON.stringify(metrics, null, 2))
   console.log('PASS inspector-bundle', metrics)
 } catch (error) {

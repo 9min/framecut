@@ -319,7 +319,7 @@ export function analyze(
     ...p,
     assets: p.assets
       .filter((a) => ids.has(a.id))
-      .map((a) => ({ ...a, poster: '', strip: '', peaks: undefined })),
+      .map((a) => ({ ...a, poster: '', strip: '', peaks: undefined, sourceColor: undefined })),
     clips,
     looks: undefined,
     muted: {},

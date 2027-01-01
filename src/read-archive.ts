@@ -40,6 +40,7 @@ export async function readArchive(file: File) {
     const asset = await inspect(f)
     ids.set(a.id, asset.id)
     files[asset.id] = f
+    if (a.sourceColor !== undefined) asset.sourceColor = a.sourceColor
     p.assets.push(asset)
     pos += a.size
   }

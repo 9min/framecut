@@ -239,7 +239,9 @@ export function AssetModal({
       <div className={region || replacing ? 'source-view source-range' : 'source-view'}>
         <div className="source-media">
           <div className="source-info">
-            <b>소스 모니터</b>
+            <b title={asset.sourceColor ? '타임라인 원본 보정 · ' + asset.sourceColor.name : undefined}>
+              소스 모니터{asset.sourceColor ? ' · 보정 전' : ''}
+            </b>
             <Icon
               label="타임라인에서 찾기 (Shift+R)"
               icon={ListVideo}

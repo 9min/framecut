@@ -36,6 +36,7 @@ export const agentInput = z.strictObject({
         width: scalar,
         height: scalar,
         hasSound: z.boolean(),
+        sourceColor: z.string().max(60).optional(),
         info: z
           .object({
             bytes: z.number().int().nonnegative(),

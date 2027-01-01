@@ -188,6 +188,7 @@ export function cutCameras(p: Project, c: Clip, action: CameraEdit | CameraRefin
 export function cameraGrid(p: Project, first: Clip, end: number, angles: Angle[], stacked = false) {
   const grid = blank()
   grid.assets = p.assets
+  grid.looks = p.looks
   grid.tracks = { order: ['V4', 'V3', 'V2', 'V1', 'A1'], names: {} }
   grid.clips = angles.flatMap((angle, i) => {
     const a = p.assets.find((x) => x.id === angle.id)!

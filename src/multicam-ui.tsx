@@ -339,7 +339,10 @@ export function Multicam({
     return () => window.removeEventListener('keydown', key)
   })
   const asset = (i: number) => assets.get(angles[i]?.id)
-  const name = (i: number) => asset(i)?.name
+  const name = (i: number) => {
+    const a = asset(i)
+    return a?.sourceColor ? a.name + ' · ' + a.sourceColor.name : a?.name
+  }
   function syncLabel(angle: Angle) {
     const a = first.offset,
       b = a + end - first.start - 1

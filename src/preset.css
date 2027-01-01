@@ -114,6 +114,41 @@ dialog:has(.preset-work) {
 .preset-description small {
   max-width: 59%;
 }
+.preset-scope {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  font-size: 11px;
+}
+.preset-scope > div {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  background: #16171b;
+  border-radius: 7px;
+  flex-shrink: 0;
+}
+.preset-scope button {
+  border-radius: 5px;
+  color: #b4bac3;
+  padding: 6px 10px;
+  font-weight: 550;
+}
+.preset-scope button[aria-pressed='true'] {
+  color: var(--mint);
+  background: #304440;
+}
+.preset-scope :is(span, small) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.preset-work .preset-scope small {
+  margin-left: auto;
+  color: var(--mint);
+}
 .preset-image {
   display: grid;
   place-items: center;
@@ -200,7 +235,7 @@ dialog:has(.preset-work) {
     min-height: 48px;
   }
   .preset-image {
-    height: 24vh;
+    height: min(24vh, calc((100vw - 84px) * 0.5625));
   }
   .preset-work dl {
     gap: 10px 7px;
@@ -212,6 +247,9 @@ dialog:has(.preset-work) {
   }
   .preset-work .preset-line {
     gap: 3px;
+  }
+  .preset-catalog form.source-form {
+    display: none;
   }
   .preset-work .preset-footer {
     flex-wrap: wrap;

@@ -25,6 +25,8 @@ function fields<P extends object>(load: () => Promise<ComponentType<P>>) {
   })
 }
 
+export const TitleControls = fields(() => import('./titles-ui.tsx').then((m) => m.Titles))
+export const AudioPairUI = fields(() => import('./pair-ui.tsx').then((m) => m.AudioPairPanel))
 const FlattenFields = fields(() => import('./flatten-ui.tsx').then((m) => m.FlattenFields))
 export function FlattenUI(props: ComponentProps<typeof FlattenFields>) {
   return (

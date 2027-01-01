@@ -28,6 +28,7 @@ export class Bank {
   bypassColor = false
   soft?: SoftMask
   colors?: ColorPipeline
+  sourceLayer?: OffscreenCanvas
   mosaic?: OffscreenCanvas[]
   stills = new ImageCache()
   proxy?: Bank
@@ -99,6 +100,7 @@ export class Bank {
     }
   }
   retain(assets: Asset[]) {
+    if (this.sourceLayer && !assets.some((a) => a.sourceColor)) this.sourceLayer = undefined
     const active = new Set(assets.map((a) => a.id))
     for (const [id, entry] of this.map)
       if (!active.has(id)) {
@@ -112,6 +114,7 @@ export class Bank {
   dispose() {
     this.colors?.dispose()
     this.colors = undefined
+    this.sourceLayer = undefined
     this.mosaic = undefined
     this.soft = undefined
     this.stills.evict(0)
@@ -239,6 +242,71 @@ function paint(ctx: Context, c: Clip, bank: Bank, p: Project, sample?: Drawable 
     soft?.finish(ctx, g!, vw, vh)
   }
   ctx.restore()
+}
+// Apply the camera's correction before clip color, keying, masking and
+// transitions. A plain clip only needs the existing color pass. When effects
+// stack, finish the source pass before touching the shared GPU buffers again.
+function paintSource(
+  ctx: Context,
+  c: Clip,
+  bank: Bank,
+  p: Project,
+  sample: Drawable,
+  preset: NonNullable<Asset['sourceColor']>,
+) {
+  if (
+    !hasTone(c) &&
+    c.brightness === 100 &&
+    c.saturation === 100 &&
+    c.contrast === 100 &&
+    !c.grade?.chroma &&
+    !c.grade?.look &&
+    !c.grade?.pixelSize
+  ) {
+    paint(
+      ctx,
+      { ...c, ...preset.values, grade: preset.lut ? { ...c.grade, ...preset.lut } : c.grade },
+      bank,
+      p,
+      sample,
+    )
+    return
+  }
+  const { displayWidth: w, displayHeight: h } = sample
+  const fit = Math.min(ctx.canvas.width / w, ctx.canvas.height / h)
+  const scale = Math.min(1, fit * Math.max(1, c.scale / 100), Math.sqrt((3840 * 2160) / (w * h)))
+  const width = Math.max(1, Math.round(w * scale)),
+    height = Math.max(1, Math.round(h * scale))
+  const canvas = (bank.sourceLayer ??= new OffscreenCanvas(width, height))
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width
+    canvas.height = height
+  }
+  const surface = canvas.getContext('2d')!
+  surface.clearRect(0, 0, width, height)
+  paint(
+    surface,
+    {
+      ...c,
+      ...preset.values,
+      grade: preset.lut,
+      blend: undefined,
+      opacity: 100,
+      x: 0,
+      y: 0,
+      angle: 0,
+      scale: 100,
+    },
+    bank,
+    p,
+    sample,
+  )
+  paint(ctx, c, bank, p, {
+    displayWidth: w,
+    displayHeight: h,
+    close() {},
+    draw: (target, x, y, vw, vh) => target.drawImage(canvas, x, y, vw, vh),
+  })
 }
 function* stamps(c: Clip, first: number, end: number, origin: number, step: number, limit?: number) {
   const stride = strideTicks(step),
@@ -420,7 +488,13 @@ export async function* frames(
         close: () => {},
       }
     }
-    paint(ctx, c.motion?.length ? { ...c, ...pose(c, f, step) } : c, bank, p, l.sample)
+    const state = c.motion?.length ? { ...c, ...pose(c, f, step) } : c
+    const source =
+      !bank.bypassColor && l.sample && !c.sequence
+        ? byId.get(c.visual?.id || c.asset)?.sourceColor
+        : undefined
+    if (source && l.sample) paintSource(ctx, state, bank, p, l.sample, source)
+    else paint(ctx, state, bank, p, l.sample)
   }
   function transition(ctx: Context, s: Seam, base: Layer, extra: Layer | undefined, f: number) {
     const { width: w, height: h } = ctx.canvas

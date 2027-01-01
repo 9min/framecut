@@ -68,6 +68,21 @@ try {
     { ...scope, operations: [{ ...blend, patch: { blend: 'destination-out' } }] },
     true,
   )
+  const globalLook = await invoke('edit_preview', {
+    ...scope,
+    operations: [
+      { type: 'saveColorPreset', id: ctx.clips[0].id, name: '자연광' },
+      { type: 'sourceColor', asset: ctx.assets[1].id, name: '자연광' },
+      { type: 'sourceColor', asset: ctx.assets[1].id, name: null },
+    ],
+  })
+  assert.match(globalLook.changes[1], /없음 → 자연광[\s\S]*원본 사용 컷 1개/)
+  assert.match(globalLook.changes[2], /자연광 → 해제/)
+  await invoke(
+    'edit_preview',
+    { ...scope, operations: [{ type: 'sourceColor', asset: ctx.assets[0].id, name: '미등록' }] },
+    true,
+  )
   const palette = await invoke('edit_preview', {
     ...scope,
     operations: [

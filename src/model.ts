@@ -1,3 +1,4 @@
+import { sourceColor, type SourceColorEdit } from './source-color.ts'
 import { blendModes, type BlendMode } from './blends.ts'
 import type { MediaInfo } from './media-info.ts'
 import { checkNotes, changeNotes, rippleNotes, type FrameNote, type NoteEdit } from './notes.ts'
@@ -70,6 +71,7 @@ export type Asset = {
   height: number
   hasSound: boolean
   sourceTag?: string
+  sourceColor?: ColorPreset
   poster: string
   strip: string
   peaks?: number[]
@@ -260,6 +262,7 @@ export const actions = {
   importColorPreset: '색상 프리셋 가져오기',
   deleteColorPreset: '색상 프리셋 삭제',
   applyColorPreset: '색상 프리셋 적용',
+  sourceColor: '원본 색 보정',
   captionStyle: '자막 스타일',
   mixer: '믹서',
   transition: '영상 전환',
@@ -334,6 +337,7 @@ export type Action =
   | DetachEdit
   | PairEdit
   | PresetEdit
+  | SourceColorEdit
   | PasteAttributes
   | GradeEdit
   | TitleEdit
@@ -369,7 +373,13 @@ function guard(ok: unknown, message: string): asserts ok {
   if (!ok) throw Error(message)
 }
 export function validate(p: Project) {
-  if (p.colorPresets !== undefined) checkPresets(p.colorPresets, new Set(p.looks?.map((l) => l.id)))
+  const looks = new Set(p.looks?.map((l) => l.id))
+  checkPresets(p.colorPresets, looks)
+  for (const a of p.assets)
+    if (a.sourceColor !== undefined) {
+      guard(a.kind === 'video' || a.kind === 'image', '영상과 사진만 원본을 보정할 수 있습니다.')
+      checkPresets([a.sourceColor], looks)
+    }
   validateTimeline(p)
   validateSequences(p, validateTimeline)
   return p
@@ -579,6 +589,9 @@ export function edit(p: Project, a: Action): Project {
       q.clips.push(sound)
       return validate({ ...project, clips: q.clips })
     }
+    case 'sourceColor':
+      q.assets = sourceColor(p, a)
+      break
     case 'applyColorPreset':
       q.clips = applyPreset(p, a)
       break
