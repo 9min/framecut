@@ -99,7 +99,10 @@ export function Speech({ s, close, seek }: { s: Session; close: () => void; seek
       )
         throw Error('기존 자막과 겹칩니다. 해당 문장의 선택을 해제하거나 SRT로 저장하세요.')
       const result = remove
-        ? chosen.reduceRight((q, c) => edit(q, { type: 'ripple', a: c.start, b: stop(c) }), p)
+        ? chosen.reduceRight(
+            (q, c) => edit(q, { type: 'ripple', primary: input.lane, a: c.start, b: stop(c) }),
+            p,
+          )
         : edit(p, { type: 'import', assets: [], clips: chosen })
       s.commit(result, remove ? '' : chosen[0].id, chosen[0].start)
       close()
@@ -205,7 +208,7 @@ export function Speech({ s, close, seek }: { s: Session; close: () => void; seek
             </div>
             <p>
               {remove
-                ? '선택한 대사 구간이 잠기지 않은 모든 트랙에서 삭제됩니다. 뒤쪽 클립은 앞으로 이동합니다.'
+                ? '원본 트랙과 리플 동기화가 켜진 잠금 해제 트랙에서 선택한 대사를 삭제합니다. 뒤쪽 클립은 앞으로 이동합니다.'
                 : '문구와 시간을 확인하세요. 선택한 문장만 T1 트랙에 추가합니다.'}
             </p>
             <div className="speech-filter">

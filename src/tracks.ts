@@ -6,7 +6,21 @@ export const channels = [...videos, ...audios] as const
 export const lanes = ['T1', ...channels] as const
 export type Channel = (typeof channels)[number]
 export type Lane = (typeof lanes)[number]
-export type Layout = { order: Channel[]; names: Partial<Record<Channel, string>> }
+export type Sync = { ripple: boolean; insert: boolean }
+export const defaultSync: Readonly<Sync> = { ripple: true, insert: false }
+export type SyncEdit = { type: 'sync'; lane: Lane; mode: keyof Sync; on: boolean }
+export type Layout = {
+  order: Channel[]
+  names: Partial<Record<Channel, string>>
+  sync?: Partial<Record<Lane, Sync>>
+}
+
+export function followers(p: Project, mode: keyof Sync, primary?: Lane) {
+  const { order, sync } = layout(p)
+  return (['T1', ...order] as Lane[]).filter(
+    (lane) => !p.locks[lane] && (lane === primary || (sync?.[lane] ?? defaultSync)[mode]),
+  )
+}
 export type TrackEdit = {
   type: 'track'
   lane: Channel
@@ -49,6 +63,22 @@ export function validateTracks(p: Project) {
   )
     throw Error('트랙 순서가 올바르지 않습니다.')
   const valid = new Set<Lane>(['T1', ...t.order])
+  if (t.sync !== undefined) {
+    if (
+      !t.sync ||
+      typeof t.sync !== 'object' ||
+      Array.isArray(t.sync) ||
+      Object.entries(t.sync).some(
+        ([lane, v]) =>
+          !valid.has(lane as Lane) ||
+          !v ||
+          Object.keys(v).length !== 2 ||
+          typeof v.insert !== 'boolean' ||
+          typeof v.ripple !== 'boolean',
+      )
+    )
+      throw Error('트랙 동기화 설정을 확인하세요.')
+  }
   for (const [k, name] of Object.entries(t.names)) {
     if (k === 'T1' || !valid.has(k as Lane) || typeof name !== 'string' || !name.trim() || name.length > 32)
       throw Error('트랙 이름을 확인하세요.')
@@ -73,7 +103,7 @@ export function changeTracks(p: Project, a: TrackEdit): Project {
   const { lane } = a
   const index = order.indexOf(lane)
   if (!channels.includes(lane)) throw Error('트랙 종류를 확인하세요.')
-  const q = { ...p, tracks: { order, names } }
+  const q = { ...p, tracks: { ...current, order, names } }
   if (p.locks[lane]) throw Error(lane + ' 트랙이 잠겨 있습니다.')
   if (a.action === 'add') {
     if (index >= 0) throw Error(lane + ' 트랙이 이미 있습니다.')
@@ -86,6 +116,10 @@ export function changeTracks(p: Project, a: TrackEdit): Project {
       throw Error('클립이 남아 있습니다. 빈 트랙만 삭제할 수 있습니다.')
     order.splice(index, 1)
     delete names[lane]
+    if (current.sync) {
+      q.tracks.sync = { ...current.sync }
+      delete q.tracks.sync[lane]
+    }
     q.muted = { ...p.muted }
     q.locks = { ...p.locks }
     delete q.muted[lane]

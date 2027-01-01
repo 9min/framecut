@@ -4,7 +4,7 @@ import { LocateFixed } from 'lucide-react'
 import { matchSource, sourceUses, type Match } from './match.ts'
 import { ZonePanel } from './zone-ui.tsx'
 import { TrackPanel } from './tracks-ui.tsx'
-import { isAudio, isVideo, layout } from './tracks.ts'
+import { isAudio, isVideo, layout, followers } from './tracks.ts'
 import { AttributeDialog } from './attributes-ui.tsx'
 import { formats, type Format } from './delivery.ts'
 import { Meter, MixerPanel } from './mixer-ui.tsx'
@@ -385,7 +385,7 @@ function App({ s }: { s: Session }) {
       return
     }
     if (item && !project.locks[item.lane]) {
-      if (ripple) act({ type: 'ripple', a: item.start, b: stop(item) }, '', item.start)
+      if (ripple) act({ type: 'ripple', primary: item.lane, a: item.start, b: stop(item) }, '', item.start)
       else act({ type: 'remove', id: item.id }, '')
     } else message('잠기지 않은 클립을 선택하세요.')
   }
@@ -1481,6 +1481,7 @@ function App({ s }: { s: Session }) {
             )
           }}
           targets={layout(project).order}
+          linked={followers(project, 'insert')}
           marks={marks.current}
           overlay={(span) => insert(sample, 'V2', s.state.head, span)}
           proxy={proxies.options(sample)}

@@ -16,6 +16,9 @@ import {
   type Lane,
   type Layout,
   type TrackEdit,
+  type SyncEdit,
+  followers,
+  defaultSync,
   changeTracks,
   validateTracks,
   isAudio,
@@ -203,6 +206,7 @@ export function demo(peaks: number[]): Project {
 }
 export const actions = {
   track: '트랙 관리',
+  sync: '트랙 동기화',
   detachAudio: '오디오 분리',
   pasteAttributes: '속성 붙여넣기',
   grade: '영상 효과',
@@ -246,6 +250,7 @@ export const actions = {
 }
 export type Action =
   | TrackEdit
+  | SyncEdit
   | DetachEdit
   | PasteAttributes
   | GradeEdit
@@ -263,7 +268,8 @@ export type Action =
   | { type: 'import'; assets: Asset[]; clips: Clip[] }
   | { type: 'change'; id: string; patch: Partial<Clip> }
   | { type: 'split'; id: string; frame: number }
-  | { type: 'ripple' | 'lift'; a: number; b: number; lanes?: Lane[] }
+  | { type: 'ripple'; a: number; b: number; lanes?: Lane[]; primary?: Lane }
+  | { type: 'lift'; a: number; b: number; lanes?: Lane[] }
   | { type: 'remove'; id: string }
   | { type: 'lock' | 'mute'; lane: Lane }
   | { type: 'marker'; frame: number }
@@ -387,6 +393,7 @@ function preservesPlayback(p: Project, q: Project, a: Action) {
     case 'ungroup':
     case 'marker':
     case 'lock':
+    case 'sync':
       return true
     default:
       return false
@@ -407,6 +414,13 @@ export function edit(p: Project, a: Action): Project {
     q.clips[q.clips.indexOf(c)] = { ...c, ...v }
   }
   switch (a.type) {
+    case 'sync': {
+      writable(a.lane)
+      const tracks = layout(p)
+      const flags = tracks.sync?.[a.lane] ?? defaultSync
+      q.tracks = { ...tracks, sync: { ...tracks.sync, [a.lane]: { ...flags, [a.mode]: a.on } } }
+      break
+    }
     case 'track':
       return validate(changeTracks(p, a))
     case 'detachAudio': {
@@ -572,9 +586,11 @@ export function edit(p: Project, a: Action): Project {
       const incoming = a.clip,
         insert = a.mode === 'insert'
       writable(incoming.lane)
+      const targets = new Set<Lane>(insert ? followers(p, 'insert') : [])
+      targets.add(incoming.lane)
       q.clips = [incoming]
       for (const c of p.clips) {
-        if (c.lane !== incoming.lane || stop(c) <= incoming.start) {
+        if (!targets.has(c.lane) || stop(c) <= incoming.start) {
           q.clips.push(c)
           continue
         }
@@ -629,6 +645,14 @@ export function edit(p: Project, a: Action): Project {
         Number.isSafeInteger(a.a) && Number.isSafeInteger(a.b) && d > 0 && a.a >= 0 && a.b <= duration(p),
         '편집할 인·아웃 구간을 확인하세요.',
       )
+      const primary = a.type === 'ripple' ? a.primary : undefined
+      if (primary !== undefined) {
+        guard(
+          !a.lanes && (primary === 'T1' || layout(p).order.includes(primary)),
+          '직접 편집할 트랙을 확인하세요.',
+        )
+        writable(primary)
+      }
       const selected = a.lanes && new Set(a.lanes)
       if (selected) {
         guard(selected.size > 0 && selected.size === a.lanes!.length, '대상 트랙을 중복 없이 선택하세요.')
@@ -638,13 +662,14 @@ export function edit(p: Project, a: Action): Project {
           writable(lane)
         }
       }
+      const targets = selected ?? (ripple ? new Set(followers(p, 'ripple', primary)) : undefined)
       q.clips = []
       let changed = false
       for (const c of p.clips) {
         if (
           stop(c) <= a.a ||
           p.locks[c.lane] ||
-          (selected && !selected.has(c.lane)) ||
+          (targets && !targets.has(c.lane)) ||
           (!ripple && c.start >= a.b)
         ) {
           q.clips.push(c)
@@ -669,7 +694,8 @@ export function edit(p: Project, a: Action): Project {
       // A track-scoped edit leaves them anchored to the other lanes.
       if (ripple && !selected)
         q.markers = p.markers.filter((f) => f < a.a || f >= a.b).map((f) => (f >= a.b ? f - d : f))
-      if (selected || !ripple) guard(changed, '대상 트랙에서 편집할 클립을 찾지 못했습니다.')
+      if (selected || !ripple || p.tracks?.sync)
+        guard(changed, '대상 트랙에서 편집할 클립을 찾지 못했습니다.')
       break
     }
   }
@@ -711,5 +737,10 @@ export function rippleTrim(p: Project, selected: Clip | undefined, head: number,
   const c = selected && at(selected, head) ? selected : selectVideo(p, head)
   if (!c || head <= c.start || head >= stop(c)) throw Error('트림할 클립 안에 재생 헤드를 놓으세요.')
   if (p.locks[c.lane]) throw Error(c.lane + ' 트랙이 잠겨 있습니다.')
-  return { type: 'ripple' as const, a: side === 'left' ? c.start : head, b: side === 'left' ? head : stop(c) }
+  return {
+    type: 'ripple' as const,
+    primary: c.lane,
+    a: side === 'left' ? c.start : head,
+    b: side === 'left' ? head : stop(c),
+  }
 }

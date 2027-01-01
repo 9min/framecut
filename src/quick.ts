@@ -39,7 +39,7 @@ export async function silences(
   const pad = Math.round(FPS * padding)
   function flush() {
     if (begin >= 0 && f - begin >= Math.ceil(FPS * minimum) && f - begin > pad * 2)
-      ranges.push({ type: 'ripple', a: begin + pad, b: f - pad })
+      ranges.push({ type: 'ripple', primary: c.lane, a: begin + pad, b: f - pad })
     begin = -1
   }
   for await (const { samples } of mix(source, bank, c.start, stop(c))) {
@@ -102,7 +102,15 @@ export function parseCommands(
     const opTrack = s.match(/^([AV][1-8])\s*(?:트랙\s*)?(위로|아래로|삭제|이름\s+(.+))$/i)
     const toLane = s.match(/^(?:선택한?\s*클립\s*)?([AV][1-8])(?:으)?로\s*이동$/i)
     const detach = s.match(/^(?:오디오|음향|소리)\s*분리(?:\s+(A[1-8]))?$/i)
-    if (detach) {
+    const sync = s.match(/^([AV][1-8]|T1)\s*(리플|삽입)\s*동기화\s*(켜기|끄기)$/i)
+    if (sync) {
+      op = {
+        type: 'sync',
+        lane: sync[1].toUpperCase() as Lane,
+        mode: sync[2] === '리플' ? 'ripple' : 'insert',
+        on: sync[3] === '켜기',
+      }
+    } else if (detach) {
       if (!selected || ids.length !== 1) throw Error('소리를 분리할 영상 클립 하나를 선택하세요.')
       const lane = detach[1]?.toUpperCase()
       op = { type: 'detachAudio', id: selected.id, lane: isAudioTrack(lane) ? lane : undefined }

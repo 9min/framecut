@@ -1,0 +1,86 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { project } from './edit-kit.mjs'
+await project('sync', async ({ page, click, key, jump, total, shot, folder, input }) => {
+  const open = async () => {
+    await click('트랙 관리')
+    await page.locator('dialog summary').click()
+  }
+  const rip = page.getByLabel('A1 리플 동기화')
+  const insert = page.getByLabel('A1 삽입 동기화')
+  const starts = (lane) =>
+    page
+      .locator('.' + lane + ' .clip')
+      .evaluateAll((els) => els.map((el) => Number(el.dataset.start)).sort((a, b) => a - b))
+  async function wav(name) {
+    await click('내보내기')
+    await click('WAV 오디오')
+    const job = page.waitForEvent('download')
+    await click('WAV로 저장')
+    const path = folder + '/sync-' + name + '.wav'
+    await (await job).saveAs(path)
+    await page.locator('dialog').waitFor({ state: 'hidden' })
+    return readFileSync(path).subarray(44)
+  }
+  await total(20)
+  await click('클립 B.mp4')
+  await key('Delete')
+  await click('클립 A.mp4')
+  await click('오디오 분리')
+  await click('오디오 트랙 믹서')
+  await click('A1 솔로')
+  await click('닫기')
+  const original = await wav('original')
+  assert.ok(original.some((x) => x))
+  await open()
+  assert.ok(await rip.isChecked())
+  assert.ok(!(await insert.isChecked()))
+  await rip.uncheck()
+  await insert.check()
+  await shot()
+  await click('닫기')
+  await key('Control+z')
+  await open()
+  assert.ok(!(await insert.isChecked()))
+  await click('닫기')
+  await key('Control+Shift+z')
+  await page.reload()
+  await page.locator('.A1 .clip').first().waitFor()
+  await open()
+  assert.ok(!(await rip.isChecked()) && (await insert.isChecked()))
+  await page.locator('dialog').getByLabel('A1 잠금').click()
+  assert.ok((await insert.isDisabled()) && (await rip.isDisabled()))
+  await page.locator('dialog').getByLabel('A1 잠금').click()
+  await click('닫기')
+  await jump(90)
+  await click('B.mp4 미리보기')
+  await page.getByText('삽입 시 함께 이동 · A1').waitFor()
+  await input('원본 시작 프레임', 60)
+  await input('원본 끝 프레임', 120)
+  await click('재생 위치에 삽입')
+  await total(12)
+  assert.deepEqual(await starts('A1'), [0, 150])
+  assert.deepEqual(await starts('V1'), [0, 90, 150])
+  const expected = Buffer.concat([
+    original.subarray(0, 90 * 9600),
+    Buffer.alloc(60 * 9600),
+    original.subarray(90 * 9600),
+  ])
+  const placed = await wav('insert')
+  assert.ok(placed.equals(expected), '삽입 구간 밖에서 음원이 달라졌습니다.')
+  await click('클립 B.mp4')
+  await key('Shift+Delete')
+  assert.deepEqual(await starts('V1'), [0, 90])
+  assert.deepEqual(await starts('A1'), [0, 150])
+  const fixed = await wav('ripple')
+  assert.ok(fixed.equals(expected), '리플에서 제외한 음원이 움직였습니다.')
+  await jump(15)
+  await key('i')
+  await jump(60)
+  await key('o')
+  await key("'")
+  await page.getByLabel('A1 구간 편집').waitFor()
+  assert.ok(!(await page.getByLabel('A1 구간 편집').isChecked()))
+  await shot('-zone')
+  return { insertGap: 60, samples: fixed.length / 6, identical: true }
+})

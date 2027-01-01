@@ -19,7 +19,9 @@ export function ZonePanel({ p, a, b, mode, apply, close }: Props) {
   const [type, setType] = useState(mode)
   const { order, names } = layout(p)
   const rows: Lane[] = ['T1', ...order]
-  const [excluded, setExcluded] = useState<Lane[]>([])
+  const [manual, setExcluded] = useState<Lane[]>()
+  const excluded =
+    manual ?? (type === 'ripple' ? rows.filter((l) => p.tracks?.sync?.[l]?.ripple === false) : [])
   const lift = type === 'lift'
   const before = duration(p)
   const affected = useMemo(() => {

@@ -3116,6 +3116,76 @@ dialog:has(.speech) {
 dialog:has(.track-panel) {
   width: min(534px, 95vw);
 }
+.source-sync {
+  display: block;
+  color: var(--mint);
+  margin-top: 7px;
+}
+.sync-panel {
+  background: #191b20;
+  border: 1px solid #363941;
+  border-radius: 7px;
+  padding: 0 12px;
+  margin-bottom: 8px;
+}
+.sync-panel summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 10px 0;
+}
+.sync-panel summary small {
+  font-weight: 400;
+  margin-left: 10px;
+  color: var(--mint);
+}
+.sync-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(2, clamp(56px, 17vw, 85px));
+  align-items: center;
+  border-top: 1px solid #30323a;
+  text-align: center;
+  font-size: 13px;
+}
+.sync-row span:first-child {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+.sync-row b {
+  font-family: ui-monospace, monospace;
+  margin-right: 12px;
+}
+.sync-row svg {
+  margin-right: 5px;
+}
+.sync-row label {
+  display: grid;
+  place-items: center;
+  height: 34px;
+  cursor: pointer;
+}
+.sync-row input {
+  accent-color: var(--mint);
+  width: 16px;
+  height: 16px;
+  cursor: inherit;
+}
+.sync-row[data-locked='true'] {
+  opacity: 0.6;
+}
+.sync-row[data-locked='true'] label {
+  cursor: default;
+}
+.sync-head {
+  font-size: 12px;
+  color: #aab0ba;
+  height: 30px;
+}
+.sync-panel > small {
+  display: block;
+  padding: 7px 0 10px;
+}
 .track-panel section {
   padding: 8px 0 14px;
 }

@@ -22,6 +22,7 @@ const jobs = group.length
       'gestures',
       'group',
       'tracks',
+      'sync',
       'track-move',
       'zone',
       'detach',

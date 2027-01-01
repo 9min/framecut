@@ -65,6 +65,16 @@ try {
   assert.equal(peak.operations[0].patch.gain, peak.peak.next)
   assert.ok(Math.abs(peak.peak.db - peak.peak.gain + peak.peak.next + 6) < 0.002)
   assert.equal((await invoke('editor_context')).revision, revision)
+  const linked = await invoke('edit_preview', {
+    ...scope,
+    operations: [
+      { type: 'sync', lane: 'A1', mode: 'insert', on: true },
+      { type: 'place', mode: 'insert', lane: 'V1', frame: 60, asset: ctx.clips[0].asset, offset: 0, len: 15 },
+    ],
+  })
+  assert.match(linked.changes[0], /A1 삽입 동기화 켜기/)
+  assert.match(linked.changes[1], /함께 이동 · A1/)
+  assert.equal(linked.framesAfter, 615)
   for (const type of ['lift', 'ripple']) {
     const zone = await invoke('edit_preview', {
       ...scope,

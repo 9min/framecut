@@ -29,6 +29,7 @@ const labels = {
   gestures: '타임라인 조작',
   group: '그룹 편집',
   tracks: '트랙 순서·영상 합성',
+  sync: '삽입과 리플의 트랙별 동기화',
   'track-move': '수직 이동·시각 유지',
   zone: '트랙별 들어내기·리플 삭제',
   match: '원본 프레임 양방향 찾기',

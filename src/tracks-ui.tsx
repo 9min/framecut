@@ -1,16 +1,58 @@
 import { ArrowUp, ArrowDown, Film, Music2, Trash2, Lock, LockOpen, Plus } from 'lucide-react'
 import type { Action, Project } from './model.ts'
-import { layout, nextLane, isAudio, type Channel } from './tracks.ts'
+import { defaultSync, layout, nextLane, isAudio, type Lane, type Channel } from './tracks.ts'
 import { Icon, Modal } from './ui.tsx'
 
 export function TrackPanel({ p, act, close }: { p: Project; act: (a: Action) => void; close: () => void }) {
-  const { order, names } = layout(p)
+  const { order, names, sync } = layout(p)
+  const rows: Lane[] = ['T1', ...order]
+  const changed = rows.filter((l) => sync?.[l]?.insert || sync?.[l]?.ripple === false)
   const counts = new Map<Channel, number>()
   for (const c of p.clips) if (c.lane !== 'T1') counts.set(c.lane, (counts.get(c.lane) ?? 0) + 1)
   return (
     <Modal title="트랙 관리" close={close}>
       <div className="track-panel">
         <p>위에 있는 영상이 앞에 보입니다. 트랙을 옮겨도 번호와 믹서 설정은 유지됩니다.</p>
+        <details className="sync-panel">
+          <summary>
+            트랙 동기화{' '}
+            <small>
+              {changed.length ? '변경한 트랙 · ' + changed.join(' · ') : '리플 전체 · 삽입 대상만'}
+            </small>
+          </summary>
+          <div className="sync-row sync-head">
+            <span>함께 이동할 트랙</span>
+            <span>리플 삭제</span>
+            <span>삽입</span>
+          </div>
+          {rows.map((lane) => {
+            const locked = !!p.locks[lane]
+            const flags = sync?.[lane] ?? defaultSync
+            return (
+              <div className="sync-row" key={lane} data-locked={locked}>
+                <span>
+                  <b>{lane}</b>
+                  {locked && <Lock size={12} />}
+                  {lane === 'T1'
+                    ? '자막'
+                    : names[lane] || (isAudio(lane) ? '오디오 ' : '영상 ') + lane.slice(1)}
+                </span>
+                {(['ripple', 'insert'] as const).map((mode) => (
+                  <label key={mode}>
+                    <input
+                      type="checkbox"
+                      checked={flags[mode]}
+                      disabled={locked}
+                      aria-label={lane + (mode === 'ripple' ? ' 리플' : ' 삽입') + ' 동기화'}
+                      onChange={(e) => act({ type: 'sync', lane, mode, on: e.currentTarget.checked })}
+                    />
+                  </label>
+                ))}
+              </div>
+            )
+          })}
+          <small>직접 편집하는 트랙은 항상 포함됩니다. 잠긴 트랙은 움직이지 않습니다.</small>
+        </details>
         {(['video', 'audio'] as const).map((kind) => {
           const audio = kind === 'audio',
             Glyph = audio ? Music2 : Film,

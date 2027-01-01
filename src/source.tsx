@@ -14,6 +14,7 @@ export function AssetModal({
   jumpTo,
   match,
   targets,
+  linked,
   asset,
   files,
   close,
@@ -28,6 +29,7 @@ export function AssetModal({
   locate: (sourceFrame: number) => SourceUse[]
   jumpTo: (use: SourceUse) => void
   targets: Channel[]
+  linked: string[]
   overlay: (s: Span) => void
   proxy: ReactNode
   compare?: (s: Span) => void
@@ -46,6 +48,7 @@ export function AssetModal({
   const available = targets.filter((l) =>
     isAudio(l) ? asset.hasSound || asset.kind === 'audio' : asset.kind !== 'audio',
   )
+  const following = linked.filter((l) => l !== destination)
   const count = asset.frames
   const [{ a, b }, set] = useState(() => marks.get(asset.id) || { a: 0, b: count })
   const media = useRef<HTMLMediaElement | null>(null)
@@ -321,6 +324,9 @@ export function AssetModal({
               ))}
             </select>
           </label>
+        )}
+        {following.length > 0 && (
+          <small className="source-sync">삽입 시 함께 이동 · {following.join(' · ')}</small>
         )}
         <div className="place">
           {asset.kind !== 'audio' && (

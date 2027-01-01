@@ -138,7 +138,7 @@ export function Assistant({
           detected: cuts,
           message:
             request.type === 'silence'
-              ? cuts.length + '개 무음 구간 · 잠금 해제된 모든 트랙에서 삭제'
+              ? cuts.length + '개 무음 구간 · 원본 트랙과 리플 동기화 트랙에서 삭제'
               : cuts.length + '개 컷 · ' + (request.mode === 'markers' ? '마커 추가' : '선택한 클립만 분할'),
         })
       } else {
@@ -319,8 +319,8 @@ export function Assistant({
             ) : audio ? (
               <>
                 <p>
-                  −42dBFS 아래 구간을 찾아 표시합니다. 선택한 구간은 잠기지 않은 모든 트랙에서 함께
-                  삭제됩니다.
+                  −42dBFS 아래 구간을 찾아 표시합니다. 선택한 구간은 원본 트랙과 리플 동기화가 켜진 잠금 해제
+                  트랙에서 함께 삭제됩니다.
                 </p>
                 <label>
                   최소 무음 길이 (초)
