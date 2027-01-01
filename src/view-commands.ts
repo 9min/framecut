@@ -61,6 +61,8 @@ export function viewRequest(text: string): Transport | undefined {
       layout: compare[1] === '좌우' ? 'vertical' : 'horizontal',
       position: compare[2] ? Number(compare[2]) : 50,
     }
+  const color = line.match(/^미리보기색(?:상)?보정(끄기|켜기)$/)
+  if (color) return { type: 'preview_color', on: color[1] === '켜기' }
   const preview = line.match(/^미리보기(?:재생)?(30|60)(?:fps|프레임)$/i)
   if (preview) return { type: 'preview_rate', fps: Number(preview[1]) as 30 | 60 }
   const quality = line.match(/^미리보기(?:해상도)?(360|540|720|1080)p?$/i)
@@ -158,6 +160,8 @@ export function describeView(c: Transport, p: Project, head: number): string {
     }
     case 'scopes':
       return c.mode === 'off' ? '영상 스코프 닫기' : scopeNames[c.mode] + ' 열기'
+    case 'preview_color':
+      return '미리보기 색 보정 ' + (c.on ? '켜기' : '끄기') + ' · 내보내기에는 보정 적용'
     case 'preview_rate':
       return '미리보기 · ' + c.fps + 'fps로 전환하고 일시 정지'
     case 'quality':

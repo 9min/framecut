@@ -389,6 +389,11 @@ try {
     { ...scope, control: { type: 'comparison', action: 'capture', position: 101 } },
     true,
   )
+  await command({ type: 'preview_color', on: false })
+  await btn('미리보기 색 보정 다시 켜기').waitFor()
+  assert.equal((await invoke('editor_context')).viewer.previewColor, false)
+  await command({ type: 'preview_color', on: true })
+  assert.equal((await invoke('editor_context')).viewer.previewColor, true)
   await command({ type: 'preview_rate', fps: 60 })
   assert.equal((await invoke('editor_context')).viewer.previewRate, 60)
   await command({ type: 'quality', size: 540 })

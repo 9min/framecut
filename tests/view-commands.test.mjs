@@ -17,6 +17,8 @@ test('viewer preview covers every transport command with an explicit action', ()
     '구간 반복 켜기',
     '미리보기 720p',
     '미리보기 60fps',
+    '미리보기 색 보정 끄기',
+    '미리보기 색상 보정 켜기',
     '영상 스코프 열기',
     'RGB 퍼레이드 보기',
     '히스토그램 열기',

@@ -19,6 +19,9 @@ import { editTicks, strideTicks } from './output-rates.ts'
 export type Sources = Record<string, Blob>
 type Source = { input: Input; video?: VideoSampleSink; audio?: AudioSampleSink; origin: number }
 export class Bank {
+  // Only the interactive monitor changes this flag. Export and analysis
+  // workers always create their own bank with grading enabled.
+  bypassColor = false
   soft?: SoftMask
   colors?: ColorPipeline
   mosaic?: OffscreenCanvas[]
@@ -159,8 +162,8 @@ function mosaic(
 }
 function paint(ctx: Context, c: Clip, bank: Bank, p: Project, sample?: Drawable | null) {
   const { width: w, height: h } = ctx.canvas
-  const corrected = c.brightness !== 100 || c.contrast !== 100 || c.saturation !== 100
-  const hasLook = c.grade?.look && c.grade.amount !== 0
+  const corrected = !bank.bypassColor && (c.brightness !== 100 || c.contrast !== 100 || c.saturation !== 100)
+  const hasLook = !bank.bypassColor && c.grade?.look && c.grade.amount !== 0
   const block = c.grade?.pixelSize
   if (c.adjustment && (!c.opacity || (!corrected && !hasLook && !block))) return
   ctx.save()
@@ -212,14 +215,14 @@ function paint(ctx: Context, c: Clip, bank: Bank, p: Project, sample?: Drawable 
     const vw = sample.displayWidth * s,
       vh = sample.displayHeight * s
     if (!soft && g && (g.crop || (g.matte && g.matte !== 'none'))) clipShape(ctx, g, vw, vh)
-    if (g && (g.chroma || (g.look && g.amount !== 0))) {
+    if (g && (g.chroma || hasLook)) {
       const factor = Math.min(sample.displayWidth / vw, Math.max(1, c.scale / 100))
       const canvas = (bank.colors ??= new ColorPipeline()).filter(
         sample,
         vw * factor,
         vh * factor,
         g,
-        p.looks?.find((l) => l.id === g.look),
+        hasLook ? p.looks?.find((l) => l.id === g.look) : undefined,
       )
       if (block) mosaic(target, bank, block, canvas, vw, vh, true)
       else target.drawImage(canvas, -vw / 2, -vh / 2, vw, vh)

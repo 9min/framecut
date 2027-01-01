@@ -75,6 +75,7 @@ node scripts/verify_release.mjs local
 | 확인할 작업 | 실행 명령 |
 | --- | --- |
 | 배포용 빌드에서 속성 4종의 첫 요청 실패, 재시도 중 선택 변경과 입력 유지 | `npm run build && RUN=fields npm run test:browser -- inspector-bundle inspector panels` |
+| 보정 전후·중첩·MP4 픽셀 대조, 크로마 키·마스크·모자이크 유지 | `RUN=color npm run test:browser -- preview-color grade mosaic mcp` |
 | 비교 화면 세 방식의 표시 픽셀·분할선 조작·해상도 전환·출력 600장 확인 | `RUN=compare npm run test:browser -- reference mcp` |
 | 영상 스코프 네 종류, 좁은 창, 작업 스레드 종료와 배포용 파일 복구 | `npm run build && RUN=scope npm run test:browser -- scopes mcp` |
 | 5개 화면 폭에서 미리보기·소스 모니터·구간 편집 폭 확인 | `RUN=layout npm run test:browser -- screens` |

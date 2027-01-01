@@ -72,6 +72,7 @@ const jobs = group.length
       'grade',
       'scopes',
       'reference',
+      'preview-color',
       'mosaic',
       'track-mask',
       'soft-mask',

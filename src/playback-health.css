@@ -2,6 +2,23 @@
   position: relative;
   container-type: size;
 }
+.stage .color-bypass {
+  position: absolute;
+  z-index: 4;
+  bottom: 7px;
+  border: 1px solid #c69150;
+  background: #221911e8;
+  border-radius: 5px;
+  color: #ffca8c;
+  font-size: 11px;
+  line-height: 1.3;
+  padding: 5px 9px;
+  box-shadow: 0 1px 4px #0007;
+}
+.stage .color-bypass:not(:disabled):hover {
+  background: #563b23;
+  color: #fff7ef;
+}
 .playback-health > .icon[data-signal='warn'] {
   color: #ffba80;
   background: #ff99421a;

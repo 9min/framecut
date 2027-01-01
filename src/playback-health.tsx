@@ -27,6 +27,8 @@ export function playbackReport(engine: Monitor, id: string) {
 type Props = {
   compare: () => void
   comparison: boolean
+  showColor: boolean
+  changeColor: (on: boolean) => void
   proxies: ReturnType<typeof useProxies>['manager']
   manageProxies: () => void
   engine: Monitor
@@ -43,6 +45,8 @@ type Props = {
 export function PlaybackHealth({
   compare,
   comparison,
+  showColor,
+  changeColor,
   engine,
   id,
   playing,
@@ -199,6 +203,18 @@ export function PlaybackHealth({
               {comparison ? '화면 비교 닫기' : '현재 화면 고정하고 비교'} · Shift+B
             </button>
           )}
+          {!!total && (
+            <button
+              className="playback-action"
+              onClick={() => {
+                close()
+                changeColor(!showColor)
+              }}
+            >
+              미리보기 색 보정 {showColor ? '끄기' : '켜기'} · Shift+G
+            </button>
+          )}
+          {!showColor && <p>색상과 LUT만 잠시 껐습니다. 내보낼 때는 보정이 적용됩니다.</p>}
           {!!proxies.assets.length && (
             <button
               className="playback-action"

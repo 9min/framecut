@@ -282,6 +282,13 @@ function App({ s }: { s: Session }) {
     }
     setScopes(next)
   }
+  const [bypassFor, bypass] = useState<string>()
+  const showColor = bypassFor !== project.id
+  function changeColor(on: boolean) {
+    if (on === showColor) return
+    pause()
+    bypass(on ? undefined : project.id)
+  }
   const [previewRate, setPreviewRate] = useState<30 | 60>(30)
   function changeRate(n: 30 | 60) {
     if (previewRate === n) return
@@ -353,8 +360,10 @@ function App({ s }: { s: Session }) {
   }, [currentSequence])
   useEffect(() => engine.bank.retain(project.assets), [project.assets])
   useEffect(() => {
+    if (bypassFor && showColor) bypass(undefined)
+    engine.bank.bypassColor = !showColor
     if (!engine.running) engine.seek(p, s.state.head)
-  }, [p, quality])
+  }, [p, quality, showColor])
   useEffect(() => {
     window.addEventListener('pagehide', pause)
     return () => window.removeEventListener('pagehide', pause)
@@ -985,6 +994,9 @@ function App({ s }: { s: Session }) {
       case 'repeat':
         setRepeat(control.on)
         break
+      case 'preview_color':
+        changeColor(control.on)
+        break
       case 'comparison':
         comparison.control(control)
         break
@@ -1160,6 +1172,9 @@ function App({ s }: { s: Session }) {
         KeyS: () => (e.shiftKey ? cutAll() : split()),
         KeyT: () => addText(),
         KeyH: () => setGuides(!guides),
+        KeyG: () => {
+          if (e.shiftKey) changeColor(!showColor)
+        },
         KeyB: () => {
           if (e.shiftKey) comparison.toggle()
         },
@@ -1323,6 +1338,7 @@ function App({ s }: { s: Session }) {
               playing: engine.running,
               previewRate,
               comparison: comparison.report(),
+              previewColor: showColor,
               scopes: left && scopes !== 'off' ? { mode: scopes, reading: scopeReading.current } : null,
               playback: playbackReport(engine, project.id),
               repeat,
@@ -1402,6 +1418,8 @@ function App({ s }: { s: Session }) {
             <b>미리보기</b>
             <PlaybackHealth
               comparison={!!comparison.value}
+              showColor={showColor}
+              changeColor={changeColor}
               compare={comparison.toggle}
               key={project.id}
               engine={engine}
@@ -1473,6 +1491,17 @@ function App({ s }: { s: Session }) {
               aria-label="영상 미리보기"
               onClick={play}
             />
+            {!showColor && !!total && (
+              <button
+                className="color-bypass"
+                aria-label="미리보기 색 보정 다시 켜기"
+                title="미리보기 색 보정 다시 켜기 (Shift+G) · 내보내기에는 보정 적용"
+                onClick={() => changeColor(true)}
+                onDoubleClick={(e) => e.stopPropagation()}
+              >
+                색 보정 꺼짐 · 다시 켜기
+              </button>
+            )}
             {comparison.value && (
               <ReferenceView value={comparison.value} change={comparison.change} seek={seek} total={total} />
             )}
@@ -1812,6 +1841,7 @@ function App({ s }: { s: Session }) {
               '멀티캠 오디오': 'Shift + U',
               '영상 스코프': 'Shift + C',
               '기준 화면 비교': 'Shift + B',
+              '미리보기 색 보정 켜기 / 끄기': 'Shift + G',
               '미리보기 30 / 60 fps': 'Shift + P',
               '내보내기 / 렌더 대기열': 'E / Shift + E',
               '원본 프레임 찾기': 'Shift + F',

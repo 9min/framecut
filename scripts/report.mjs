@@ -21,6 +21,7 @@ const total = (key) => results.reduce((s, r) => s + r[key], 0)
 const pairs = proxy.before.samples.map((ms, i) => [ms, proxy.after.samples[i]])
 const max = Math.ceil(Math.max(...pairs.flat()) / 50) * 50
 const labels = {
+  'preview-color': '색 보정만 우회한 중첩·조정 레이어와 MP4 원본 보정 대조',
   reference: '장면 고정, 세 비교 보기의 표시 픽셀과 MP4 원본 대조',
   scopes: '영상 스코프 네 종류, 작업 종료와 배포용 스레드 복구',
   'inspector-bundle': '속성 네 종류의 지연 로딩과 전송 실패·선택 변경 중 복구',

@@ -50,6 +50,22 @@ await project(
       assert.ok(x[1] > 90 && x[0] < 35, JSON.stringify({ x, left, green, edge }))
     for (let i = 0; i < 3; i++)
       assert.ok(Math.abs(middle[i] - [208, 142, 80][i]) <= 3, JSON.stringify(middle))
+    await key('Shift+g')
+    await jump(61)
+    const beforeLut = await color(0.5, 0.6)
+    for (let i = 0; i < 3; i++)
+      assert.ok(Math.abs(beforeLut[i] - [47, 113, 175][i]) <= 3, JSON.stringify(beforeLut))
+    for (const [x, y] of [
+      [0.1, 0.6],
+      [0.8, 0.6],
+      [0.22, 0.22],
+    ]) {
+      const kept = await color(x, y)
+      assert.ok(kept[1] > 90 && kept[0] < 35, JSON.stringify({ x, y, kept }))
+    }
+    await key('Shift+g')
+    await jump(60)
+    assert.deepEqual(await color(0.5, 0.6), middle)
     await page.waitForSelector('.saved[title="저장됨"]')
     await page.reload()
     await page.waitForSelector('.V2 .clip')
@@ -82,7 +98,7 @@ await project(
           JSON.stringify({ x, y, expected, actual: raw.subarray(j, j + 3) }),
         )
     }
-    return { middle, left, green, edge, reloaded: true }
+    return { middle, beforeLut, left, green, edge, reloaded: true }
   },
   ['A'],
 )
