@@ -1,3 +1,4 @@
+import { eqNames, eqPresets, neutralEQ } from './equalizer.ts'
 import { soundSource } from './camera-mic.ts'
 import { crossfadeCurves } from './crossfade.ts'
 import { fadeShapes, fadeNames } from './fades.ts'
@@ -91,6 +92,10 @@ export function parseCommands(
     )
     const replyAction = s.match(/^(\d+)\s*번\s*메모\s*답글\s+(.+)$/)
     const noteAction = s.match(/^(\d+)\s*번\s*메모\s*(해결|다시\s*열기|삭제|수정\s+(.+))$/)
+    const eqPreset = (Object.keys(eqNames) as (keyof typeof eqNames)[]).find(
+      (k) => s.replace(/\s/g, '') === eqNames[k].replace(/\s/g, ''),
+    )
+    const eqCommand = s.match(/^(?:EQ|이퀄라이저)\s*(끄기|켜기|초기화|원음)$/i)
     const channel = s.match(
       /^(?:소스\s*|오디오\s*)?채널\s*(원본|왼쪽|오른쪽|교환|좌우\s*교환|모노)(?:만|\s*믹스)?$/,
     )
@@ -583,6 +588,14 @@ export function parseCommands(
               },
             ],
       }
+    } else if (eqPreset || eqCommand) {
+      if (!selected) throw Error('이퀄라이저를 설정할 클립을 먼저 고르세요.')
+      const eq = eqPreset
+        ? eqPresets[eqPreset]
+        : eqCommand?.[1] === '초기화'
+          ? neutralEQ
+          : { ...(selected.eq ?? neutralEQ), bypass: eqCommand?.[1] !== '켜기' }
+      op = { type: 'change', id: selected.id, patch: { eq } }
     } else if (channel) {
       if (!selected) throw Error('오디오 채널을 선택할 클립을 먼저 고르세요.')
       const m = channel[1]

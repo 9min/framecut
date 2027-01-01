@@ -7,7 +7,17 @@ import { scaleVolume } from './volume.ts'
 import { members } from './selection.ts'
 
 import { toneKeys } from './tone.ts'
-export const attributes = ['motion', 'color', 'grade', 'blend', 'audio', 'volume', 'fades', 'title'] as const
+export const attributes = [
+  'motion',
+  'color',
+  'grade',
+  'blend',
+  'audio',
+  'eq',
+  'volume',
+  'fades',
+  'title',
+] as const
 export type Field = (typeof attributes)[number]
 export const fieldName: Record<Field, string> = {
   motion: '모션 · 불투명도',
@@ -15,6 +25,7 @@ export const fieldName: Record<Field, string> = {
   color: '밝기 · 대비 · 채도 · 색온도 · 노출',
   grade: 'LUT · 키 · 마스크',
   audio: '게인 · 음소거',
+  eq: '이퀄라이저',
   volume: '음량 키프레임',
   fades: '오디오 페이드',
   title: '자막 스타일 · 크기',
@@ -30,6 +41,8 @@ export function eligible(p: Project, c: Clip, field: Field) {
   switch (field) {
     case 'motion':
       return !isAudioTrack(c.lane)
+    case 'eq':
+      return !c.sequence && c.clock?.from !== 0 && !!soundSource(p, c)?.hasSound
     case 'audio':
     case 'volume':
     case 'fades':
@@ -99,6 +112,9 @@ export function transfer(p: Project, a: PasteAttributes) {
           break
         case 'volume':
           next.volume = scaleVolume(source, c.offset, c.len)
+          break
+        case 'eq':
+          next.eq = source.eq
           break
         case 'audio':
           next.gain = source.gain

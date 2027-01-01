@@ -201,7 +201,18 @@ export function joinAudio(p: Project, edit: PairEdit) {
     .filter((c) => c !== audio)
     .map((c) =>
       c === video
-        ? { ...video, group: undefined, muted, gain, audioChannels, fadeIn, fadeOut, volume, clock }
+        ? {
+            ...video,
+            group: undefined,
+            muted,
+            gain,
+            audioChannels,
+            eq: audio.eq,
+            fadeIn,
+            fadeOut,
+            volume,
+            clock,
+          }
         : c,
     )
 }

@@ -1,7 +1,15 @@
 import { soundSource } from './camera-mic.ts'
 import { blendLabels, blendModes, type BlendMode } from './blends.ts'
 import type { FlattenCamera } from './flatten-camera.ts'
-import { FlattenUI, ToneUI, VolumeUI, GradeUI, TransitionUI, SpeedUI } from './inspector-tools.tsx'
+import {
+  EqualizerUI,
+  FlattenUI,
+  ToneUI,
+  VolumeUI,
+  GradeUI,
+  TransitionUI,
+  SpeedUI,
+} from './inspector-tools.tsx'
 import { isAudio as isAudioTrack, layout, isText as captionLane, textRows, type Lane } from './tracks.ts'
 import { AudioPairUI, TitleControls } from './inspector-tools.tsx'
 import type { DetachEdit, PairEdit, SeparateEdit } from './audio-edits.ts'
@@ -176,6 +184,7 @@ export function Inspector({
         muted: false,
         gain: 0,
         audioChannels: undefined,
+        eq: undefined,
         volume: undefined,
         fadeIn: undefined,
         fadeOut: undefined,
@@ -265,6 +274,9 @@ export function Inspector({
                 자동 덕킹
               </button>
             </div>
+          )}
+          {!seq && c.clock?.from !== 0 && (
+            <EqualizerUI key={'eq' + c.id} eq={c.eq} apply={(eq) => patch({ eq })} />
           )}
           {c.clock?.from !== 0 && <VolumeUI key={c.id} c={c} head={head} seek={seek} dispatch={dispatch} />}
           {(['in', 'out'] as const).map((side) => {

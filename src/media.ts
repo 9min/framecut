@@ -1,3 +1,4 @@
+import { activeEQ, EqualizerState } from './equalizer.ts'
 import { sourcePlanes } from './audio-channels.ts'
 import { mixing } from './blends.ts'
 import { frameCandidates, timelineIndex, assetIndex, indexSize } from './frame-index.ts'
@@ -703,6 +704,11 @@ export async function* mix(
   end = duration(p),
   plan = audioPlan(p, from, end),
 ) {
+  // Only filtered clips take this path. One shared stereo block includes
+  // up to 200ms of preceding audio when starting playback inside a clip.
+  const filters = new Map<string, EqualizerState>()
+  const unity: [number, number] = [1, 1]
+  let scratch: Float32Array | undefined
   const readers = new Map<string, Reader>()
   const cache = new Map<string, PitchBuffer>()
   let gains: Float64Array | undefined
@@ -713,8 +719,8 @@ export async function* mix(
     for (let f = from; f < end; f += 6) {
       const next = Math.min(end, f + 6),
         n = (next - f) * SPF
-      const samples = new Float32Array(n * 2)
-      for (const { clip: c, asset, gain, level: node } of plan.block(f, next)) {
+      const mixed = new Float32Array(n * 2)
+      for (const { clip: c, asset, gain: outputGain, level: node } of plan.block(f, next)) {
         let envelope = node ? (levels ??= new SequenceLevels()).block(node, f, n) : undefined
         const source = f - c.start + c.offset
         if (c.volume || (c.fadeIn && source < c.fadeIn.b) || (c.fadeOut && source + next - f > c.fadeOut.a)) {
@@ -722,72 +728,102 @@ export async function* mix(
           fillLevels(gains, c, source, n, envelope)
           envelope = gains
         }
+        let filter: EqualizerState | undefined
+        let start = f
+        const outputEnvelope = envelope
+        const limit = Math.min(next, stop(c))
+        if (activeEQ(c.eq)) {
+          filter = filters.get(c.id)
+          if (!filter) {
+            filter = new EqualizerState(c.eq)
+            filters.set(c.id, filter)
+            if (c.start < f) start = Math.max(c.start, f - 6)
+          }
+          scratch ??= new Float32Array(12 * SPF * 2)
+          scratch.fill(0, 0, (limit - start) * SPF * 2)
+          envelope = undefined
+        }
+        const samples = filter ? scratch! : mixed
+        const gain = filter ? unity : outputGain
         if (c.clock) {
           const src = await bank.get(asset)
-          await timedAudio(c, src.audio!, src.origin, f, next, samples, gain, cache, envelope)
+          await timedAudio(c, src.audio!, src.origin, start, next, samples, gain, cache, envelope)
           if (stop(c) <= next) cache.delete(c.id)
-          continue
-        }
-        let r = readers.get(c.id)
-        if (!r) {
-          const src = await bank.get(asset)
-          const t = src.origin + (c.offset + Math.max(0, f - c.start)) / FPS
-          r = {
-            it: src.audio!.samples(Math.max(0, t - 0.05), src.origin + (c.offset + c.len) / FPS),
-            origin: src.origin,
-          }
-          readers.set(c.id, r)
-        }
-        const cut = Math.min(next, stop(c)) * SPF
-        for (;;) {
-          const a: AudioSample | void = r.sample || (await r.it.next()).value
-          if (!a) break
-          r.sample = a
-          const begin = (c.start - c.offset) * SPF + Math.round((a.timestamp - r.origin) * SR)
-          if (begin >= cut) break
-          const last = begin + Math.round((a.numberOfFrames * SR) / a.sampleRate)
-          const lo = Math.max(begin, f * SPF, c.start * SPF),
-            hi = Math.min(last, cut)
-          if (hi > lo) {
-            const length = a.numberOfFrames
-            if (left.length < length) left = new Float32Array(length)
-            const [l, r] = sourcePlanes(c.audioChannels, a.numberOfChannels)
-            a.copyTo(left, { format: 'f32-planar', planeIndex: l })
-            const mono = l === r
-            if (!mono) {
-              if (right.length < length) right = new Float32Array(length)
-              a.copyTo(right, { format: 'f32-planar', planeIndex: r })
-              if (c.audioChannels === 'mono')
-                for (let k = 0; k < length; k++) left[k] = (left[k] + right[k]) * 0.5
+        } else {
+          let r = readers.get(c.id)
+          if (!r) {
+            const src = await bank.get(asset)
+            const t = src.origin + (c.offset + Math.max(0, start - c.start)) / FPS
+            r = {
+              it: src.audio!.samples(Math.max(0, t - 0.05), src.origin + (c.offset + c.len) / FPS),
+              origin: src.origin,
             }
-            const other = mono || c.audioChannels === 'mono' ? left : right
-            const native = a.sampleRate === SR
-            for (let i = lo; i < hi; i++) {
-              const dest = (i - f * SPF) * 2
-              const level = envelope ? envelope[i - f * SPF] : 1
-              if (native) {
-                samples[dest] += gain[0] * level * left[i - begin]
-                samples[dest + 1] += gain[1] * level * other[i - begin]
-              } else {
-                const pos = ((i - begin) * a.sampleRate) / SR
-                const j = Math.min(length - 1, Math.floor(pos)),
-                  k = Math.min(length - 1, j + 1)
-                samples[dest] += gain[0] * level * (left[j] + (left[k] - left[j]) * (pos - j))
-                samples[dest + 1] += gain[1] * level * (other[j] + (other[k] - other[j]) * (pos - j))
+            readers.set(c.id, r)
+          }
+          const cut = limit * SPF
+          for (;;) {
+            const a: AudioSample | void = r.sample || (await r.it.next()).value
+            if (!a) break
+            r.sample = a
+            const begin = (c.start - c.offset) * SPF + Math.round((a.timestamp - r.origin) * SR)
+            if (begin >= cut) break
+            const last = begin + Math.round((a.numberOfFrames * SR) / a.sampleRate)
+            const lo = Math.max(begin, start * SPF, c.start * SPF),
+              hi = Math.min(last, cut)
+            if (hi > lo) {
+              const length = a.numberOfFrames
+              if (left.length < length) left = new Float32Array(length)
+              const [l, r] = sourcePlanes(c.audioChannels, a.numberOfChannels)
+              a.copyTo(left, { format: 'f32-planar', planeIndex: l })
+              const mono = l === r
+              if (!mono) {
+                if (right.length < length) right = new Float32Array(length)
+                a.copyTo(right, { format: 'f32-planar', planeIndex: r })
+                if (c.audioChannels === 'mono')
+                  for (let k = 0; k < length; k++) left[k] = (left[k] + right[k]) * 0.5
+              }
+              const other = mono || c.audioChannels === 'mono' ? left : right
+              const native = a.sampleRate === SR
+              for (let i = lo; i < hi; i++) {
+                const dest = (i - start * SPF) * 2
+                const level = envelope ? envelope[i - f * SPF] : 1
+                if (native) {
+                  samples[dest] += gain[0] * level * left[i - begin]
+                  samples[dest + 1] += gain[1] * level * other[i - begin]
+                } else {
+                  const pos = ((i - begin) * a.sampleRate) / SR
+                  const j = Math.min(length - 1, Math.floor(pos)),
+                    k = Math.min(length - 1, j + 1)
+                  samples[dest] += gain[0] * level * (left[j] + (left[k] - left[j]) * (pos - j))
+                  samples[dest + 1] += gain[1] * level * (other[j] + (other[k] - other[j]) * (pos - j))
+                }
               }
             }
+            if (last > cut && cut < stop(c) * SPF) break
+            a.close()
+            r.sample = undefined
           }
-          if (last > cut && cut < stop(c) * SPF) break
-          a.close()
-          r.sample = undefined
+          if (stop(c) <= next) {
+            readers.delete(c.id)
+            r.sample?.close()
+            await r.it.return()
+          }
         }
-        if (stop(c) <= next) {
-          readers.delete(c.id)
-          r.sample?.close()
-          await r.it.return()
+        if (filter) {
+          // Apply envelopes after filtering, so a fade ending in silence
+          // stays silent. Never carry a filter tail into an adjacent clip.
+          const count = (limit - f) * SPF,
+            skip = (f - start) * SPF
+          filter.process(samples, (skip + count) * 2)
+          for (let i = 0; i < count; i++) {
+            const level = outputEnvelope ? outputEnvelope[i] : 1
+            mixed[i * 2] += outputGain[0] * level * samples[(i + skip) * 2]
+            mixed[i * 2 + 1] += outputGain[1] * level * samples[(i + skip) * 2 + 1]
+          }
+          if (stop(c) <= next) filters.delete(c.id)
         }
       }
-      yield { samples, timestamp: f / FPS }
+      yield { samples: mixed, timestamp: f / FPS }
     }
   } finally {
     if (readers.size)

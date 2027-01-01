@@ -1,3 +1,4 @@
+import { eqSchema } from './eq-schema.ts'
 import { channelModes } from './audio-channels.ts'
 import { fadeShapes } from './fades.ts'
 import { blendModes } from './blends.ts'
@@ -150,6 +151,7 @@ export const agentInput = z.strictObject({
         asset: z.string(),
         gain: scalar,
         audioChannels: z.enum(channelModes).optional(),
+        eq: eqSchema.optional(),
         volume: z.array(z.object({ frame: scalar, db: scalar })).optional(),
         text: z.string(),
         size: scalar,

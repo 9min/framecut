@@ -24,6 +24,7 @@ import {
   type CameraAudioEdit,
 } from './camera-audio.ts'
 import { checkAngles, cutCameras, type CameraEdit, type CameraRefine, type Angle } from './multicam.ts'
+import { validEQ, activeEQ, type Equalizer } from './equalizer.ts'
 import { channelModes, type ChannelMode } from './audio-channels.ts'
 import { checkVolume, volumeEdit, type VolumePoint, type VolumeEdit } from './volume.ts'
 import {
@@ -105,6 +106,7 @@ export type Clip = Tone & {
   color?: 'mint' | 'blue' | 'pink' | 'orange' | 'purple'
   motion?: Point[]
   audioChannels?: ChannelMode
+  eq?: Equalizer
   volume?: VolumePoint[]
   fadeIn?: Fade
   fadeOut?: Fade
@@ -481,12 +483,17 @@ function validateTimeline(p: Project) {
     checkMotion(c)
     checkVolume(c.volume)
     const audioSettings =
-      !!(c.volume || c.audioChannels) &&
+      !!(c.volume || c.audioChannels || c.eq) &&
       (assets.get(c.asset)?.hasSound || c.rig?.some((a) => assets.get(a.id)?.hasSound))
     if (c.volume)
       guard(
         (!!c.sequence || audioSettings) && c.clock?.from !== 0,
         '소리가 있는 클립에만 음량 키프레임을 설정할 수 있습니다.',
+      )
+    if (c.eq !== undefined)
+      guard(
+        validEQ(c.eq) && audioSettings && !c.sequence && c.clock?.from !== 0,
+        '이퀄라이저 설정과 오디오 원본을 확인하세요.',
       )
     if (c.audioChannels !== undefined)
       guard(channelModes.includes(c.audioChannels) && audioSettings, '채널을 설정할 음향 원본을 선택하세요.')
@@ -554,7 +561,7 @@ export function reusePictures(p: Project, q: Project) {
 function editsAudio(a: Action) {
   if (a.type === 'change')
     return Object.keys(a.patch).every((k) =>
-      ['gain', 'muted', 'audioChannels', 'fadeIn', 'fadeOut', 'volume'].includes(k),
+      ['gain', 'muted', 'audioChannels', 'eq', 'fadeIn', 'fadeOut', 'volume'].includes(k),
     )
   return a.type === 'mixer' || a.type === 'volume' || a.type === 'fade' || a.type === 'audioCrossfade'
 }
@@ -572,6 +579,8 @@ function preservesPlayback(p: Project, q: Project, a: Action) {
   switch (a.type) {
     case 'split':
     case 'cutAll': {
+      // A newly cut clip starts with fresh audio filter history.
+      if (p.clips.some((c) => activeEQ(c.eq) && c.start < a.frame && stop(c) > a.frame)) return false
       const before = transitionLayout(p),
         after = transitionLayout(q)
       return before.length === after.length && before.every((s, i) => s === after[i])
@@ -662,6 +671,7 @@ export function edit(p: Project, a: Action): Project {
         muted,
         gain,
         audioChannels: source.audioChannels,
+        eq: source.eq,
         volume: projected.volume,
         fadeIn,
         fadeOut,

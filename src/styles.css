@@ -3863,6 +3863,14 @@ dialog:has(.peak-panel) {
   height: 6px;
 }
 
+.edit-tool.eq-tool {
+  padding: 0;
+  border-top: 1px solid var(--line);
+  margin-top: 10px;
+}
+.edit-tool.eq-tool summary {
+  height: 36px;
+}
 .volume-ui {
   margin: 7px 0 5px;
   font-size: 12px;

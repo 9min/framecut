@@ -1,5 +1,6 @@
 import type { ComponentProps, ComponentType } from 'react'
 import './tone.css'
+import { activeEQ } from './equalizer.ts'
 import { hasTone } from './tone.ts'
 import { UnfoldHorizontal, SlidersHorizontal, ChevronDown, Frame, Gauge, Palette, Blend } from 'lucide-react'
 import { rateLabel } from './retime.ts'
@@ -137,6 +138,25 @@ export function TransitionUI(props: ComponentProps<typeof TransitionFields>) {
       }
     >
       {() => <TransitionFields {...props} />}
+    </InspectorSection>
+  )
+}
+
+const EqualizerFields = fields(() => import('./equalizer-ui.tsx').then((m) => m.EqualizerFields))
+export function EqualizerUI(props: ComponentProps<typeof EqualizerFields>) {
+  const { eq } = props
+  return (
+    <InspectorSection
+      className="edit-tool eq-tool"
+      heading={
+        <>
+          <SlidersHorizontal size={15} />
+          이퀄라이저<span>{eq?.bypass ? '원음 비교' : activeEQ(eq) ? '적용 중' : '기본'}</span>
+          <ChevronDown size={14} />
+        </>
+      }
+    >
+      {() => <EqualizerFields {...props} />}
     </InspectorSection>
   )
 }

@@ -910,6 +910,15 @@ try {
   assert.equal(updated.viewer.outputAudio, undefined)
   const target = updated.clips.find((c) => c.lane === 'A1')
   const syncId = updated.clips.find((c) => c.lane === 'V1' && c.asset === target.asset && c.start === 0).id
+  const eq = { lowCut: 80, low: -2, mid: 3, frequency: 2800, q: 0.9, high: 1, bypass: false }
+  const eqPlan = (patch) => ({
+    projectId,
+    revision: updated.revision,
+    operations: [{ type: 'change', id: target.id, patch: { eq: patch } }],
+  })
+  const eqResult = await invoke('edit_preview', eqPlan(eq))
+  assert.deepEqual(eqResult.result.clips.find((c) => c.id === target.id).eq, eq)
+  await invoke('edit_preview', eqPlan({ ...eq, q: 0 }), true)
   const routedAudio = await invoke('edit_preview', {
     projectId,
     revision: updated.revision,

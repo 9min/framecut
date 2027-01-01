@@ -161,6 +161,7 @@ const jobs = group.length
       'fade-handles',
       'crossfade',
       'audio-channels',
+      'equalizer',
       'split-stereo',
       'stills',
       'showcase',

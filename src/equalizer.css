@@ -1,0 +1,65 @@
+.eq-top,
+.eq-cut {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.eq-top select {
+  flex: 1;
+  min-width: 0;
+  color: #e1e8ed;
+  background: var(--field);
+  border: 1px solid #373c43;
+  height: 30px;
+  border-radius: 5px;
+  font-size: 12px;
+  padding-inline: 6px;
+}
+.eq-top .secondary {
+  padding-inline: 8px;
+}
+.eq-top .secondary[aria-pressed='true'] {
+  color: #ffdbab;
+  background: #423429;
+  box-shadow: inset 0 0 0 1px #81613f;
+}
+.eq-fields > svg {
+  display: block;
+  color: var(--mint);
+  width: 100%;
+  height: 116px;
+  margin: 9px 0 5px;
+  border: 1px solid #30373e;
+  border-radius: 6px;
+  background: #101417;
+  cursor: crosshair;
+  touch-action: none;
+}
+.eq-fields text {
+  font-size: 10px;
+  fill: #a0adb7;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+.eq-cut {
+  min-height: 34px;
+  justify-content: space-between;
+}
+.eq-cut .number,
+.eq-fields .property input[type='range'] + .number {
+  flex: 0 0 74px;
+}
+.eq-cut span {
+  color: #929aa6;
+  font-size: 11px;
+}
+.eq-fields .property {
+  height: 33px;
+}
+.eq-fields .property > span {
+  width: 64px;
+  font-size: 11.5px;
+}
+.eq-fields .property input[type='range'] {
+  min-width: 0;
+}
