@@ -75,6 +75,7 @@ node scripts/verify_release.mjs local
 | 확인할 작업 | 실행 명령 |
 | --- | --- |
 | 배포용 빌드에서 속성 5종의 첫 요청 실패, 재시도 중 선택 변경과 입력 유지 | `npm run build && RUN=fields npm run test:browser -- inspector-bundle inspector panels` |
+| 회색 표본, 보정 전후, 잘린 신호 판별·레이어·명령·좁은 화면 | `RUN=neutral npm run test:browser -- balance mcp` |
 | SDR 5개 항목, CPU와 WebGL 2, LUT·조정 레이어·중첩·MP4 150장 대조 | `RUN=tone npm run test:browser -- tone color-engine mcp` |
 | 보정 전후·중첩·MP4 픽셀 대조, 크로마 키·마스크·모자이크 유지 | `RUN=color npm run test:browser -- preview-color grade mosaic mcp` |
 | 비교 화면 세 방식의 표시 픽셀·분할선 조작·해상도 전환·출력 600장 확인 | `RUN=compare npm run test:browser -- reference mcp` |

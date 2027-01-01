@@ -215,6 +215,8 @@ export function Assistant({
           return
         }
         if (!item || s.picked.length > 1) throw Error('분석할 클립 한 개를 선택하세요.')
+        if (request.type === 'whiteBalance')
+          request.frame = Math.max(item.start, Math.min(s.state.head, item.start + item.len - 1))
         const {
           ops: cuts,
           tracking,
@@ -223,6 +225,21 @@ export function Assistant({
         } = await detect(p, item.id, s.files, request, controller.signal, setProgress)
         if (revision !== s.state.revision) throw Error('프로젝트가 바뀌었습니다. 다시 분석하세요.')
         const { plan } = await import('./commands.ts')
+        if (request.type === 'whiteBalance') {
+          setProposal({
+            ...plan(p, cuts),
+            revision,
+            message:
+              '화이트 밸런스 · ' +
+              tc(request.frame ?? item.start) +
+              ' · ' +
+              request.x +
+              '%, ' +
+              request.y +
+              '%',
+          })
+          return
+        }
         if (request.type === 'trackMask' && tracking) {
           setProposal({
             ...plan(p, cuts),

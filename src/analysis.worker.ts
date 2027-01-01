@@ -112,7 +112,8 @@ self.onmessage = async ({
     files: Sources
     request:
       | MaskTask
-      | Exclude<Analysis, { type: 'cameraSync' | 'audioSync' | 'trackMask' }>
+      | { type: 'balanceFrame'; frame: number }
+      | Exclude<Analysis, { type: 'cameraSync' | 'audioSync' | 'trackMask' | 'whiteBalance' }>
       | SyncRequest
       | { type: 'loudness'; range: Range }
       | { type: 'output'; file: Blob; frames: number }
@@ -122,6 +123,22 @@ self.onmessage = async ({
   bank.files = data.files
   const { project, request } = data
   try {
+    if (request.type === 'balanceFrame') {
+      const [width, height] = fitAspect(project.ratio, 540)
+      const surface = new OffscreenCanvas(width, height)
+      const ctx = surface.getContext('2d', { willReadFrequently: true })!
+      for await (const frame of frames(project, bank, request.frame, request.frame + 1, true)) {
+        try {
+          frame.draw(ctx)
+          const pixels = ctx.getImageData(0, 0, width, height)
+          self.postMessage(pixels, { transfer: [pixels.data.buffer] })
+        } finally {
+          frame.close()
+        }
+        return
+      }
+      throw Error('화이트 밸런스를 측정할 수 없습니다.')
+    }
     if (request.type === 'trackMask') {
       const { trackRegion } = await import('./track-region.ts')
       const [w, h] = fitAspect(project.ratio, 270)

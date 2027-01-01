@@ -19,6 +19,9 @@ import type { Op, Analysis } from './commands.ts'
 export function analysisRequest(text: string): Exclude<Analysis, { type: 'audioSync' }> | undefined {
   if (text.trim().includes('\n')) return
   const line = text.trim()
+  const neutral = line.match(/^화이트\s*밸런스\s+([\d.]+)%?\s*[, ]\s*([\d.]+)%?(?:\s+([\d.]+)%?)?$/)
+  if (neutral)
+    return { type: 'whiteBalance', x: +neutral[1], y: +neutral[2], size: neutral[3] ? +neutral[3] : 3 }
   if (/^(?:조정 레이어 )?마스크 ?추적$/.test(line)) return { type: 'trackMask' }
   const drift = line.match(
     /^(?:(?:멀티캠|카메라)\s*)?([2-4])번\s*(?:카메라\s*)?(?:두\s*지점\s*자동\s*싱크|싱크\s*변화\s*분석|드리프트\s*보정)$/,
@@ -126,6 +129,22 @@ export async function alignCamera(
   return fitCamera(angle, bounds, points)
 }
 
+export async function balanceFrame(
+  p: Project,
+  id: string,
+  files: Sources,
+  frame: number,
+  signal: AbortSignal,
+) {
+  const c = p.clips.find((c) => c.id === id)
+  if (!c) throw Error('영상을 선택하세요.')
+  const { sampleSource } = await import('./balance.ts')
+  const project = sampleSource(p, c, frame)
+  const ids = mediaIds(project)
+  const src = Object.fromEntries(Object.entries(files).filter(([key]) => ids.has(key)))
+  return runAnalysis<ImageData>(project, src, { type: 'balanceFrame', frame }, signal)
+}
+
 export function analyze(
   p: Project,
   id: string | string[],
@@ -147,6 +166,20 @@ export function analyze(
     if (!c || c.disabled || p.locks[c.lane]) throw Error('잠기지 않은 트랙에서 사용할 클립을 선택하세요.')
     return { ...c, exit: undefined }
   })
+  if (request.type === 'whiteBalance') {
+    const c = clips[0]
+    return balanceFrame(p, c.id, files, request.frame ?? c.start, signal).then(async (photo) => {
+      const { whiteBalance } = await import('./balance.ts')
+      signal.throwIfAborted()
+      const { temperature, tint, limited } = whiteBalance(photo, {
+        x: request.x,
+        y: request.y,
+        size: request.size ?? 3,
+      })
+      if (limited) throw Error('보정 범위를 벗어납니다. 화이트 밸런스에서 다른 중성색을 선택하세요.')
+      return { ops: [{ type: 'change' as const, id: c.id, patch: { temperature, tint } }] }
+    })
+  }
   if (request.type === 'trackMask') {
     const target = clips[0]
     const source = maskSource(p, target)
@@ -314,7 +347,8 @@ function runAnalysis<T>(
   src: Sources,
   request:
     | MaskTask
-    | Exclude<Analysis, { type: 'cameraSync' | 'audioSync' | 'trackMask' }>
+    | { type: 'balanceFrame'; frame: number }
+    | Exclude<Analysis, { type: 'cameraSync' | 'audioSync' | 'trackMask' | 'whiteBalance' }>
     | SyncRequest
     | { type: 'loudness'; range: Range }
     | { type: 'output'; file: Blob; frames: number },

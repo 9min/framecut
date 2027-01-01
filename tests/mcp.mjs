@@ -60,6 +60,21 @@ try {
   const scope = { projectId, revision }
   const selection = await invoke('editor_select', { ...scope, ids: ctx.clips.map((x) => x.id) })
   assert.equal(selection.selectedIds.length, 2)
+  const neutral = await invoke('editor_analyze', {
+    ...scope,
+    clipId: ctx.clips[0].id,
+    analysis: { type: 'whiteBalance', frame: 0, x: 4, y: 60.7, size: 1 },
+  })
+  assert.equal(neutral.operations.length, 1)
+  assert.equal(neutral.operations[0].type, 'change')
+  assert.ok(Math.abs(neutral.operations[0].patch.temperature + 84) <= 5)
+  assert.ok(Math.abs(neutral.operations[0].patch.tint - 48) <= 5)
+  assert.equal(neutral.data, undefined)
+  await invoke(
+    'editor_analyze',
+    { ...scope, clipId: ctx.clips[0].id, analysis: { type: 'whiteBalance', frame: 0, x: 90, y: 10 } },
+    true,
+  )
   const analysis = await invoke('editor_analyze', {
     ...scope,
     clipId: ctx.clips[0].id,
@@ -353,6 +368,7 @@ try {
   assert.deepEqual(afterSource.viewer.sourceMarks[asset], { a: 30, b: 90 })
   assert.equal(afterSource.revision, revision)
   for (const [name, label] of [
+    ['whiteBalance', '색 맞추기'],
     ['mixer', '믹서 재생'],
     ['proxy', '편집기로 돌아가기'],
     ['queue', '대기열 정지'],

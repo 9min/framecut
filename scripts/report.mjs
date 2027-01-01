@@ -21,6 +21,7 @@ const total = (key) => results.reduce((s, r) => s + r[key], 0)
 const pairs = proxy.before.samples.map((ms, i) => [ms, proxy.after.samples[i]])
 const max = Math.ceil(Math.max(...pairs.flat()) / 50) * 50
 const labels = {
+  balance: '화이트 밸런스 표본, 비교, 레이어, 채팅과 좁은 화면',
   tone: '색온도·노출·명암과 중첩·조정 레이어 및 MP4 150장 대조',
   'preview-color': '색 보정만 우회한 중첩·조정 레이어와 MP4 원본 보정 대조',
   reference: '장면 고정, 세 비교 보기의 표시 픽셀과 MP4 원본 대조',

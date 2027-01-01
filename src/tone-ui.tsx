@@ -1,4 +1,4 @@
-import { RotateCcw } from 'lucide-react'
+import { Pipette, RotateCcw } from 'lucide-react'
 import { toneKeys, hasTone, neutralTone, type Tone, type ToneKey } from './tone.ts'
 import { NumberBox, fill } from './ui.tsx'
 
@@ -9,7 +9,15 @@ const labels = {
   shadows: '어두운 영역',
   highlights: '밝은 영역',
 }
-export function ToneFields({ c, patch }: { c: Tone; patch: (part: Tone, temp?: boolean) => void }) {
+export function ToneFields({
+  c,
+  patch,
+  balance,
+}: {
+  balance: () => void
+  c: Tone
+  patch: (part: Tone, temp?: boolean) => void
+}) {
   const field = (key: ToneKey) => {
     const val = c[key] ?? 0,
       ev = key === 'exposure',
@@ -53,6 +61,10 @@ export function ToneFields({ c, patch }: { c: Tone; patch: (part: Tone, temp?: b
   }
   return (
     <div>
+      <button className="secondary wide" onClick={balance}>
+        <Pipette size={14} />
+        화이트 밸런스
+      </button>
       {toneKeys.map(field)}
       <div className="tone-reset">
         <small>LUT 적용 전 · SDR</small>

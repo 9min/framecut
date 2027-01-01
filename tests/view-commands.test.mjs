@@ -32,6 +32,7 @@ test('viewer preview covers every transport command with an explicit action', ()
     '안전 영역 끄기',
     '스냅 켜기',
     '오디오 믹서 열기',
+    '화이트 밸런스 열기',
     '원본 프레임 찾기',
     '재생',
     '일시 정지',

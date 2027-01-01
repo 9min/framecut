@@ -22,6 +22,7 @@ import {
   Speech,
   Versions,
   Multicam,
+  BalanceDialog,
   MaskTracker,
   RecordingDialog,
   DeliveryReview,
@@ -1033,6 +1034,11 @@ function App({ s }: { s: Session }) {
         break
       case 'open_panel':
         if (control.name === 'cameraAudio' && !item?.rig) throw Error('멀티캠을 적용한 컷을 선택하세요.')
+        if (
+          control.name === 'whiteBalance' &&
+          (!item || !isVideo(item.lane) || p.locks[item.lane] || item.disabled || p.muted[item.lane])
+        )
+          throw Error('보이는 영상이나 조정 레이어를 선택하세요.')
         if (control.name === 'mask' && !item?.adjustment) throw Error('조정 레이어를 먼저 선택하세요.')
         open(control.name)
         return { awaitingSelection: true }
@@ -1642,6 +1648,7 @@ function App({ s }: { s: Session }) {
               inside={() => item && act({ type: 'openSequence', id: item.id })}
               multicam={multicam}
               microphones={() => open('cameraAudio')}
+              balance={() => open('whiteBalance')}
               trackMask={() => open('mask')}
               duck={() => open('duck')}
               normalize={() => open('normalize')}
@@ -1741,6 +1748,19 @@ function App({ s }: { s: Session }) {
               setRange({})
               setModal('')
             }
+          }}
+        />
+      )}
+      {modal === 'whiteBalance' && item && (
+        <BalanceDialog
+          key={revision}
+          p={project}
+          item={item}
+          files={s.files}
+          head={head}
+          close={() => setModal('')}
+          apply={(part, f) => {
+            if (act({ type: 'change', id: item.id, patch: part }, item.id, f)) setModal('')
           }}
         />
       )}
