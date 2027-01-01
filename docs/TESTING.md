@@ -98,6 +98,8 @@ OpenTimelineIO와 CMX 3600 어댑터가 설치된 Python 환경에서는 `python
 
 ```sh
 BASE_REF=8dc9901 RUN=paired npm run bench:recheck -- live
+BASE_REF=19d2547 RUN=paired npm run bench:recheck -- large
+BASE_REF=19d2547 RUN=paired npm run bench:recheck -- gestures
 BASE_REF=09442a1 RUN=paired npm run bench:recheck -- proxy
 BASE_REF=09442a1 RUN=paired npm run bench:recheck -- layers
 BASE_REF=09442a1 RUN=paired npm run bench:recheck -- startup

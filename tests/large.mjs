@@ -7,7 +7,7 @@ const browser = await chromium.launch({ channel: 'chrome' })
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
   page.on('pageerror', (e) => console.log(e.message))
-  await page.goto('http://127.0.0.1:5180')
+  await page.goto(process.env.FRAMECUT_RECHECK === '1' ? 'http://127.0.0.1:5194' : 'http://127.0.0.1:5180')
   await page.waitForSelector('canvas[data-frame]')
   await page.evaluate(async () => {
     const { initial, save } = await import('/src/store.ts')

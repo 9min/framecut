@@ -10,7 +10,7 @@ page.on('pageerror', (e) => errors.push(e.message))
 page.setDefaultTimeout(5500)
 const btn = (name) => page.getByRole('button', { name, exact: true })
 try {
-  await page.goto('http://127.0.0.1:5180')
+  await page.goto(process.env.FRAMECUT_RECHECK === '1' ? 'http://127.0.0.1:5194' : 'http://127.0.0.1:5180')
   await page.locator('canvas[data-frame]').waitFor()
   const first = page.locator('.V1 .clip').first()
   const box = await first.boundingBox()

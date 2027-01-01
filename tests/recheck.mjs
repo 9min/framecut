@@ -17,6 +17,8 @@ import { compare } from '../scripts/compare.mjs'
 // runner and playback sequence. Neither the working tree nor HEAD changes.
 const task = process.argv[2]
 const measurements = {
+  large: ['loadMs', 'p95', 'clips', 'nodes'],
+  gestures: ['sampleCount', 'p95'],
   live: ['p95', 'commitP95', 'frameP95', 'frameP99', 'over50', 'maxGap', 'drawn', 'missed', 'underruns'],
   'live-cuts': [
     'p95',
@@ -87,6 +89,8 @@ try {
       'seek-driver.mjs',
       'bench-sequence.mjs',
       'live.mjs',
+      'large.mjs',
+      'gestures.mjs',
       'dual.mjs',
       'trial.mjs',
       'live-cuts.mjs',
