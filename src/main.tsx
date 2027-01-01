@@ -194,7 +194,7 @@ function App({ s }: { s: Session }) {
     [left, setLeft] = useState(innerWidth > 950),
     [right, setRight] = useState(innerWidth > 950)
   const [tlHeight, setTlHeight] = useState<number>()
-  const [dropping, setDropping] = useState(false)
+  const [dropping, setDropping] = useState<'' | 'media' | 'timeline'>('')
   const stage = useRef<HTMLDivElement>(null),
     file = useRef<HTMLInputElement>(null),
     worker = useRef<Worker | null>(null),
@@ -564,9 +564,31 @@ function App({ s }: { s: Session }) {
       message(e)
     }
   }
-  async function importFiles(list: File[]) {
+  function chooseFiles(mediaOnly = false) {
+    const input = file.current
+    if (!input) return
+    input.dataset.target = mediaOnly ? 'media' : 'timeline'
+    input.accept =
+      'video/*,audio/*,image/jpeg,image/png,image/webp,.mov,.mkv' + (mediaOnly ? '' : ',.srt,.vtt')
+    input.click()
+  }
+  function dropInBin(e: { clientX: number; clientY: number; shiftKey: boolean }) {
+    const box = document.querySelector('.library')?.getBoundingClientRect()
+    return (
+      e.shiftKey ||
+      !!(
+        box &&
+        e.clientX >= box.left &&
+        e.clientX < box.right &&
+        e.clientY >= box.top &&
+        e.clientY < box.bottom
+      )
+    )
+  }
+  async function importFiles(list: File[], mediaOnly = false) {
     if (!list.length || busy) return
     if (list.length === 1 && /\.(srt|vtt)$/i.test(list[0].name)) {
+      if (mediaOnly) return message('자막 파일은 텍스트 탭 또는 타임라인에 추가하세요.')
       return importText(list[0])
     }
     setAssist(false)
@@ -579,6 +601,11 @@ function App({ s }: { s: Session }) {
         const asset = await inspect(f)
         assets.push(asset)
         files[asset.id] = f
+      }
+      if (mediaOnly) {
+        if (act({ type: 'import', assets, clips: [] }, undefined, undefined, files))
+          message(assets.length + '개 원본을 미디어에만 추가했습니다.')
+        return
       }
       const now = s.state.project,
         vs = endOfLane(now, 'V1'),
@@ -866,6 +893,7 @@ function App({ s }: { s: Session }) {
         return
       if (e.ctrlKey || e.metaKey) {
         const commands: Record<string, () => void> = {
+          KeyI: () => chooseFiles(true),
           KeyA: () => pick(project.clips.filter((c) => !project.locks[c.lane]).map((c) => c.id)),
           KeyG: () => group(e.shiftKey),
           KeyC: () => copySelected(false),
@@ -894,7 +922,7 @@ function App({ s }: { s: Session }) {
         }
         if (e.code === 'KeyO') {
           e.preventDefault()
-          file.current?.click()
+          chooseFiles()
         }
         if (e.code === 'KeyS') {
           e.preventDefault()
@@ -988,13 +1016,14 @@ function App({ s }: { s: Session }) {
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes('Files')) {
           e.preventDefault()
-          setDropping(true)
+          e.dataTransfer.dropEffect = 'copy'
+          setDropping(dropInBin(e) ? 'media' : 'timeline')
         }
       }}
       onDrop={(e) => {
         e.preventDefault()
-        setDropping(false)
-        void importFiles(Array.from(e.dataTransfer.files))
+        setDropping('')
+        void importFiles(Array.from(e.dataTransfer.files), dropInBin(e))
       }}
     >
       <input
@@ -1016,7 +1045,8 @@ function App({ s }: { s: Session }) {
         multiple
         hidden
         onChange={(e) => {
-          void importFiles(Array.from(e.target.files || []))
+          void importFiles(Array.from(e.target.files || []), e.target.dataset.target === 'media')
+          e.target.dataset.target = 'timeline'
           e.target.value = ''
         }}
       />
@@ -1151,7 +1181,7 @@ function App({ s }: { s: Session }) {
               if (innerWidth <= 950) setLeft(false)
               setRight(true)
             }}
-            importFile={() => file.current?.click()}
+            importFile={chooseFiles}
             insert={(a) => insert(a)}
             addText={addText}
             inspect={(a) => {
@@ -1243,7 +1273,7 @@ function App({ s }: { s: Session }) {
               />
             )}
             {!total && (
-              <button className="empty-stage" onClick={() => file.current?.click()}>
+              <button className="empty-stage" onClick={() => chooseFiles()}>
                 <Upload size={26} />
                 영상, 이미지, 음원을 놓으세요<span>클릭하여 파일 가져오기</span>
               </button>
@@ -1473,6 +1503,8 @@ function App({ s }: { s: Session }) {
           <div className="shortcuts">
             {Object.entries({
               '편집 명령': '⌘ / Ctrl + K',
+              '미디어에만 가져오기': '⌘ / Ctrl + I',
+              '타임라인에 가져오기': '⌘ / Ctrl + O',
               '재생 · 일시 정지': 'Space',
               '1초 뒤로 · 정지 · 재생': 'J K L',
               '프레임 단위 이동': '← →',
@@ -1546,7 +1578,7 @@ function App({ s }: { s: Session }) {
             <button
               onClick={() => {
                 setModal('')
-                file.current?.click()
+                chooseFiles()
               }}
             >
               <FolderOpen />
@@ -1801,9 +1833,14 @@ function App({ s }: { s: Session }) {
         </Modal>
       )}
       {dropping && (
-        <div className="dropping" onDragLeave={() => setDropping(false)}>
+        <div className="dropping" onDragLeave={() => setDropping('')}>
           <Upload size={32} />
-          파일을 놓아 편집 시작
+          {dropping === 'media' ? '미디어에만 추가' : '타임라인 끝에 추가'}
+          <small>
+            {dropping === 'media'
+              ? '현재 편집 유지'
+              : 'Shift를 누르거나 미디어 패널에 놓으면 원본만 가져옵니다.'}
+          </small>
         </div>
       )}
       {(busy || toast) && !modal && <output>{busy || toast}</output>}

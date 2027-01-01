@@ -288,6 +288,52 @@ dialog header {
   padding: 15px 14px 8px;
   gap: 9px;
 }
+.import-actions {
+  position: relative;
+  display: flex;
+  gap: 1px;
+}
+.import-actions > .secondary:first-child {
+  padding: 0 8px;
+  border-radius: 6px 0 0 6px;
+}
+.import-actions > .secondary + .secondary {
+  padding: 0 4px;
+  border-radius: 0 6px 6px 0;
+}
+.import-actions > button[aria-expanded='true'] {
+  background: #42464d;
+  color: var(--mint);
+}
+.import-options {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 0;
+  z-index: 6;
+  display: grid;
+  padding: 4px;
+  background: #24262b;
+  border: 1px solid #41434a;
+  border-radius: 8px;
+  box-shadow: 0 8px 18px #0007;
+  width: 232px;
+}
+.import-options button {
+  padding: 10px 8px;
+  justify-content: start;
+  gap: 7px;
+  font-size: 12.5px;
+}
+.import-options button:hover,
+.import-options button:focus-visible {
+  background: #34383e;
+}
+.import-options kbd {
+  margin-left: auto;
+  color: #aaaeb8;
+  font: inherit;
+  font-size: 11px;
+}
 .library-actions .secondary {
   flex-shrink: 0;
   height: 32px;
@@ -1138,6 +1184,11 @@ output {
   gap: 10px;
   background: #101315ed;
 }
+.dropping small {
+  color: #d8dbdf;
+  font-size: 13px;
+}
+.dropping small,
 .dropping svg {
   pointer-events: none;
 }

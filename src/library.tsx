@@ -2,6 +2,8 @@ import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   AudioLines,
   Clapperboard,
+  ChevronDown,
+  FolderInput,
   Image,
   Film,
   FolderOpen,
@@ -26,7 +28,7 @@ type LibraryProps = {
   exportText: (fmt: 'srt' | 'vtt') => void
   jump: (c: Clip) => void
   project: Project
-  importFile: () => void
+  importFile: (mediaOnly?: boolean) => void
   insert: (a: Asset) => void
   addText: (s?: string) => void
   inspect: (a: Asset) => void
@@ -46,7 +48,7 @@ export function Library(props: LibraryProps) {
       importText: (file) => ref.current.importText(file),
       exportText: (format) => ref.current.exportText(format),
       jump: (clip) => ref.current.jump(clip),
-      importFile: () => ref.current.importFile(),
+      importFile: (mediaOnly) => ref.current.importFile(mediaOnly),
       insert: (asset) => ref.current.insert(asset),
       addText: (text) => ref.current.addText(text),
       inspect: (asset) => ref.current.inspect(asset),
@@ -72,6 +74,13 @@ const Browser = memo(function Browser({
     [tab, setTab] = useState('미디어'),
     [list, setList] = useState(false)
   const [reading, setReading] = useState(false)
+  const [menu, setMenu] = useState(false)
+  const dropdown = useRef<HTMLButtonElement>(null)
+  function choose(mediaOnly: boolean) {
+    setMenu(false)
+    setQuery('')
+    importFile(mediaOnly)
+  }
   const subtitles = project.clips.filter((c) => c.lane === 'T1').sort((a, b) => a.start - b.start)
   const filtered = subtitles.filter((c) => c.text.toLowerCase().includes(query.trim().toLowerCase()))
   const assets = project.assets.filter(
@@ -174,10 +183,50 @@ const Browser = memo(function Browser({
       ) : (
         <>
           <div className="library-actions">
-            <button onClick={importFile} className="secondary">
-              <Upload size={15} />
-              가져오기
-            </button>
+            <div
+              className="import-actions"
+              onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget)) setMenu(false)
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape' && menu) {
+                  e.stopPropagation()
+                  setMenu(false)
+                  dropdown.current?.focus()
+                }
+              }}
+            >
+              <button
+                onClick={() => choose(false)}
+                className="secondary"
+                title="가져와 타임라인 끝에 추가 (⌘ / Ctrl + O)"
+              >
+                <Upload size={15} />
+                가져오기
+              </button>
+              <button
+                className="secondary"
+                ref={dropdown}
+                aria-label="가져오기 옵션"
+                aria-expanded={menu}
+                title="가져오기 옵션"
+                onClick={() => setMenu(!menu)}
+              >
+                <ChevronDown size={14} />
+              </button>
+              {menu && (
+                <div className="import-options">
+                  <button onClick={() => choose(true)}>
+                    <FolderInput size={16} />
+                    미디어에만 가져오기<kbd aria-hidden="true">⌘ / Ctrl I</kbd>
+                  </button>
+                  <button onClick={() => choose(false)}>
+                    <Film size={16} />
+                    타임라인에도 추가<kbd aria-hidden="true">⌘ / Ctrl O</kbd>
+                  </button>
+                </div>
+              )}
+            </div>
             {tab === '미디어' && (
               <Icon label="조정 레이어 추가 (Shift+L)" icon={Layers2} onClick={adjustment} />
             )}
