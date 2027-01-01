@@ -78,6 +78,7 @@ node scripts/verify_release.mjs local
 | 트랙별 구간 편집과 두 MP4의 프레임 번호, 독립 오디오 비교 | `RUN=zone npm run test:browser -- zone` |
 | 8초 실사 영상의 비트레이트와 MP4·ZIP의 차이, 작은 저장 창에서의 조작 | `RUN=size npm run test:browser -- bitrate editions` |
 | MP4 프레임 속도 8종, 60fps 원본의 화면 번호, 역재생, AAC, 자막 ZIP | `RUN=rates npm run test:browser -- rate-export view-commands mcp` |
+| 9,000클립에서 480회 탐색과 MP4 두 편의 전환 전후 픽셀 비교 | `RUN=seek npm run test:browser -- frame-index large sequence-layers transition` |
 | 검토 메모의 시점 고정, 필터·한글 CSV, 저장·복원과 선택 전송 | `RUN=feedback npm run test:browser -- notes mcp agent` |
 | 중첩 시퀀스 하나만 펼치고 저장·복원 후 240프레임과 스테레오 오디오 대조 | `RUN=expand npm run test:browser -- unpack sequence-volume sequence transition` |
 | 중첩 시퀀스의 페이드·음량 키, 공유 배치와 분할 후 WAV·AAC 대비 | `RUN=nested npm run test:browser -- sequence-volume sequence independent` |
@@ -106,6 +107,7 @@ OpenTimelineIO와 CMX 3600 어댑터가 설치된 Python 환경에서는 `python
 BASE_REF=8dc9901 RUN=paired npm run bench:recheck -- live
 BASE_REF=1f6f66b RUN=paired npm run bench:recheck -- multicam-dense
 BASE_REF=19d2547 RUN=paired npm run bench:recheck -- large
+BASE_REF=98989f0 RUN=seek npm run bench:recheck -- frame-index
 BASE_REF=19d2547 RUN=paired npm run bench:recheck -- gestures
 BASE_REF=09442a1 RUN=paired npm run bench:recheck -- proxy
 BASE_REF=09442a1 RUN=paired npm run bench:recheck -- layers
