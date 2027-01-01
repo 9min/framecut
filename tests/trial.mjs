@@ -1,6 +1,6 @@
 import { createServer } from 'vite'
 const name = process.argv[2]
-if (!['live-cuts', 'many-captions', 'proxy', 'layers', 'output-load'].includes(name))
+if (!['live-cuts', 'many-captions', 'proxy', 'layers', 'output-load', 'proxy-warm'].includes(name))
   throw Error('검사 이름을 확인하세요.')
 const server = await createServer({
   cacheDir: 'node_modules/.bench-vite',

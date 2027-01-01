@@ -74,6 +74,7 @@ const jobs = group.length
       'engine',
       'layers',
       'proxy',
+      'proxy-warm',
       'motion',
       'range',
       'fades',

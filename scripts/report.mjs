@@ -21,6 +21,7 @@ const total = (key) => results.reduce((s, r) => s + r[key], 0)
 const pairs = proxy.before.samples.map((ms, i) => [ms, proxy.after.samples[i]])
 const max = Math.ceil(Math.max(...pairs.flat()) / 50) * 50
 const labels = {
+  'proxy-warm': '복원 직후 원본 디코딩과 프록시 전환',
   'caption-review': '자막 가독성 검사·줄바꿈',
   editions: '언어별 MP4·SRT·VTT 일괄 출력',
   m1: '기본 편집과 백업',

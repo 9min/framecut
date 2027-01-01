@@ -32,6 +32,7 @@ const measurements = {
   layers: ['p50', 'p95', 'max'],
   startup: ['firstUI', 'firstFrame', 'js'],
   proxy: ['originalP50', 'originalP95', 'proxyP50', 'proxyP95', 'generate'],
+  'proxy-warm': ['first', 'original', 'reads'],
   'output-load': [
     'elapsed',
     'appCalls',
@@ -91,6 +92,7 @@ try {
       'many-captions.mjs',
       'proxy.mjs',
       'output-load.mjs',
+      'proxy-warm.mjs',
       'layers.mjs',
       'startup.mjs',
     ])
@@ -98,7 +100,8 @@ try {
     symlinkSync(resolve('node_modules'), join(dest, 'node_modules'), 'dir')
     mkdirSync(join(dest, '.loop/media'), { recursive: true })
     for (const m of ['A.mp4', 'B.mp4']) copyFileSync(join('.loop/media', m), join(dest, '.loop/media', m))
-    if (task === 'proxy') copyFileSync('.loop/media/long-gop.mp4', join(dest, '.loop/media/long-gop.mp4'))
+    if (task === 'proxy' || task === 'proxy-warm')
+      copyFileSync('.loop/media/long-gop.mp4', join(dest, '.loop/media/long-gop.mp4'))
     if (task === 'startup')
       execFileSync(process.execPath, [resolve('node_modules/vite/bin/vite.js'), 'build'], { cwd: dest })
     return dest

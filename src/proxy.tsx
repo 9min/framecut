@@ -4,8 +4,31 @@ import { Bank } from './media.ts'
 import type { Asset } from './model.ts'
 import type { Monitor } from './playback.ts'
 const filename = (a: Asset) => a.id + '.mp4'
-const directory = async () =>
-  (await navigator.storage.getDirectory()).getDirectoryHandle('framecut-proxy-v1', { create: true })
+const eligible = (a: Asset) => a.kind === 'video' && Math.max(a.width, a.height) > 960
+const directory = async (create = true) =>
+  (await navigator.storage.getDirectory()).getDirectoryHandle('framecut-proxy-v1', { create })
+async function list(assets: Asset[]) {
+  const candidates = assets.filter(eligible)
+  if (!candidates.length || !navigator.storage?.getDirectory) return {}
+  const dir = await directory(false)
+  const found = await Promise.all(
+    candidates.map(async (a) => {
+      try {
+        const f = await (await dir.getFileHandle(filename(a))).getFile()
+        return f.size ? ([a.id, f] as const) : undefined
+      } catch {
+        return
+      }
+    }),
+  )
+  return Object.fromEntries(found.filter((x) => x !== undefined))
+}
+let initial: { assets: Asset[]; lookup: ReturnType<typeof list> } | undefined
+// Read cached previews concurrently with the project blobs. Only the
+// matching asset list can consume this result, and exports never use it.
+export function preloadProxies(assets: Asset[]) {
+  if (assets.some((a) => eligible(a) && !a.url)) initial = { assets, lookup: list(assets).catch(() => ({})) }
+}
 export function useProxies(
   engine: Monitor,
   assets: Asset[],
@@ -17,49 +40,62 @@ export function useProxies(
   const [epoch, bump] = useState(0)
   const [error, warn] = useState('')
   const job = useRef<Worker | null>(null)
-  const cache = useRef(new Bank())
+  const [cache] = useState(() => ({ current: new Bank(), initial: true, enabled: true }))
   const [, repaint] = useState(0)
   const sourceKey = assets
-    .filter((a) => a.kind === 'video')
+    .filter(eligible)
     .map((a) => a.id)
     .join(',')
   const refreshFrame = useRef(refresh)
   refreshFrame.current = refresh
   useEffect(() => {
     let ended = false
+    const wait = cache.initial && assets.some((a) => eligible(a) && !a.url)
+    cache.initial = false
+    let late = false
     async function load() {
-      if (!navigator.storage?.getDirectory) return
-      const dir = await directory()
-      const found = await Promise.all(
-        assets
-          .filter((a) => a.kind === 'video')
-          .map(async (a) => {
-            try {
-              const f = await (await dir.getFileHandle(filename(a))).getFile()
-              return f.size ? ([a.id, f] as const) : undefined
-            } catch {
-              return
-            }
-          }),
-      )
+      const lookup = initial?.assets === assets ? initial.lookup : list(assets)
+      initial = undefined
+      const next = await lookup
       if (ended) return
-      const next = Object.fromEntries(found.filter((x) => x !== undefined))
       if (!Object.keys(next).length && !Object.keys(cache.current.files).length) return
       const previous = cache.current
       const bank = (cache.current = new Bank())
       bank.files = next
-      engine.bank.proxy = enabled ? bank : undefined
+      engine.bank.proxy = cache.enabled ? bank : undefined
       if (!engine.running) {
         previous.dispose()
-        refreshFrame.current()
+        if (!wait || late) refreshFrame.current()
       } else engine.bank.retired.push(previous)
       repaint((n) => n + 1)
     }
-    void load().catch(() => {})
+    const read = load().catch(() => {})
+    // The first seek can otherwise start a full-size long-GOP decoder before
+    // OPFS answers. Give local sources a bounded head start. A late answer
+    // refreshes the preview, and never blocks original playback indefinitely.
+    let release: (() => void) | undefined
+    if (wait) {
+      let finish!: () => void
+      const ready = new Promise<void>((resolve) => {
+        finish = resolve
+      })
+      engine.bank.previewReady = ready
+      const timer = window.setTimeout(() => {
+        late = true
+        release?.()
+      }, 150)
+      release = () => {
+        window.clearTimeout(timer)
+        if (engine.bank.previewReady === ready) engine.bank.previewReady = undefined
+        finish()
+      }
+      void read.then(release)
+    }
     return () => {
       ended = true
+      release?.()
     }
-  }, [sourceKey, epoch, enabled])
+  }, [sourceKey, epoch])
   useEffect(
     () => () => {
       job.current?.terminate()
@@ -90,6 +126,7 @@ export function useProxies(
       if (data.error) return fail(data.error)
       if (data.done) {
         cancel()
+        cache.enabled = true
         enable(true)
         bump((n) => n + 1)
         notice('프록시를 만들었습니다 · ' + asset.name)
@@ -119,6 +156,7 @@ export function useProxies(
         title={enabled ? '프록시 사용 중 · 원본으로 전환' : '원본 사용 중 · 프록시로 전환'}
         onClick={() => {
           engine.bank.proxy = enabled ? undefined : cache.current
+          cache.enabled = !enabled
           enable(!enabled)
           refresh()
         }}
@@ -133,8 +171,7 @@ export function useProxies(
       </button>
     ) : null,
     options: (a: Asset) =>
-      a.kind === 'video' &&
-      Math.max(a.width, a.height) > 960 && (
+      eligible(a) && (
         <div className="proxy-options">
           <div>
             <b>편집용 프록시</b>

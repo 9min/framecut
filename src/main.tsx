@@ -31,7 +31,7 @@ import { clones, members } from './selection.ts'
 import { SelectionPanel } from './selection-ui.tsx'
 import type { Transport } from './commands.ts'
 import { axes, pose } from './motion.ts'
-import { useProxies } from './proxy.tsx'
+import { preloadProxies, useProxies } from './proxy.tsx'
 import type { SourceSound } from './model.ts'
 import { AssetModal, sourceClip, type Span } from './source.tsx'
 import { rippleTrim } from './model.ts'
@@ -110,7 +110,7 @@ function start(session: Session) {
   engine.bank.files = session.files
   root.render(<App s={session} />)
 }
-restore()
+restore(preloadProxies)
   .then(({ files, ...s }) => start(new Session(s, files)))
   .catch((e) =>
     root.render(

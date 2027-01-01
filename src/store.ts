@@ -30,10 +30,11 @@ export const getFiles = async (s: Snapshot) => {
   )
   return files
 }
-export async function restore() {
+export async function restore(preload?: (assets: Project['assets']) => void) {
   const d = await db
   const s: Snapshot | undefined = await d.get('data', 'active')
   if (!s) return { ...initial(), files: {} as Sources }
+  preload?.(s.project.assets)
   return { ...s, files: await getFiles(s), project: reconnectExits(s.project) }
 }
 export async function savedProjects() {

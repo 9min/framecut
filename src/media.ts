@@ -19,7 +19,13 @@ export class Bank {
   stills = new ImageCache()
   proxy?: Bank
   retired: Bank[] = []
+  previewReady?: Promise<void>
   video(a: Asset) {
+    if (this.previewReady && !a.url && Math.max(a.width, a.height) > 960)
+      return this.previewReady.then(() => this.videoSource(a))
+    return this.videoSource(a)
+  }
+  private videoSource(a: Asset) {
     if (!this.proxy?.files[a.id]) return this.get(a)
     const bank = this.proxy
     return bank.get({ ...a, hasSound: false }).catch(() => {
