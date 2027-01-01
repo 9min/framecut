@@ -1,5 +1,7 @@
 import { recordingPair } from './recording.ts'
 import { cameraFrame } from './camera-time.ts'
+import { fitCamera, syncRegions, type CameraAlignment } from './sync-drift.ts'
+import type { Angle } from './camera-time.ts'
 import { cameraRun } from './multicam.ts'
 import { syncWindow, type Alignment, type SyncRequest } from './sync-audio.ts'
 import { mediaIds } from './sequences.ts'
@@ -16,6 +18,10 @@ import type { Op, Analysis } from './commands.ts'
 export function analysisRequest(text: string): Exclude<Analysis, { type: 'audioSync' }> | undefined {
   if (text.trim().includes('\n')) return
   const line = text.trim()
+  const drift = line.match(
+    /^(?:(?:멀티캠|카메라)\s*)?([2-4])번\s*(?:카메라\s*)?(?:두\s*지점\s*자동\s*싱크|싱크\s*변화\s*분석|드리프트\s*보정)$/,
+  )
+  if (drift) return { type: 'cameraSync', camera: +drift[1], drift: true }
   const sync = line.match(
     /^(?:(?:멀티캠|카메라)\s*)?([2-4])번\s*(?:카메라\s*)?(?:오디오\s*)?자동\s*(?:싱크|동기화|정렬)$/,
   )
@@ -50,7 +56,7 @@ export function analysisRequest(text: string): Exclude<Analysis, { type: 'audioS
     return { type: 'silence', minimum: min ? +min[1] : 0.7, padding: pad ? +pad[1] : 0.1 }
   }
 }
-type AnalysisResult = { ops: Op[]; peaks?: PeakResult[]; duck?: DuckResult; alignment?: Alignment }
+type AnalysisResult = { ops: Op[]; peaks?: PeakResult[]; duck?: DuckResult; alignment?: CameraAlignment }
 export function alignSources(
   p: Project,
   files: Sources,
@@ -82,6 +88,36 @@ export function alignSources(
     progress,
   )
 }
+export async function alignCamera(
+  p: Project,
+  files: Sources,
+  master: string,
+  angle: Angle,
+  bounds: Range,
+  anchor: number,
+  drift: boolean,
+  signal: AbortSignal,
+  progress?: (n: number) => void,
+): Promise<CameraAlignment> {
+  const measure = (span: Range, point: number, report?: (n: number) => void) =>
+    alignSources(p, files, master, angle.id, cameraFrame(angle, point) - point, span, point, signal, report)
+  if (!drift) return measure(bounds, anchor, progress)
+  const windows = syncRegions(bounds)
+  const points = []
+  for (const [i, span] of windows.entries()) {
+    signal.throwIfAborted()
+    const frame = Math.floor((span.a + span.b - 1) / 2)
+    try {
+      const result = await measure(span, frame, (n) => progress?.((i + n) / windows.length))
+      points.push({ ...result, frame })
+    } catch (error) {
+      signal.throwIfAborted()
+      throw Error(['앞', '중간', '뒤'][i] + ' 구간 · ' + (error as Error).message)
+    }
+  }
+  return fitCamera(angle, bounds, points)
+}
+
 export function analyze(
   p: Project,
   id: string | string[],
@@ -134,14 +170,14 @@ export function analyze(
     if (!angle) throw Error('멀티캠 편집에서 해당 카메라를 추가하세요.')
     const anchor = request.frame ?? first.start
     if (anchor < first.start || anchor >= end) throw Error('분석 위치를 멀티캠 구간 안에 두세요.')
-    return alignSources(
+    return alignCamera(
       p,
       files,
       first.asset,
-      angle.id,
-      cameraFrame(angle, first.offset + anchor - first.start) - (first.offset + anchor - first.start),
+      angle,
       { a: first.offset, b: first.offset + end - first.start },
       first.offset + anchor - first.start,
+      !!request.drift,
       signal,
       progress,
     ).then((alignment) => ({
@@ -151,7 +187,9 @@ export function analyze(
           type: 'multicam',
           id: first.id,
           cuts,
-          angles: angles.map((x) => (x === angle ? { id: angle.id, delta: alignment.delta } : x)),
+          angles: angles.map((x) =>
+            x === angle ? (alignment.calibration?.angle ?? { id: angle.id, delta: alignment.delta }) : x,
+          ),
         },
       ],
     }))

@@ -418,7 +418,7 @@ dialog:has(.camera-room) {
 .sync-ends .number input {
   width: 54px;
 }
-.sync-ends button:not(.secondary) {
+.sync-ends button:not(.secondary, .sync-auto) {
   flex-direction: column;
   align-items: flex-start;
   font-size: 11px;
@@ -463,4 +463,20 @@ dialog:has(.camera-room) {
     justify-content: space-between;
     flex: 1 0 100%;
   }
+}
+
+.sync-checks {
+  display: flex;
+  gap: 5px;
+}
+.sync-checks button {
+  border-radius: 4px;
+  padding: 6px;
+  color: #bfe6dd;
+  font-variant-numeric: tabular-nums;
+  background: #263335;
+}
+.sync-checks button:hover {
+  color: var(--mint);
+  background: #344a48;
 }

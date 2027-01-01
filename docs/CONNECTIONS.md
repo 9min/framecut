@@ -145,6 +145,8 @@ claude mcp add --transport stdio framecut -- "$(command -v node)" "$PWD/scripts/
 
 ### 멀티캠 두 지점 싱크
 
+시간에 따라 달라지는 싱크를 측정하려면 `editor_analyze`에 현재 `projectId`, `revision`, 멀티캠 `clipId`와 `analysis` 값 `{"type":"cameraSync","camera":2,"drift":true}`를 전달합니다. `alignment.calibration`에 세 구간의 측정값 `points`, 구간 양 끝의 프레임 차이 `start`와 `end`, 보정이 들어간 카메라 `angle`이 담깁니다. 이 요청만으로 프로젝트가 바뀌지 않습니다. 결과의 `operations`를 `edit_preview`로 확인한 뒤 `edit_apply`에서 사용자 승인을 받으세요.
+
 `multicam`의 보조 카메라에 `{"id":"보조 영상 ID","delta":3,"drift":{"a":0,"b":1049,"change":10}}`을 넣으면 1번 원본의 0번 프레임에 +3, 1049번에 +13으로 맞춥니다. `a`와 `b`는 트림 전 기준 영상의 원본 위치이며 두 지점 바깥도 같은 기울기를 따릅니다. 보정이 들어간 기존 각도를 편집할 때 `drift`를 유지하세요. 빠른 명령은 `멀티캠 2번 싱크 +3에서 +13`으로 현재 구간의 양 끝을 맞추거나 `멀티캠 2번 싱크 +3`으로 고정할 수 있습니다.
 
 ### 검토 메모를 공유하는 범위

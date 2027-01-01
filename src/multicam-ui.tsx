@@ -14,8 +14,8 @@ import {
   SkipForward,
 } from 'lucide-react'
 import { cameraFrame, calibrate, type Angle } from './camera-time.ts'
-import { alignSources } from './analyze.ts'
-import type { Alignment } from './sync-audio.ts'
+import { alignCamera } from './analyze.ts'
+import type { CameraAlignment } from './sync-drift.ts'
 import { Modal, Icon, NumberBox, fill } from './ui.tsx'
 import { clamp, tc, type Project, type Clip } from './model.ts'
 import { Monitor } from './playback.ts'
@@ -67,7 +67,12 @@ export function Multicam({
   const [adjust, selectAdjust] = useState<number>()
   const [cuts, setCuts] = useState(session.cuts)
   const job = useRef<AbortController | null>(null)
-  const [sync, setSync] = useState<{ i: number; progress?: number; result?: Alignment; error?: string }>()
+  const [sync, setSync] = useState<{
+    i: number
+    progress?: number
+    result?: CameraAlignment
+    error?: string
+  }>()
   useEffect(() => {
     setSync(undefined)
     return () => {
@@ -150,22 +155,21 @@ export function Multicam({
     },
     [monitor],
   )
-  async function measure(i: number) {
+  async function measure(i: number, drift = false) {
     setPlaying(false)
     job.current?.abort()
     const controller = new AbortController()
     job.current = controller
     setSync({ i, progress: 0 })
     try {
-      const result = await alignSources(
+      const result = await alignCamera(
         p,
         bank.files,
         first.asset,
-        angles[i].id,
-        cameraFrame(angles[i], first.offset + position - first.start) -
-          (first.offset + position - first.start),
+        angles[i],
         { a: first.offset, b: first.offset + end - first.start },
         first.offset + position - first.start,
+        drift,
         controller.signal,
         (progress) => setSync({ i, progress }),
       )
@@ -336,6 +340,11 @@ export function Multicam({
   })
   const asset = (i: number) => assets.get(angles[i]?.id)
   const name = (i: number) => asset(i)?.name
+  function syncLabel(angle: Angle) {
+    const a = first.offset,
+      b = a + end - first.start - 1
+    return cameraFrame(angle, a) - a + ' → ' + (cameraFrame(angle, b) - b) + 'f'
+  }
   const canAlign = (i: number) => !!(asset(0)?.hasSound && asset(i)?.hasSound)
   return (
     <Modal title="멀티캠 편집" close={close}>
@@ -569,7 +578,7 @@ export function Multicam({
                       selectAdjust(adjust === i ? undefined : i)
                     }}
                   >
-                    {a.drift ? a.delta + ' → ' + (a.delta + a.drift.change) + 'f' : '두 지점'}
+                    {a.drift ? syncLabel(a) : '두 지점'}
                   </button>
                   <button
                     className="sync-auto"
@@ -607,6 +616,9 @@ export function Multicam({
         {adjust !== undefined && angles[adjust] && (
           <SyncEnds
             i={adjust}
+            measure={
+              canAlign(adjust) && end - first.start >= 180 ? () => void measure(adjust, true) : undefined
+            }
             angle={angles[adjust]}
             first={first}
             end={end}
@@ -624,20 +636,57 @@ export function Multicam({
             {sync.result ? (
               <>
                 <span>
-                  {sync.result.delta > 0 ? '+' : ''}
-                  {sync.result.delta}프레임 · 음량 변화 상관도 {sync.result.score.toFixed(2)} ·{' '}
-                  {(sync.result.overlap / 30).toFixed(1)}초 비교
+                  {sync.result.calibration ? (
+                    <>
+                      {sync.result.calibration.start} → {sync.result.calibration.end}프레임 · 3구간 최저
+                      상관도{' '}
+                    </>
+                  ) : (
+                    <>
+                      {sync.result.delta > 0 ? '+' : ''}
+                      {sync.result.delta}프레임 · 음량 변화 상관도{' '}
+                    </>
+                  )}
+                  {sync.result.score.toFixed(2)} · {(sync.result.overlap / 30).toFixed(1)}초 비교
                 </span>
+                {sync.result.calibration && (
+                  <div className="sync-checks">
+                    {sync.result.calibration.points.map((point, i) => {
+                      const label = ['앞', '중간', '뒤'][i]
+                      const where = first.start + point.frame - first.offset
+                      return (
+                        <button
+                          type="button"
+                          key={point.frame}
+                          onClick={() => seek(where)}
+                          title={tc(where) + ' · 상관도 ' + point.score.toFixed(2)}
+                          aria-label={label + ' 구간 싱크 확인'}
+                        >
+                          {label} {point.delta > 0 ? '+' : ''}
+                          {point.delta}f
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
                 <button
                   className="secondary"
                   onClick={() => {
                     setPlaying(false)
                     setAngles(
-                      angles.map((x, i) => (i === sync.i ? { id: x.id, delta: sync.result!.delta } : x)),
+                      angles.map((x, i) =>
+                        i === sync.i
+                          ? (sync.result!.calibration?.angle ?? { id: x.id, delta: sync.result!.delta })
+                          : x,
+                      ),
                     )
                   }}
                 >
-                  {angles[sync.i]?.drift ? '고정 싱크로 변경' : '싱크 반영'}
+                  {sync.result.calibration
+                    ? '두 지점 반영'
+                    : angles[sync.i]?.drift
+                      ? '고정 싱크로 변경'
+                      : '싱크 반영'}
                 </button>
               </>
             ) : sync.error ? (
@@ -679,6 +728,7 @@ export function Multicam({
 }
 
 function SyncEnds({
+  measure,
   i,
   angle,
   first,
@@ -687,6 +737,7 @@ function SyncEnds({
   seek,
   update,
 }: {
+  measure?: () => void
   i: number
   angle: Angle
   first: Clip
@@ -711,6 +762,21 @@ function SyncEnds({
           차이 {sign(delta)} · 현재 {sign(offset)}
         </span>
       </div>
+      <button
+        type="button"
+        className="sync-auto"
+        onClick={measure}
+        disabled={!measure}
+        title={
+          measure
+            ? '앞·중간·뒤 구간에서 소리를 비교합니다.'
+            : '두 영상에 소리가 있고 6초 이상인 구간이 필요합니다.'
+        }
+        aria-label={i + 1 + '번 싱크 변화 분석'}
+      >
+        <AudioLines size={14} />
+        변화 분석
+      </button>
       {[false, true].map((tail) => {
         const where = tail ? end - 1 : first.start
         const name = tail ? '끝' : '시작'

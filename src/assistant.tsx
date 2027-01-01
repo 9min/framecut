@@ -230,7 +230,9 @@ export function Assistant({
             message:
               request.camera +
               '번 자동 싱크 · ' +
-              alignment.delta +
+              (alignment.calibration
+                ? alignment.calibration.start + ' → ' + alignment.calibration.end
+                : alignment.delta) +
               '프레임 · 상관도 ' +
               alignment.score.toFixed(2),
           })
