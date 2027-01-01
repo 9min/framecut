@@ -63,6 +63,7 @@ import {
   fitAspect,
   FPS,
   parseTc,
+  samePlayback,
   selectVideo,
   stop,
   tc,
@@ -255,9 +256,13 @@ function App({ s }: { s: Session }) {
   }
   function act(a: Action, sel?: string, f?: number, files?: Sources) {
     try {
-      pause()
+      const before = s.state.project
+      const next = edit(before, a)
+      const keep = engine.running && samePlayback(before, next)
+      if (!keep) pause()
       setTemp(undefined)
-      s.act(a, sel, f, files)
+      if (keep && a.type === 'split') sel = next.clips.at(-1)?.id
+      s.commit(next, sel, keep ? s.state.head : f, files)
       return true
     } catch (e) {
       message(e)
@@ -288,10 +293,15 @@ function App({ s }: { s: Session }) {
     }
   }
   function history(back: boolean) {
-    pause()
+    const target = (back ? s.past : s.future).at(-1)
+    if (!target) return
+    const keep = engine.running && samePlayback(s.state.project, target.project)
+    if (!keep) {
+      pause()
+      setRange({})
+    }
     setTemp(undefined)
-    setRange({})
-    void s.history(back).catch(message)
+    void s.history(back, keep).catch(message)
   }
   function split(key?: string, f = s.state.head) {
     if (!key && s.picked.length > 1) {

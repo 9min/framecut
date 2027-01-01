@@ -41,6 +41,7 @@ const labels = {
   voice: '한국어 음성 편집',
   large: '1,000컷',
   live: '재생 중 100회 선택',
+  'live-cuts': '재생 중 분할·취소',
   engine: '디스크 출력',
   proxy: '4K 프록시',
   motion: '키프레임',

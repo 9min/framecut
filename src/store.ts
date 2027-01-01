@@ -153,7 +153,7 @@ export class Session {
   act(action: Action, selection?: string, head?: number, files?: Sources) {
     this.commit(edit(this.state.project, action), selection, head, files)
   }
-  async history(back = true) {
+  async history(back = true, keepHead = false) {
     const [read, write] = back ? [this.past, this.future] : [this.future, this.past]
     const last = read.at(-1)
     if (last) {
@@ -166,7 +166,14 @@ export class Session {
       }
       read.pop()
       write.push(this.state)
-      this.commit(last.project, last.selection, last.head, {}, false, last.picked)
+      this.commit(
+        last.project,
+        last.selection,
+        keepHead ? this.state.head : last.head,
+        {},
+        false,
+        last.picked,
+      )
     }
   }
 }

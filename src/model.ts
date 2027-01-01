@@ -327,6 +327,39 @@ export function validate(p: Project) {
   }
   return p
 }
+// Transient equivalence classes do not keep project history alive or enter an archive.
+// A plain cut retains source timestamps, gain, fades and keyframes. Shortening a
+// nearby transition changes the actual pictures, so it must invalidate playback.
+const renderGroups = new WeakMap<Project, object>()
+export function samePlayback(a: Project, b: Project) {
+  return a === b || (renderGroups.has(a) && renderGroups.get(a) === renderGroups.get(b))
+}
+function transitionLayout(p: Project) {
+  return p.clips
+    .flatMap((c) =>
+      c.exit ? [JSON.stringify([c.lane, stop(c), c.exit.kind, c.exit.frames, c.exit.target])] : [],
+    )
+    .sort()
+}
+function preservesPlayback(p: Project, q: Project, a: Action) {
+  switch (a.type) {
+    case 'split':
+    case 'cutAll': {
+      const before = transitionLayout(p),
+        after = transitionLayout(q)
+      return before.length === after.length && before.every((s, i) => s === after[i])
+    }
+    case 'rename':
+    case 'tag':
+    case 'group':
+    case 'ungroup':
+    case 'marker':
+    case 'lock':
+      return true
+    default:
+      return false
+  }
+}
 export function edit(p: Project, a: Action): Project {
   const q: Project = { ...p, clips: p.clips.slice() }
   function writable(lane: Lane) {
@@ -544,7 +577,13 @@ export function edit(p: Project, a: Action): Project {
     }
   }
   normalizeExits(q)
-  return validate(q)
+  validate(q)
+  if (preservesPlayback(p, q, a)) {
+    const token = renderGroups.get(p) ?? {}
+    renderGroups.set(p, token)
+    renderGroups.set(q, token)
+  }
+  return q
 }
 
 export function endOfLane(p: Project, lane: Lane) {
