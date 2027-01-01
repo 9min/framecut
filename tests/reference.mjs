@@ -1,6 +1,6 @@
 import { project } from './edit-kit.mjs'
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
+import { createCanvas, loadImage } from '@napi-rs/canvas'
 
 await project('reference', async ({ page, key, btn, click, total, jump, shot, render }) => {
   await total(20)
@@ -23,16 +23,22 @@ await project('reference', async ({ page, key, btn, click, total, jump, shot, re
   assert.notDeepEqual(a, b)
   const check = async (samples) => {
     const fit = await page.locator('.reference-fit').boundingBox()
-    const image = await page.screenshot()
-    const pixels = execFileSync(
-      'ffmpeg',
-      ['-v', 'error', '-i', 'pipe:0', '-pix_fmt', 'rgb24', '-f', 'rawvideo', 'pipe:1'],
-      { input: image, maxBuffer: 12 * 1024 * 1024 },
-    )
-    const { width } = page.viewportSize()
+    // Inspect the composited browser screenshot, including both overlaid
+    // canvases. Decode PNG directly so a blocked stdin pipe cannot stall CI.
+    const image = await loadImage(await page.screenshot())
+    const { width, height } = page.viewportSize()
+    assert.equal(image.width, width)
+    assert.equal(image.height, height)
+    const ctx = createCanvas(width, height).getContext('2d')
+    ctx.drawImage(image, 0, 0)
     for (const [x, y, expected] of samples) {
-      const i = (Math.floor(fit.y + y * fit.height) * width + Math.floor(fit.x + x * fit.width)) * 3
-      const actual = [...pixels.subarray(i, i + 3)]
+      const sample = ctx.getImageData(
+        Math.floor(fit.x + x * fit.width),
+        Math.floor(fit.y + y * fit.height),
+        1,
+        1,
+      )
+      const actual = [...sample.data.subarray(0, 3)]
       assert.ok(
         actual.every((v, i) => Math.abs(v - expected[i]) < 8),
         JSON.stringify({ x, y, expected, actual, fit }),
