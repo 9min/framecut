@@ -21,6 +21,7 @@ const total = (key) => results.reduce((s, r) => s + r[key], 0)
 const pairs = proxy.before.samples.map((ms, i) => [ms, proxy.after.samples[i]])
 const max = Math.ceil(Math.max(...pairs.flat()) / 50) * 50
 const labels = {
+  'proxy-batch': '4K 프록시 일괄 생성·중지와 복원',
   inspector: '접힌 속성 패널과 키보드 입력 유지',
   'duck-captions': '대사 자막 기준 덕킹·WAV 검증',
   'agent-stream': 'AI 점진 응답과 요청 중지·승인',

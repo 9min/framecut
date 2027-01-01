@@ -322,6 +322,7 @@ try {
   assert.equal(afterSource.revision, revision)
   for (const [name, label] of [
     ['mixer', '믹서 재생'],
+    ['proxy', '편집기로 돌아가기'],
     ['tracks', '영상 트랙 추가'],
     ['exchange', 'OTIO 컷 목록 저장'],
   ]) {

@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { ProxyBatch } from './proxy-batch.ts'
 import { Gauge } from 'lucide-react'
 import { Bank } from './media.ts'
 import type { Asset } from './model.ts'
@@ -29,6 +30,46 @@ let initial: { assets: Asset[]; lookup: ReturnType<typeof list> } | undefined
 export function preloadProxies(assets: Asset[]) {
   if (assets.some((a) => eligible(a) && !a.url)) initial = { assets, lookup: list(assets).catch(() => ({})) }
 }
+async function encode(
+  asset: Asset,
+  original: Blob | undefined,
+  signal: AbortSignal,
+  report: (value: number) => void,
+) {
+  signal.throwIfAborted()
+  const handle = await (await directory()).getFileHandle(filename(asset), { create: true })
+  signal.throwIfAborted()
+  const worker = new Worker(new URL('./proxy.worker.ts', import.meta.url), { type: 'module' })
+  let stop: (() => void) | undefined
+  try {
+    await new Promise<void>((resolve, reject) => {
+      stop = () => reject(signal.reason)
+      signal.addEventListener('abort', stop, { once: true })
+      worker.onerror = (e) => reject(Error(e.message || '프록시를 만들 수 없습니다.'))
+      worker.onmessage = ({ data }) => {
+        if (data.error) reject(Error(data.error))
+        else if (data.done) resolve()
+        else report(data.progress)
+      }
+      worker.postMessage({ asset: { ...asset, poster: '', strip: '', peaks: undefined }, original, handle })
+    })
+  } finally {
+    worker.terminate()
+    if (stop) signal.removeEventListener('abort', stop)
+  }
+}
+
+function ProxyProgress({ batch, bar = false }: { batch: ProxyBatch; bar?: boolean }) {
+  const state = useSyncExternalStore(batch.subscribe, batch.read)
+  return bar ? (
+    <progress aria-label="파일 변환" max={1} value={state.fraction} />
+  ) : (
+    <>
+      {state.assets.length > 1 ? state.index + 1 + '/' + state.assets.length + ' · ' : ''}
+      {Math.floor(state.overall * 100)}%
+    </>
+  )
+}
 export function useProxies(
   engine: Monitor,
   assets: Asset[],
@@ -36,19 +77,23 @@ export function useProxies(
   notice: (s: string) => void,
 ) {
   const [enabled, enable] = useState(true)
-  const [progress, update] = useState<{ id: string; value: number }>()
+  const [batch] = useState(() => new ProxyBatch())
+  const activeId = useSyncExternalStore(batch.subscribe, batch.stage)
   const [epoch, bump] = useState(0)
   const [error, warn] = useState('')
-  const job = useRef<Worker | null>(null)
+
   const [cache] = useState(() => ({ current: new Bank(), initial: true, enabled: true }))
   const [, repaint] = useState(0)
-  const sourceKey = assets
-    .filter(eligible)
-    .map((a) => a.id)
-    .join(',')
+  const eligibleAssets = useMemo(() => assets.filter(eligible), [assets])
+  const sourceKey = eligibleAssets.map((a) => a.id).join(',')
   const refreshFrame = useRef(refresh)
   refreshFrame.current = refresh
   useEffect(() => {
+    const current = batch.read()
+    if (current.running) {
+      const ids = new Set(eligibleAssets.map((a) => a.id))
+      if (current.assets.some((a) => !ids.has(a.id))) batch.cancel()
+    }
     let ended = false
     const wait = cache.initial && assets.some((a) => eligible(a) && !a.url)
     cache.initial = false
@@ -98,46 +143,41 @@ export function useProxies(
   }, [sourceKey, epoch])
   useEffect(
     () => () => {
-      job.current?.terminate()
+      batch.cancel()
       cache.current.dispose()
     },
     [],
   )
-  function cancel() {
-    job.current?.terminate()
-    job.current = null
-    update(undefined)
+  function finish() {
+    if (!batch.read().completed.length) return
+    cache.enabled = true
+    enable(true)
+    bump((n) => n + 1)
   }
-  async function start(asset: Asset) {
-    if (job.current) return
+  function cancel() {
+    batch.cancel()
+    finish()
+  }
+  async function start(selected: Asset[]) {
+    if (batch.stage()) return
+    const wanted = selected.filter((a) => eligible(a) && !cache.current.files[a.id])
+    if (!wanted.length) return
     warn('')
-    const worker = (job.current = new Worker(new URL('./proxy.worker.ts', import.meta.url), {
-      type: 'module',
-    }))
-    update({ id: asset.id, value: 0 })
-    function fail(error: string) {
-      cancel()
-      warn(error)
-      notice(error)
-    }
-    worker.onerror = (e) => fail(e.message || '프록시를 만들 수 없습니다.')
-    worker.onmessage = ({ data }) => {
-      if (job.current !== worker) return
-      if (data.error) return fail(data.error)
-      if (data.done) {
-        cancel()
-        cache.enabled = true
-        enable(true)
-        bump((n) => n + 1)
-        notice('프록시를 만들었습니다 · ' + asset.name)
-      } else update({ id: asset.id, value: data.progress })
-    }
-    try {
-      const handle = await (await directory()).getFileHandle(filename(asset), { create: true })
-      if (job.current === worker) worker.postMessage({ asset, original: engine.bank.files[asset.id], handle })
-    } catch (e) {
-      if (job.current === worker) fail('임시 저장 공간을 확인하세요. ' + String(e))
-    }
+    const state = await batch.run(wanted, (asset, signal, report) =>
+      encode(asset, engine.bank.files[asset.id], signal, report),
+    )
+    if (!state) return
+    finish()
+    const failed = Object.values(state.errors)
+    if (failed.length) warn(failed[0])
+    notice(
+      wanted.length === 1
+        ? failed[0] || '프록시를 만들었습니다 · ' + wanted[0].name
+        : '프록시 ' +
+            state.completed.length +
+            '개 완료' +
+            (failed.length ? ' · ' + failed.length + '개 실패' : ''),
+    )
   }
   async function remove(asset: Asset) {
     try {
@@ -149,7 +189,18 @@ export function useProxies(
   }
   const active = assets.some((a) => cache.current.files[a.id])
   return {
-    control: active ? (
+    manager: { batch, ready: cache.current.files, assets: eligibleAssets, start, cancel },
+    control: activeId ? (
+      <button
+        className="toggle-proxy using"
+        title="프록시 생성 취소"
+        aria-label="프록시 생성 취소"
+        onClick={cancel}
+      >
+        <Gauge size={14} />
+        <ProxyProgress batch={batch} /> 중지
+      </button>
+    ) : active ? (
       <button
         className={'toggle-proxy ' + (enabled ? 'using' : '')}
         aria-label={enabled ? '프록시 사용 중' : '원본 사용 중'}
@@ -164,11 +215,6 @@ export function useProxies(
         <Gauge size={14} />
         {enabled ? '프록시' : '원본'}
       </button>
-    ) : progress ? (
-      <button className="toggle-proxy" title="프록시 생성 취소" onClick={cancel}>
-        <Gauge size={14} />
-        {Math.floor(progress.value * 100)}%
-      </button>
     ) : null,
     options: (a: Asset) =>
       eligible(a) && (
@@ -178,15 +224,17 @@ export function useProxies(
             <span>긴 변 960px · 원본으로 출력</span>
           </div>
           {cache.current.files[a.id] ? (
-            <button onClick={() => void remove(a)}>프록시 삭제</button>
-          ) : progress?.id === a.id ? (
+            <button disabled={!!activeId} onClick={() => void remove(a)}>
+              프록시 삭제
+            </button>
+          ) : activeId === a.id ? (
             <>
-              <progress max={1} value={progress.value} />
+              <ProxyProgress batch={batch} bar />
               <button onClick={cancel}>생성 취소</button>
             </>
           ) : (
-            <button disabled={!!progress || !navigator.storage?.getDirectory} onClick={() => void start(a)}>
-              {progress ? '다른 파일 작업 중' : '프록시 만들기'}
+            <button disabled={!!activeId || !navigator.storage?.getDirectory} onClick={() => void start([a])}>
+              {activeId ? '다른 파일 작업 중' : '프록시 만들기'}
             </button>
           )}
           {error && <p className="warning">{error}</p>}

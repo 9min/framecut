@@ -10,6 +10,7 @@ const panels = {
   tracks: '트랙 관리',
   normalize: '피크 정규화',
   duck: '오디오 덕킹',
+  proxy: '프록시 관리',
 }
 
 export function viewRequest(text: string): Transport | undefined {

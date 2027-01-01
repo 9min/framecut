@@ -10,6 +10,7 @@ import {
   Film,
   FolderOpen,
   Layers2,
+  Gauge,
   Grid2X2,
   List,
   Music2,
@@ -35,6 +36,7 @@ type LibraryProps = {
   captionAction: (a: TrackEdit | CaptionTrackEdit) => void
   insertSequence: (id: string) => void
   adjustment: () => void
+  manageProxies: () => void
   reviewCaptions: () => void
   speech: () => void
   importText: (f: File) => Promise<void>
@@ -58,6 +60,7 @@ export function Library(props: LibraryProps) {
       insertSequence: (id) => ref.current.insertSequence(id),
       captionAction: (a) => ref.current.captionAction(a),
       adjustment: () => ref.current.adjustment(),
+      manageProxies: () => ref.current.manageProxies(),
       reviewCaptions: () => ref.current.reviewCaptions(),
       speech: () => ref.current.speech(),
       importText: (file) => ref.current.importText(file),
@@ -78,6 +81,7 @@ const Browser = memo(function Browser({
   importFile,
   insertSequence,
   adjustment,
+  manageProxies,
   insert,
   addText,
   inspect,
@@ -345,8 +349,19 @@ const Browser = memo(function Browser({
             <FolderOpen size={15} />
             <b>{tab === '오디오' ? '오디오 파일' : '프로젝트 미디어'}</b>
             <small>{assets.length}</small>
+            {tab === '미디어' && (
+              <button
+                className="right open-proxies"
+                onClick={manageProxies}
+                aria-label="프록시 관리"
+                title="프록시 관리"
+              >
+                <Gauge size={14} />
+                프록시
+              </button>
+            )}
             <Icon
-              className="right"
+              className={tab === '미디어' ? '' : 'right'}
               icon={list ? Grid2X2 : List}
               size={16}
               label={list ? '그리드 보기' : '목록 보기'}

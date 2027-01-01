@@ -4,6 +4,7 @@ import {
   CaptionReview,
   ExportDialog,
   DuckPanel,
+  ProxyManager,
   PeakPanel,
   TrackPanel,
   ZonePanel,
@@ -1256,6 +1257,7 @@ function App({ s }: { s: Session }) {
               act({ type: 'placeSequence', sequence, lane: 'V1', frame: duration(project) })
             }
             adjustment={adjustment}
+            manageProxies={() => open('proxy')}
             speech={() => open('speech')}
             project={project}
             reviewCaptions={() => {
@@ -1541,6 +1543,7 @@ function App({ s }: { s: Session }) {
           close={() => setModal('')}
         />
       )}
+      {modal === 'proxy' && <ProxyManager manager={proxies.manager} close={() => setModal('')} />}
       {modal === 'duck' && <DuckPanel s={s} act={act} close={() => setModal('')} />}
       {modal === 'normalize' && <PeakPanel s={s} close={() => setModal('')} />}
       {(modal === 'lift' || modal === 'extract') && region && (

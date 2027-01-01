@@ -1,0 +1,132 @@
+dialog:has(.proxy-manager) {
+  width: min(580px, 94vw);
+}
+.proxy-manager {
+  grid-template-columns: minmax(0, 1fr);
+  display: grid;
+  gap: 13px;
+  font-size: 12px;
+  color: #c3c8d1;
+}
+.proxy-manager p {
+  margin: 0;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.proxy-manager small {
+  font-size: 11px;
+  color: #afb5bf;
+  line-height: 1.55;
+}
+.proxy-summary,
+.proxy-choose,
+.proxy-manager footer,
+.batch-meter > span,
+.proxy-rows em,
+.no-proxies {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.proxy-summary {
+  color: #aeb8c8;
+  background: #16171b;
+  border: 1px solid #303138;
+  padding: 12px 13px;
+  border-radius: 7px;
+}
+.proxy-summary b {
+  color: #f2f3f5;
+  font-weight: 550;
+}
+.proxy-summary > span,
+.proxy-choose > span,
+.batch-meter > span > b:last-child {
+  margin-left: auto;
+}
+.proxy-choose {
+  gap: 12px;
+}
+.proxy-choose button {
+  color: var(--mint);
+  font-size: 12px;
+  line-height: 18px;
+}
+.proxy-rows {
+  overflow-y: auto;
+  max-height: min(35vh, 335px);
+  border-block: 1px solid var(--line);
+}
+.proxy-rows label {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 18px 52px minmax(0, 1fr) auto;
+  gap: 10px;
+  padding: 9px 8px;
+  cursor: pointer;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 54px;
+}
+.proxy-rows label + label {
+  border-top: 1px solid #ffffff0e;
+}
+.proxy-rows label:hover,
+.proxy-rows label[data-busy='true'] {
+  background: #ffffff06;
+}
+.proxy-rows label[data-ready='true'] {
+  cursor: auto;
+}
+.proxy-rows input {
+  margin: 0;
+  accent-color: var(--mint);
+  width: 15px;
+  height: 15px;
+}
+.proxy-rows img {
+  width: 52px;
+  height: 32px;
+  object-fit: cover;
+  border-radius: 4px;
+}
+.proxy-rows b,
+.batch-meter > span > span {
+  overflow: hidden;
+  display: block;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #e8eaed;
+  line-height: 18px;
+  font-weight: 550;
+}
+.proxy-rows em {
+  font-style: normal;
+  color: #a6adb9;
+  font-size: 11px;
+  gap: 4px;
+}
+.proxy-rows :is([data-ready='true'], [data-busy='true']) em,
+.batch-meter b {
+  color: var(--mint);
+}
+.proxy-manager footer {
+  justify-content: flex-end;
+}
+.batch-meter {
+  display: grid;
+  gap: 5px;
+}
+.batch-meter b {
+  flex-shrink: 0;
+}
+.batch-meter progress {
+  width: 100%;
+  height: 6px;
+  accent-color: var(--mint);
+}
+.no-proxies {
+  padding: 28px 12px;
+  justify-content: center;
+  gap: 10px;
+  color: #b0b4bf;
+}
