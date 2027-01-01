@@ -242,6 +242,7 @@ export function timing(p: Project, c: Clip, a: SpeedEdit | HoldEdit | DurationEd
       visual: undefined,
       rig: undefined,
       followAudio: undefined,
+      pinnedMic: undefined,
       audioChannels: undefined,
       start: a.frame,
       len: delta,

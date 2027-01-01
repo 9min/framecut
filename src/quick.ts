@@ -290,6 +290,9 @@ export function parseCommands(
     ) {
       if (!selected?.rig) throw Error('멀티캠 컷을 선택하세요.')
       op = { type: 'followCameraAudio', id: selected.id, on: s.includes('전환') }
+    } else if (/^(?:멀티캠\s*)?[1-4]번\s*마이크\s*고정$/.test(s)) {
+      if (!selected?.rig) throw Error('멀티캠 컷을 선택하세요.')
+      op = { type: 'followCameraAudio', id: selected.id, on: false, camera: Number(s.match(/[1-4]/)![0]) }
     } else if (flatten) {
       if (!selected?.rig) throw Error('멀티캠 컷을 선택하세요.')
       op = { type: 'flattenCamera', id: selected.id, scope: flatten[1]?.endsWith('컷') ? 'shot' : 'run' }

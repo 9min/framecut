@@ -119,3 +119,70 @@ test('a silent first camera leaves real gaps on flatten and can be restored afte
   )
   assert.deepEqual(mics(edit(silent, { ...op, on: false })), [])
 })
+
+const fixed = { type: 'followCameraAudio', id, on: false, camera: 2 }
+test('a fixed secondary recording follows sync even when switching the picture and changing camera numbers', () => {
+  const locked = validate(JSON.parse(JSON.stringify(edit(on, fixed))))
+  assert.deepEqual(mics(locked), ['b', 'b', 'b', 'b'])
+  assert.ok(locked.clips.every((c) => c.pinnedMic === 'b' && !c.followAudio))
+  assert.match(plan(q, [fixed]).changes[0], /2번 마이크 고정/)
+  assert.deepEqual(mics(parseCommands(q, id, 70, '멀티캠 2번 마이크 고정').project), mics(locked))
+  assert.deepEqual(mics(edit(locked, op)), mics(on))
+  assert.deepEqual(mics(edit(locked, { ...fixed, camera: 1 })), mics(q))
+  assert.deepEqual(mics(edit(locked, { type: 'nest', ids: locked.clips.map((x) => x.id) })), mics(locked))
+  const replaced = edit(locked, { type: 'cameraReplace', id, frame: 90, camera: 3 })
+  assert.deepEqual(mics(replaced), ['b', 'b', 'b'])
+  const reordered = edit(locked, {
+    type: 'multicam',
+    id,
+    angles: [angles[0], angles[2], angles[1], angles[3]],
+    cuts: cuts.map((k) => ({ ...k, camera: [0, 1, 3, 2, 4][k.camera] })),
+  })
+  assert.deepEqual(mics(reordered), mics(locked))
+  const regular = edit(locked, { type: 'flattenCamera', id })
+  assert.deepEqual(mics(regular), ['b'])
+  const [one] = sounds(regular)
+  assert.equal(one.start, 36)
+  assert.equal(one.len, 240)
+  assert.equal(one.clock.lo, 24)
+  assert.equal(one.clock.from, 100 * (1 + 6 / 239))
+  for (const x of sounds(locked)) {
+    assert.equal(
+      x.volume[0].frame - x.offset,
+      master.volume[0].frame - (x.start - master.start + master.offset),
+    )
+  }
+})
+test('fixed sound rejects a missing, short, muted, mismatched or removed recording instead of changing source', () => {
+  for (const camera of [3, 4, 0, 5, 1.1]) assert.throws(() => edit(q, { ...fixed, camera }))
+  assert.throws(() => edit(on, { ...fixed, on: true }), /번호/)
+  const locked = edit(q, fixed)
+  assert.throws(() => edit(locked, fixed), /이미/)
+  assert.throws(
+    () =>
+      edit(locked, {
+        type: 'multicam',
+        id,
+        angles: [angles[0], angles[2]],
+        cuts: [cuts[0], { frame: 90, camera: 2 }],
+      }),
+    /고정 마이크/,
+  )
+  assert.throws(() => edit(locked, { type: 'change', id, patch: { pinnedMic: 'x' } }))
+  for (const patch of [
+    { pinnedMic: 'a' },
+    { pinnedMic: 'unknown' },
+    { pinnedMic: 'd' },
+    { followAudio: true },
+    { pinnedMic: 42 },
+  ]) {
+    const invalid = structuredClone(locked)
+    Object.assign(invalid.clips[1], patch)
+    assert.throws(() => validate(invalid))
+  }
+  const silent = edit(q, { type: 'change', id, patch: { muted: true } })
+  assert.throws(() => edit(silent, fixed), /음소거/)
+  const listen = edit(locked, { type: 'cameraAudio', id, cameras: [1], listen: 1 })
+  assert.ok(listen.clips.slice(0, 4).every((x) => x.muted && !x.pinnedMic))
+  assert.deepEqual(mics(listen), ['a'])
+})

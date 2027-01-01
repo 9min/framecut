@@ -28,7 +28,7 @@ export function useWaveforms(assets: Asset[], clips: Clip[], files: Sources) {
       routed = new Set<string>()
     for (const c of clips) {
       used.add(c.asset)
-      const alt = c.followAudio && c.visual?.id
+      const alt = c.pinnedMic || (c.followAudio && c.visual?.id)
       if (alt) used.add(alt)
       if (c.audioChannels && c.audioChannels !== 'stereo' && c.audioChannels !== 'swap') {
         routed.add(c.asset)

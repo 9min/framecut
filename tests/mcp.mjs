@@ -318,6 +318,17 @@ try {
   )
   assert.match(cameras.changes[0], /기준 소리 유지 · 2컷/)
   assert.equal(cameras.framesAfter, 600)
+  const fixed = await invoke('edit_preview', {
+    ...scope,
+    operations: [sequence, { type: 'followCameraAudio', id: sequence.id, on: false, camera: 2 }],
+  })
+  assert.match(fixed.changes[1], /2번 마이크 고정/)
+  assert.equal(fixed.result.clips.find((c) => c.id === sequence.id).pinnedMic, sequence.angles[1].id)
+  await invoke(
+    'edit_preview',
+    { ...scope, operations: [sequence, { type: 'followCameraAudio', id: sequence.id, on: true, camera: 2 }] },
+    true,
+  )
   const followMic = await invoke('edit_preview', {
     ...scope,
     operations: [sequence, { type: 'followCameraAudio', id: ctx.clips[0].id, on: true }],

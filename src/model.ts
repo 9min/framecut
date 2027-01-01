@@ -16,7 +16,7 @@ import { alignRecording, type RecordingEdit } from './recording.ts'
 import { addAdjustment, checkLayer, type AdjustmentEdit } from './adjustment.ts'
 import { validAngle, validSpan, sameAngle } from './camera-time.ts'
 import { flattenCamera, type FlattenCamera } from './flatten-camera.ts'
-import { soundSource, soundingClip } from './camera-mic.ts'
+import { soundSource, soundingClip, micSpan } from './camera-mic.ts'
 import {
   cameraAudio,
   followCameraAudio,
@@ -112,6 +112,7 @@ export type Clip = Tone & {
   visual?: Angle
   rig?: Angle[]
   followAudio?: boolean
+  pinnedMic?: string
   adjustment?: true
   sequence?: string
   lane: Lane
@@ -449,8 +450,24 @@ function validateTimeline(p: Project) {
       c.followAudio === undefined || (typeof c.followAudio === 'boolean' && !!c.rig),
       '오디오 전환은 멀티캠에서만 지원합니다.',
     )
+    if (c.pinnedMic !== undefined)
+      guard(
+        typeof c.pinnedMic === 'string' && !!c.pinnedMic && !!c.rig && !c.followAudio,
+        '고정 마이크와 멀티캠 설정을 확인하세요.',
+      )
     if (c.rig !== undefined) {
       checkAngles(c, assets, c.rig)
+      if (c.pinnedMic) {
+        const angle = c.rig.find((a) => a.id === c.pinnedMic)
+        const mic = assets.get(c.pinnedMic)
+        guard(
+          angle &&
+            angle.id !== c.asset &&
+            mic?.hasSound &&
+            micSpan(angle, c, c.start + c.len, mic.frames)?.len === c.len,
+          '고정 마이크의 녹음 범위를 확인하세요. 1번 마이크로 바꾼 뒤 구간이나 카메라를 수정할 수 있습니다.',
+        )
+      }
       guard(!c.visual || c.rig.some((a) => sameAngle(a, c.visual!)), '멀티캠 원본을 확인하세요.')
     }
     guard(
@@ -794,6 +811,7 @@ export function edit(p: Project, a: Action): Project {
           'clock' in a.patch ||
           'visual' in a.patch ||
           'rig' in a.patch ||
+          'pinnedMic' in a.patch ||
           'followAudio' in a.patch ||
           'adjustment' in a.patch ||
           'sequence' in a.patch
@@ -849,7 +867,7 @@ export function edit(p: Project, a: Action): Project {
       break
     case 'take': {
       const c = find(a.id)
-      guard(!c.followAudio, '마이크 전환을 유지하려면 멀티캠을 일반 컷으로 먼저 변환하세요.')
+      guard(!c.followAudio && !c.pinnedMic, '마이크 전환을 유지하려면 멀티캠을 일반 컷으로 먼저 변환하세요.')
       guard(
         isVideo(c.lane) && a.a >= c.start && a.b <= stop(c) && a.b > a.a,
         '한 영상 클립 안에서 비교할 구간을 선택하세요.',
@@ -864,6 +882,7 @@ export function edit(p: Project, a: Action): Project {
         len: a.b - a.a,
         rig: undefined,
         followAudio: undefined,
+        pinnedMic: undefined,
         visual: { id: a.asset, delta: a.offset - offset },
       })
       break

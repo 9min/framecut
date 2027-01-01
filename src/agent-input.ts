@@ -185,6 +185,7 @@ export const agentInput = z.strictObject({
           .optional(),
         rig: z.array(angle).max(4).optional(),
         followAudio: z.boolean().optional(),
+        pinnedMic: z.string().max(160).optional(),
         visual: angle.optional(),
       }),
     ),

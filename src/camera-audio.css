@@ -126,3 +126,29 @@ dialog:has(.mic-panel) {
 .mic-follow small {
   color: #c6d7d4;
 }
+
+.mic-follow .mic-pin {
+  justify-content: flex-start;
+  gap: 5px;
+}
+.mic-pin span {
+  font-size: 12px;
+  margin-right: auto;
+  color: #d6dede;
+}
+.mic-pin button {
+  width: 34px;
+  border: 1px solid #4b605e;
+  background: #182021;
+  color: #d8e5e5;
+  font-weight: 600;
+  border-radius: 6px;
+}
+.mic-pin button:hover:not(:disabled) {
+  border-color: var(--mint);
+}
+.mic-pin button[aria-pressed='true'] {
+  background: #9aecd4;
+  color: #132622;
+  opacity: 1;
+}

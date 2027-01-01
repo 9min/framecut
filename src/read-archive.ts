@@ -57,6 +57,7 @@ export async function readArchive(file: File) {
       exit: c.exit ? { ...c.exit, target: clipIds.get(c.exit.target) ?? c.exit.target } : undefined,
       asset: ids.get(c.asset) ?? '',
       sequence: c.sequence ? (seqIds.get(c.sequence) ?? '') : undefined,
+      pinnedMic: c.pinnedMic ? (ids.get(c.pinnedMic) ?? '') : undefined,
       rig: c.rig?.map((a) => ({ ...a, id: ids.get(a.id) ?? '' })),
       visual: c.visual ? { ...c.visual, id: ids.get(c.visual.id) ?? '' } : undefined,
     }))

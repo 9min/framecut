@@ -162,6 +162,7 @@ node scripts/verify_release.mjs local
 | 텍스트 탭을 불러올 때 첫 요청을 차단하고 다시 열기, 자막 5천 개 검색과 키보드 이동 | `RUN=text npm run test:browser -- panels captions many-captions languages` |
 | 멀티캠 변환 전후 WAV 대조, 일정한 지연과 두 방향의 시간 차이, 30·60fps MP4 원본 번호 | `RUN=angles npm run test:browser -- flatten-camera camera-time mcp` |
 | 멀티캠의 마이크 원음 비교, 무음, 컷 따라 듣기, 실제 녹음 7구간과 재생 유지 | `RUN=listen npm run test:browser -- camera-listen shortcuts multicam` |
+| 2번 보조 마이크 고정과 두 지점 싱크, 다시 열기, MP4 240장·주파수·WAV 샘플 대조 | `RUN=fixed npm run test:browser -- pin-camera follow-camera camera-audio camera-listen mcp` |
 | 마이크 전환, 8개 신호의 위치와 주파수, MP4 240장과 일반 컷 변환 전후 WAV 비교 | `RUN=miccuts npm run test:browser -- follow-camera camera-audio flatten-camera mcp` |
 | 멀티캠 음원 두 개, 싱크가 변하는 240프레임과 WAV·AAC 신호 시점 검증 | `RUN=mics npm run test:browser -- camera-audio camera-time mcp` |
 | 멀티캠 컷 드래그와 교체, 매 프레임 전환하는 240컷 | `RUN=cam npm run test:browser -- multicam-trim multicam-dense` |

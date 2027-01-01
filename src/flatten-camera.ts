@@ -38,13 +38,15 @@ export function flattenPlan(p: Project, op: FlattenCamera) {
   const assets = new Map(p.assets.map((a) => [a.id, a]))
   const sounds = first.muted
     ? []
-    : first.followAudio
-      ? run
-          .map((c) => projectMic(c, c.visual && assets.get(c.visual.id)))
-          .filter((c) => assets.get(c.asset)?.hasSound)
-      : master.hasSound
-        ? [{ ...first, len: end - first.start }]
-        : []
+    : first.pinnedMic
+      ? [projectMic({ ...first, len: end - first.start }, assets.get(first.pinnedMic))]
+      : first.followAudio
+        ? run
+            .map((c) => projectMic(c, c.visual && assets.get(c.visual.id)))
+            .filter((c) => assets.get(c.asset)?.hasSound)
+        : master.hasSound
+          ? [{ ...first, len: end - first.start }]
+          : []
   const sound = sounds.length
     ? audioTarget(p, { ...sounds[0], start: first.start, len: end - first.start })
     : undefined
@@ -65,6 +67,7 @@ export function flattenCamera(p: Project, op: FlattenCamera) {
       clock: timing?.clock,
       rig: undefined,
       followAudio: undefined,
+      pinnedMic: undefined,
       visual: undefined,
       motion: delta ? x.motion?.map((k) => ({ ...k, frame: k.frame + delta })) : x.motion,
       muted: true,

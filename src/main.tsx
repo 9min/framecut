@@ -485,14 +485,20 @@ function App({ s }: { s: Session }) {
         message(
           '일반 컷으로 바꿨습니다.' +
             (sound
-              ? (before.clips.find((x) => x.id === a.id)?.followAudio ? ' 컷별 마이크는 ' : ' 기준 음향은 ') +
+              ? (before.clips.find((x) => x.id === a.id)?.followAudio
+                  ? ' 컷별 마이크는 '
+                  : ' 고정 마이크는 ') +
                 sound.lane +
                 '에 있습니다.'
               : ''),
         )
       }
       if (a.type === 'followCameraAudio')
-        message(a.on ? '화면에 맞춰 각 카메라의 녹음을 재생합니다.' : '1번 카메라의 녹음을 유지합니다.')
+        message(
+          a.on
+            ? '화면에 맞춰 각 카메라의 녹음을 재생합니다.'
+            : (a.camera ?? 1) + '번 카메라의 녹음을 유지합니다.',
+        )
       if (a.type === 'cameraAudio') {
         const sounds = next.clips.slice(before.clips.length)
         const first = sounds.find((x) => !x.muted) ?? sounds[0]

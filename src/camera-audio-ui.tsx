@@ -23,6 +23,7 @@ export function CameraAudio({ p, item, apply, close }: Props) {
   } = useMemo(() => followPlan(p, item), [p, item])
   const [picked, select] = useState(() => options.filter((x) => x.span).map((x) => x.number))
   const [listen, hear] = useState(0)
+  const fixed = item.pinnedMic ? (options.find((x) => x.asset.id === item.pinnedMic)?.number ?? 1) : 1
   const op: CameraAudioEdit = { type: 'cameraAudio', id: item.id, cameras: picked, listen }
   let issue = '',
     plan
@@ -51,7 +52,7 @@ export function CameraAudio({ p, item, apply, close }: Props) {
                 ? '화면에 따라 마이크 전환'
                 : item.muted
                   ? '내장 마이크 꺼짐'
-                  : '1번 마이크 고정'}
+                  : fixed + '번 마이크 고정'}
             </b>
             <button
               className="secondary"
@@ -70,6 +71,30 @@ export function CameraAudio({ p, item, apply, close }: Props) {
               {item.followAudio ? '1번 마이크 고정' : '화면에 따라 전환'}
             </button>
           </div>
+          <div className="mic-pin" role="group" aria-label="마이크 고정">
+            <span>전체 구간 고정</span>
+            {options.map(({ number, complete, span, asset }) => {
+              const active = !item.followAudio && number === fixed
+              const reason = complete ? asset.name : span ? '녹음이 구간보다 짧습니다.' : '녹음이 없습니다.'
+              return (
+                <button
+                  key={asset.id}
+                  title={number + '번 · ' + reason}
+                  aria-label={number + '번 녹음 고정'}
+                  aria-pressed={active}
+                  disabled={active || !!followIssue || (number !== 1 && !complete)}
+                  onClick={() => {
+                    if (apply({ type: 'followCameraAudio', id: item.id, on: false, camera: number })) close()
+                  }}
+                >
+                  {number}
+                </button>
+              )
+            })}
+          </div>
+          {!followIssue && options.some((x) => x.number > 1 && !x.complete) && (
+            <small>구간보다 짧거나 소리가 없는 보조 카메라는 고정할 수 없습니다.</small>
+          )}
           <small>{followIssue || '화면에 맞춰 마이크를 바꾸면 녹음이 부족한 컷은 1번을 사용합니다.'}</small>
           {!followIssue && !!(fallback || silent) && (
             <small>

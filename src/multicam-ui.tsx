@@ -105,7 +105,8 @@ export function Multicam({
   const stacked = angles.length === 2 && !available.length
   const grid = useMemo(() => cameraGrid(p, first, end, angles, stacked), [p, first, end, angles, stacked])
   const options = useMemo(() => listenOptions(p, first, end, angles), [p, first, end, angles])
-  const [mic, setMic] = useState(first.followAudio ? -1 : 1)
+  const pinned = angles.findIndex((x) => x.id === first.pinnedMic) + 1
+  const [mic, setMic] = useState(first.followAudio ? -1 : pinned || 1)
   const solo = mic > 0 && !options[mic - 1]?.span ? (options[0]?.span ? 1 : 0) : mic
   const previewCuts = solo === -1 ? cuts : undefined
   const sound = useMemo(
@@ -603,9 +604,13 @@ export function Multicam({
                     <AudioLines size={14} />
                     {first.followAudio
                       ? '적용 후 화면에 따라 전환'
-                      : asset(0)?.hasSound
-                        ? '기준 소리 유지'
-                        : '기준 영상 무음'}
+                      : first.pinnedMic
+                        ? pinned
+                          ? pinned + '번 마이크 고정'
+                          : '고정 마이크를 확인하세요.'
+                        : asset(0)?.hasSound
+                          ? '기준 소리 유지'
+                          : '기준 영상 무음'}
                   </small>
                 </>
               ) : (

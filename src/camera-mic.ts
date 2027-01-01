@@ -22,11 +22,16 @@ export function micSpan(angle: Angle, first: Clip, end: number, frames: number) 
   return { start, len, offset: 0, clock }
 }
 
+export function micAngle(c: Clip) {
+  return c.pinnedMic ? c.rig?.find((a) => a.id === c.pinnedMic) : c.followAudio ? c.visual : undefined
+}
+
 // Only project the audio path. The edit clock and every picture edit stay on
 // camera one. Keep one microphone for the entire shot even at a drifted edge.
 export function projectMic(c: Clip, camera?: Asset): Clip {
-  if (!c.followAudio || !c.visual || !camera?.hasSound || camera.id !== c.visual.id) return c
-  const span = micSpan(c.visual, c, c.start + c.len, camera.frames)
+  const angle = micAngle(c)
+  if (!angle || !camera?.hasSound || camera.id !== angle.id) return c
+  const span = micSpan(angle, c, c.start + c.len, camera.frames)
   if (!span || span.len !== c.len) return c
   const delta = span.offset - c.offset
   const shift = (fade: Clip['fadeIn']) => fade && { ...fade, a: fade.a + delta, b: fade.b + delta }
@@ -37,16 +42,18 @@ export function projectMic(c: Clip, camera?: Asset): Clip {
     rig: undefined,
     visual: undefined,
     followAudio: undefined,
+    pinnedMic: undefined,
     volume: delta ? c.volume?.map((k) => ({ ...k, frame: k.frame + delta })) : c.volume,
     fadeIn: delta ? shift(c.fadeIn) : c.fadeIn,
     fadeOut: delta ? shift(c.fadeOut) : c.fadeOut,
   }
 }
 export function soundingClip(p: Pick<Project, 'assets'>, c: Clip) {
-  return c.followAudio && c.visual
+  const mic = micAngle(c)
+  return mic
     ? projectMic(
         c,
-        p.assets.find((a) => a.id === c.visual!.id),
+        p.assets.find((a) => a.id === mic.id),
       )
     : c
 }

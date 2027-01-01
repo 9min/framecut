@@ -16,7 +16,7 @@ export function controlClips(p: Project, target: Clip, lane: Channel) {
       !c.muted &&
       !c.disabled &&
       c.clock?.from !== 0 &&
-      sound.has(c.followAudio ? soundingClip(p, c).asset : c.asset) &&
+      sound.has(c.followAudio || c.pinnedMic ? soundingClip(p, c).asset : c.asset) &&
       c.start < target.start + target.len &&
       target.start < c.start + c.len,
   )

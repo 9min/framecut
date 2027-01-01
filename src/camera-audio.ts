@@ -4,7 +4,7 @@ import { micSpan, projectMic } from './camera-mic.ts'
 export { micSpan } from './camera-mic.ts'
 import { activeBus } from './mixer.ts'
 import { changeTracks, isAudio, layout, nextLane } from './tracks.ts'
-export type FollowCameraEdit = { type: 'followCameraAudio'; id: string; on: boolean }
+export type FollowCameraEdit = { type: 'followCameraAudio'; id: string; on: boolean; camera?: number }
 
 export type CameraAudioEdit = { type: 'cameraAudio'; id: string; cameras: number[]; listen?: number }
 
@@ -26,7 +26,10 @@ export function followPlan(p: Project, c: Clip) {
   let fallback = 0,
     silent = 0
   for (const shot of preview.run) {
-    const mic = projectMic({ ...shot, followAudio: true }, shot.visual && assets.get(shot.visual.id))
+    const mic = projectMic(
+      { ...shot, pinnedMic: undefined, followAudio: true },
+      shot.visual && assets.get(shot.visual.id),
+    )
     if (shot.visual && mic.asset !== shot.visual.id) fallback++
     if (!assets.get(mic.asset)?.hasSound) silent++
   }
@@ -44,14 +47,27 @@ export function followCameraAudio(p: Project, op: FollowCameraEdit) {
   const c = p.clips.find((x) => x.id === op.id)
   if (!c || typeof op.on !== 'boolean') throw Error('멀티캠 컷과 전환 방식을 확인하세요.')
   const plan = followPlan(p, c)
-  if (plan.issue && (op.on || c.disabled || p.locks[c.lane] || p.muted[c.lane])) throw Error(plan.issue)
-  if (!!c.followAudio === op.on) throw Error('이미 같은 오디오 전환 방식입니다.')
+  const number = op.camera ?? 1
+  if (
+    !Number.isInteger(number) ||
+    number < 1 ||
+    number > plan.options.length ||
+    (op.on && op.camera !== undefined)
+  )
+    throw Error('고정할 카메라 번호를 확인하세요. 화면을 따라갈 때는 번호를 생략하세요.')
+  const fixed = plan.options[number - 1]
+  const pinnedMic = number > 1 ? fixed.asset.id : undefined
+  if (pinnedMic && !fixed.complete)
+    throw Error(number + '번 녹음이 멀티캠 구간 전체를 덮지 않습니다. 별도 트랙으로 가져오세요.')
+  if (plan.issue && (op.on || pinnedMic || c.disabled || p.locks[c.lane] || p.muted[c.lane]))
+    throw Error(plan.issue)
+  if (!!c.followAudio === op.on && c.pinnedMic === pinnedMic) throw Error('이미 같은 오디오 전환 방식입니다.')
   const selected = new Set(plan.run)
   return {
     ...plan,
     project: {
       ...p,
-      clips: p.clips.map((x) => (selected.has(x) ? { ...x, followAudio: op.on || undefined } : x)),
+      clips: p.clips.map((x) => (selected.has(x) ? { ...x, pinnedMic, followAudio: op.on || undefined } : x)),
     },
   }
 }
@@ -109,7 +125,9 @@ export function cameraAudio(p: Project, op: CameraAudioEdit) {
   }
   if (listen) {
     const selected = new Set(run)
-    q.clips = q.clips.map((x) => (selected.has(x) ? { ...x, muted: true, followAudio: undefined } : x))
+    q.clips = q.clips.map((x) =>
+      selected.has(x) ? { ...x, muted: true, pinnedMic: undefined, followAudio: undefined } : x,
+    )
   }
   return { project: q, rows, a: first.start, b: end }
 }

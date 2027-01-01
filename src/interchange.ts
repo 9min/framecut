@@ -90,7 +90,7 @@ export function interchange(p: Project, format: Format) {
       let head = 0
       for (let c of rows) {
         if (c.lane !== lane) continue
-        if (audio && c.followAudio) c = soundingClip(p, c)
+        if (audio && (c.followAudio || c.pinnedMic)) c = soundingClip(p, c)
         if (audio && (c.sequence || c.muted || !p.assets.find((a) => a.id === c.asset)?.hasSound)) continue
         if (c.start > head) children.push(item('Gap.1', '', 0, c.start - head))
         if (c.sequence) {

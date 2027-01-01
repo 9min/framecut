@@ -9,7 +9,7 @@ import { stretchAction, stretchBounds, stretchGhost, type Stretch } from './stre
 import { Gauge, Link2, Unlink2, ChevronsRight } from 'lucide-react'
 import { transitionNames } from './transitions.ts'
 import { pictureTime, rateLabel } from './retime.ts'
-import { projectMic } from './camera-mic.ts'
+import { micAngle, projectMic } from './camera-mic.ts'
 import { Wave, useWaveforms } from './waveform.tsx'
 import type { Sources } from './media.ts'
 import {
@@ -465,7 +465,7 @@ const DetailedClip = memo(function DetailedClip({
       role="button"
       tabIndex={0}
       title={
-        c.followAudio
+        c.followAudio || c.pinnedMic
           ? (a?.name || '') + ' · 마이크 ' + (original?.hasSound ? original.name : '무음')
           : a?.name || c.text
       }
@@ -505,7 +505,7 @@ const DetailedClip = memo(function DetailedClip({
       <span className="clip-title">
         {c.group ? <Link2 size={12} /> : <I size={12} />}
         {c.clock && <strong>{rateLabel(c.clock)}</strong>}
-        {!c.muted && c.followAudio && (
+        {!c.muted && (c.followAudio || c.pinnedMic) && (
           <strong className="audio-tag" data-mic={sound.asset}>
             {original?.hasSound ? 'MIC ' + (c.rig!.findIndex((x) => x.id === sound.asset) + 1) : '무음'}
           </strong>
@@ -639,10 +639,11 @@ export function Timeline({
   const micForWave = useMemo(() => {
     const cache = new WeakMap<Clip, Clip>()
     return (c: Clip) => {
-      if (!c.followAudio || !c.visual) return c
+      const angle = micAngle(c)
+      if (!angle) return c
       let mic = cache.get(c)
       if (!mic) {
-        mic = projectMic(c, byAsset.get(c.visual.id))
+        mic = projectMic(c, byAsset.get(angle.id))
         cache.set(c, mic)
       }
       return mic

@@ -167,7 +167,7 @@ export function Inspector({
       </div>
     )
   }
-  const mic = c.followAudio ? soundSource(p, c) : src
+  const mic = c.followAudio || c.pinnedMic ? soundSource(p, c) : src
   const audioControls = (mic?.hasSound || seq) && (
     <section>
       {header('오디오', AudioLines, {
@@ -411,11 +411,13 @@ export function Inspector({
           {!!c.rig && (
             <button className="camera-open" aria-label="멀티캠 오디오" onClick={microphones}>
               <AudioLines size={15} />
-              {c.followAudio
-                ? '마이크 ' +
-                  (mic?.hasSound ? c.rig.findIndex((x) => x.id === mic.id) + 1 : '무음') +
-                  ' · 화면 전환'
-                : '멀티캠 오디오'}
+              {c.pinnedMic
+                ? '마이크 ' + (c.rig.findIndex((a) => a.id === c.pinnedMic) + 1) + ' · 고정'
+                : c.followAudio
+                  ? '마이크 ' +
+                    (mic?.hasSound ? c.rig.findIndex((x) => x.id === mic.id) + 1 : '무음') +
+                    ' · 화면 전환'
+                  : '멀티캠 오디오'}
               <kbd>⇧ U</kbd>
             </button>
           )}
