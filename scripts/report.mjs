@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { compare } from './compare.mjs'
 const run = process.env.RUN || '020'
 const benchRun = process.env.BENCH_RUN || run
 const fullFile = benchRun === run ? 'full.json' : '../' + benchRun + '/full.json'
@@ -29,6 +30,8 @@ const labels = {
   group: '그룹 편집',
   tracks: '트랙 순서·영상 합성',
   'track-move': '수직 이동·시각 유지',
+  zone: '트랙별 들어내기·리플 삭제',
+  match: '원본 프레임 양방향 찾기',
   detach: '연결 오디오 분리',
   normalize: '피크 정규화',
   volume: '음량 키프레임',
@@ -85,6 +88,52 @@ const audioSection =
 <p>상대 음량 유지 결과는 ${norm.relative.map(n).join(' · ')} dBFS, 클립별 피크는 ${norm.individual.map(n).join(' · ')} dBFS입니다. 분리 전후 WAV의 ${detach.matchedWavBytes.toLocaleString('ko-KR')}바이트가 일치했습니다.</p>
 </section>`
     : ''
+const baseline = process.env.BASE_RUN
+let comparison = ''
+if (baseline) {
+  if (!/^[a-zA-Z0-9_-]+$/.test(baseline) || baseline === benchRun)
+    throw Error('기준 성능 회차에는 다른 회차 이름을 지정하세요.')
+  const first = read('../' + baseline + '/full')
+  const change = compare(first, bench)
+  writeFileSync(folder + 'comparison.json', JSON.stringify({ baseline, benchRun, ...change }, null, 2))
+  const value = (number, unit) =>
+    number === null
+      ? '미측정'
+      : number.toFixed(unit === '%' || unit === '%p' ? 3 : unit === '회' ? 0 : 1) + unit
+  const rows = change.rows
+    .map((row) => {
+      const { label, unit, before, after, change, changeUnit, review, overBudget } = row
+      return `<tr><td>${label}</td><td>${value(before, unit)}</td><td>${value(after, unit)}</td><td>${change === null ? '—' : (change > 0 ? '+' : '') + value(change, changeUnit)}</td><td class="${review ? 'alert' : ''}">${overBudget ? '기준 초과' : review ? '재측정' : change === null ? '비교 보류' : '—'}</td></tr>`
+    })
+    .join('')
+  comparison = `<section id="comparison"><h2>연속 재생 변화 · ${esc(baseline)} → ${esc(benchRun)}</h2>
+  ${
+    change.comparable
+      ? `<div class="table-wrap"><table><thead><tr><th>지표</th><th>이전</th><th>이번</th><th>변화</th><th>확인</th></tr></thead><tbody>${rows}</tbody></table></div>
+  <p>같은 측정 환경에서 각 3회 실행했습니다. 지연이나 메모리가 10% 이상 늘거나 제출 누락률이 0.2%p 이상 오르면 재측정을 표시합니다. 오디오 예약 지연과 영상 대기열 고갈도 따로 확인합니다. JS 힙은 재생 직후의 표본이며 브라우저 전체 메모리는 별도입니다.</p>`
+      : `<p class="alert">실행 조건이 달라 비교를 보류합니다. 다른 항목은 ${esc(change.mismatches.join(', '))}입니다.</p>`
+  }
+  <a href="comparison.json">비교 원자료</a></section>`
+  console.log(
+    '기준 회차',
+    baseline,
+    change.comparable ? ['재측정 항목', ...change.review] : ['환경 불일치', ...change.mismatches],
+  )
+}
+const zone = optional('zone')?.summary
+const location = optional('match')?.summary
+const zoneSection =
+  zone && suite.some((t) => t.status === 0 && t.name === 'zone')
+    ? `<section id="zone-results">
+<h2>같은 구간을 다르게 편집한 결과</h2>
+<p>3초부터 5초 직전까지 V1만 편집했습니다. 들어내기는 ${zone.gap}장을 비우고, 리플 삭제는 뒤 영상을 당겨 끝이 빕니다. A1 음향은 끝까지 남아 두 결과 모두 ${zone.lift}프레임입니다.</p>
+<article>
+<nav><button data-zone="lift">들어내기</button><button data-zone="ripple">리플 삭제</button><button id="jump-zone">4초 지점 비교</button></nav>
+<video id="zone" controls muted playsinline preload="metadata" aria-label="들어내기와 리플 삭제 영상 비교"></video>
+<p id="zone-note" aria-live="polite"></p>
+<small>출력 파일을 바꾸면 같은 시각으로 돌아갑니다. WAV ${zone.unchangedWavBytes.toLocaleString('ko-KR')}바이트가 편집 전후 일치했습니다.</small>
+</article></section>`
+    : ''
 const html = `<!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Framecut · 로컬 검증 결과</title>
 <style>
@@ -97,6 +146,7 @@ figure{margin:16px 0}.bars{display:flex;gap:4px;height:175px;align-items:end;pad
 nav{display:flex;gap:8px;flex-wrap:wrap}button{cursor:pointer;background:#24262d;padding:8px 13px;border:1px solid #3c3f49;color:white;border-radius:6px}button[aria-pressed=true]{background:#18372e;border-color:#55cda5;color:#8bf2d4}
 .chart{width:100%;height:150px;margin-top:16px}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;font-size:13px;text-align:right;white-space:nowrap}td,th{padding:10px;border-bottom:1px solid #33363d}th{color:#b3b7c1}th:first-child,td:first-child{text-align:left}
 .tests{display:flex;flex-wrap:wrap;gap:6px}.tests span{background:#1b2826;padding:5px 10px;border-radius:6px;color:#bde7d9;font-size:13px}.tests .bad{color:#ffbca3;background:#3a2324}
+.alert{color:#ffbd83}#zone{width:100%;display:block;max-height:320px;background:#0b0d10;margin:14px auto;border-radius:6px}
 </style></head><body>
 <header>FRAMECUT　 /　검증 기록 ${esc(run)}</header>
 <h1>프레임과 소리로 확인한 편집 결과</h1>
@@ -120,8 +170,11 @@ nav{display:flex;gap:8px;flex-wrap:wrap}button{cursor:pointer;background:#24262d
 <div class="table-wrap"><table><thead><tr><th>실행</th><th>누락</th><th>최대 간격</th><th>탐색 p50</th><th>p95</th><th>p99</th></tr></thead>
 ${results.map((r) => '<tr><td>' + r.n + '회차</td><td>' + r.missed + '장</td><td>' + n(r.maxGap) + 'ms</td><td>' + n(r.seek.p50) + 'ms</td><td>' + n(r.seek.p95) + 'ms</td><td>' + n(r.seek.p99) + 'ms</td></tr>').join('')}</table></div></article>
 <p>수치는 브라우저에서 캔버스에 그리기를 요청한 시점 기준입니다. 모니터에 실제 표시된 시각과 스피커로 들린 소리의 지연은 계측하지 않았습니다.</p></section>
+${comparison}
+${zoneSection}
 ${audioSection}
 <section><h2>편집과 출력</h2>
+${location?.locations ? '<p>원본 31번과 33번 프레임을 두 배 역재생한 시퀀스에서 ' + location.locations.join('번과 ') + '번으로 찾았습니다. 소스 IN·OUT을 유지한 채 원본 프레임 번호를 직접 확인했습니다.</p>' : ''}
 ${cuts ? '<p>재생 중 분할·취소 ' + cuts.steps + '회에 걸린 시간은 p95 ' + n(cuts.p95) + 'ms입니다. 캔버스 제출 누락 ' + cuts.missed + '장, 오디오 예약 지연 ' + cuts.underruns + '회입니다.</p>' : ''}
 ${layers ? '<p>1080p 영상 4개를 한 화면에 배치한 뒤 ' + layers.seeks + '회 탐색했습니다. p95 ' + n(layers.p95) + 'ms, 원본 프레임 번호 불일치 ' + layers.failures.length + '건입니다.</p>' : ''}
 ${live ? '<p>재생 중 클립을 ' + live.count + '회 선택했습니다. 마우스를 누른 시점부터 선택 상태를 다음 애니메이션 프레임에서 확인하기까지 p95 ' + n(live.p95) + 'ms, 제출 누락 ' + live.missed + '장, 오디오 예약 지연 ' + live.underruns + '회입니다.</p>' : ''}
@@ -142,6 +195,22 @@ document.querySelector('#plot').innerHTML='<path stroke="#784746" d="M0 '+y(100)
 document.querySelector('#summary').textContent='0~60초 동안의 프레임 제출 간격입니다. 붉은 선은 100ms 기준이며 가장 긴 간격은 약 '+at.toFixed(2)+'초 지점의 '+max.toFixed(1)+'ms입니다.'
 }
 buttons.forEach((b,i)=>b.onclick=()=>show(i));show(0)
+if(document.querySelector('#zone-results')){
+ const player=document.querySelector('#zone')
+ const tabs=document.querySelectorAll('[data-zone]')
+ function switchVideo(btn){
+   if(btn.getAttribute('aria-pressed')==='true')return
+   const t=player.getAttribute('src')?player.currentTime:2.5, playing=!player.paused
+   tabs.forEach(b=>b.setAttribute('aria-pressed',String(b===btn)))
+   player.src='zone-'+btn.dataset.zone+'.mp4'
+   player.currentTime=Math.min(t,9.99)
+   document.getElementById('zone-note').textContent=btn.dataset.zone==='lift'?'4초에는 영상이 비어 있고 5초부터 원래 위치의 영상이 이어집니다.':'4초에 원본 6초의 장면이 보입니다. 8초부터 소리만 남습니다.'
+   if(playing)player.play().catch(()=>{})
+ }
+ tabs.forEach(btn=>btn.onclick=()=>switchVideo(btn))
+ document.getElementById('jump-zone').onclick=()=>{player.pause();player.currentTime=4}
+ switchVideo(tabs[0])
+}
 if(document.querySelector('#audio-results')){
  const audio=document.querySelector('#sample')
  const choices=document.querySelectorAll('[data-audio]')

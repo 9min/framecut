@@ -14,20 +14,28 @@ const root = resolve('.loop/evidence', run)
 const files = mkdtempSync(join(tmpdir(), 'framecut-check-'))
 const errors = []
 let server
+let reportServer
 let browser
 try {
   execFileSync('python3', ['-m', 'zipfile', '-e', join(root, 'Framecut-web.zip'), join(files, 'web')])
+  execFileSync('python3', ['-m', 'zipfile', '-e', join(root, 'Framecut-report.zip'), join(files, 'report')])
   server = await preview({
     configFile: false,
     root: files,
     build: { outDir: 'web' },
     preview: { host: '127.0.0.1', port: 5198, strictPort: true, open: false },
   })
+  reportServer = await preview({
+    configFile: false,
+    root: files,
+    build: { outDir: 'report' },
+    preview: { host: '127.0.0.1', port: 5197, strictPort: true, open: false },
+  })
   browser = await chromium.launch({ channel: 'chrome' })
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
   page.setDefaultTimeout(12000)
   page.on('pageerror', (err) => errors.push(err.message))
-  await page.goto(pathToFileURL(join(root, 'performance.html')).href)
+  await page.goto(pathToFileURL(join(files, 'report', 'performance.html')).href)
   const suite = JSON.parse(readFileSync(join(root, 'suite.json'), 'utf-8'))
   assert.equal(await page.locator('.tests .ok').count(), suite.length)
   if (suite.some((t) => t.name === 'duck')) {
@@ -46,7 +54,52 @@ try {
       else assert.ok(Math.abs((await audio.evaluate((el) => el.currentTime)) - 1.25) < 0.05)
     }
   }
-  const full = JSON.parse(readFileSync(join(root, 'full.json'), 'utf-8'))
+  if (await page.locator('#comparison').count()) {
+    const delta = JSON.parse(readFileSync(join(root, 'comparison.json'), 'utf-8'))
+    assert.equal(await page.locator('#comparison tbody tr').count(), delta.rows.length)
+    if (delta.comparable) assert.equal(await page.locator('#comparison .alert').count(), delta.review.length)
+    else assert.match(await page.locator('#comparison').innerText(), /보류/)
+  }
+  // Cross-origin canvas reads are not portable across file:// URLs. Check
+  // pixel data from the same extracted files over loopback.
+  await page.goto('http://127.0.0.1:5197/performance.html')
+  assert.equal(await page.locator('.tests .ok').count(), suite.length)
+  const links = await page.locator('a').evaluateAll((nodes) => nodes.map((n) => n.getAttribute('href')))
+  for (const file of links) {
+    assert.match(file, /^[\w.-]+$/)
+    const res = await fetch('http://127.0.0.1:5197/' + file, { method: 'HEAD' })
+    assert.ok(res.ok && !res.headers.get('content-type')?.includes('text/html'), file)
+  }
+  if (suite.some((t) => t.name === 'zone')) {
+    const element = page.locator('#zone')
+    const seeked = async (time) =>
+      page.waitForFunction((t) => {
+        const v = document.querySelector('#zone')
+        return (
+          v.readyState >= 2 &&
+          !v.seeking &&
+          v.getVideoPlaybackQuality().totalVideoFrames > 0 &&
+          Math.abs(v.currentTime - t) < 0.02
+        )
+      }, time)
+    await seeked(2.5)
+    await page.locator('#jump-zone').click()
+    for (const mode of ['lift', 'ripple', 'lift']) {
+      const tab = page.locator('[data-zone="' + mode + '"]')
+      await tab.click()
+      await seeked(4)
+      assert.equal(await tab.getAttribute('aria-pressed'), 'true')
+      assert.equal(await element.getAttribute('src'), 'zone-' + mode + '.mp4')
+      const green = await element.evaluate((v) => {
+        const c = document.createElement('canvas')
+        const ctx = c.getContext('2d')
+        ctx.drawImage(v, 0, 0, c.width, c.height)
+        return ctx.getImageData(150, 96, 1, 1).data[1]
+      })
+      assert.ok(mode === 'lift' ? green < 24 : green > 60, '4초 지점 확인 실패 ' + mode + ' / ' + green)
+    }
+  }
+  const full = JSON.parse(readFileSync(join(files, 'report', 'full.json'), 'utf-8'))
   assert.equal(full.results.length, 3)
   for (const [index, result] of full.results.entries()) {
     const option = page.locator('button[data-run]').nth(index)
@@ -86,6 +139,7 @@ try {
   const result = {
     run,
     reportSeries: full.results.length,
+    reportLinks: links.length,
     passed: suite.length,
     staticProject: 'Dolomiti',
     frame,
@@ -97,5 +151,6 @@ try {
 } finally {
   await browser?.close()
   await server?.close()
+  await reportServer?.close()
   rmSync(files, { recursive: true, force: true })
 }
