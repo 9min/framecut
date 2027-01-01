@@ -16,8 +16,10 @@ import {
   X,
 } from 'lucide-react'
 import { type Clip, type Asset, type Project, short, tc } from './model.ts'
+import { SequenceBin } from './sequences-ui.tsx'
 import { Icon } from './ui.tsx'
 type LibraryProps = {
+  insertSequence: (id: string) => void
   adjustment: () => void
   speech: () => void
   importText: (f: File) => Promise<void>
@@ -38,6 +40,7 @@ export function Library(props: LibraryProps) {
   }, [props])
   const actions = useMemo<Omit<LibraryProps, 'project'>>(
     () => ({
+      insertSequence: (id) => ref.current.insertSequence(id),
       adjustment: () => ref.current.adjustment(),
       speech: () => ref.current.speech(),
       importText: (file) => ref.current.importText(file),
@@ -55,6 +58,7 @@ export function Library(props: LibraryProps) {
 const Browser = memo(function Browser({
   project,
   importFile,
+  insertSequence,
   adjustment,
   insert,
   addText,
@@ -192,6 +196,7 @@ const Browser = memo(function Browser({
               )}
             </div>
           </div>
+          {tab === '미디어' && <SequenceBin p={project} insert={insertSequence} query={query} />}
           <div className="subhead">
             <FolderOpen size={15} />
             <b>{tab === '오디오' ? '오디오 파일' : '프로젝트 미디어'}</b>

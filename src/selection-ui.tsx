@@ -26,6 +26,7 @@ export const colors = {
 }
 export function SelectionPanel({
   normalize,
+  nest,
   p,
   ids,
   act,
@@ -36,6 +37,7 @@ export function SelectionPanel({
 }: {
   p: Project
   normalize: () => void
+  nest: () => void
   ids: string[]
   act: (a: Action) => unknown
   seek: (f: number) => void
@@ -62,6 +64,10 @@ export function SelectionPanel({
           {locked && <p className="warning">잠긴 트랙이 포함되어 있습니다.</p>}
           {clips.length === 2 && <AudioPairPanel first={clips[0]} other={clips[1]} p={p} act={act} />}
           <section className="batch-actions">
+            <button className="secondary" onClick={nest}>
+              <Layers size={14} />
+              시퀀스 중첩
+            </button>
             <button className="secondary" onClick={() => act({ type: grouped ? 'ungroup' : 'group', ids })}>
               {grouped ? <Unlink2 size={14} /> : <Link2 size={14} />} {grouped ? '묶음 해제' : '하나로 묶기'}
             </button>

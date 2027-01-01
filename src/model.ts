@@ -1,3 +1,11 @@
+import {
+  sequenceEdit,
+  checkSequenceClip,
+  validateSequences,
+  type Sequence,
+  type Focus,
+  type SequenceEdit,
+} from './sequences.ts'
 import { addAdjustment, checkLayer, type AdjustmentEdit } from './adjustment.ts'
 import { checkAngles, cutCameras, type CameraEdit, type Angle } from './multicam.ts'
 import { checkVolume, volumeEdit, type VolumePoint, type VolumeEdit } from './volume.ts'
@@ -58,6 +66,7 @@ export type Clip = {
   visual?: Angle
   rig?: Angle[]
   adjustment?: true
+  sequence?: string
   lane: Lane
   start: number
   len: number
@@ -77,6 +86,8 @@ export type Clip = {
 }
 export type Project = {
   version: 1
+  sequences?: Sequence[]
+  focus?: Focus
   id: string
   title: string
   assets: Asset[]
@@ -254,8 +265,13 @@ export const actions = {
   take: '영상 테이크 교체',
   multicam: '멀티캠 편집',
   adjustment: '조정 레이어 추가',
+  nest: '시퀀스 중첩',
+  openSequence: '시퀀스 열기',
+  closeSequence: '상위 시퀀스로',
+  placeSequence: '시퀀스 배치',
 }
 export type Action =
+  | SequenceEdit
   | AdjustmentEdit
   | CameraEdit
   | TrackEdit
@@ -293,6 +309,11 @@ function guard(ok: unknown, message: string): asserts ok {
   if (!ok) throw Error(message)
 }
 export function validate(p: Project) {
+  validateTimeline(p)
+  validateSequences(p, validateTimeline)
+  return p
+}
+function validateTimeline(p: Project) {
   guard(p.version === 1 && p.id && p.title, '프로젝트 형식을 확인하세요.')
   const available = validateTracks(p)
   checkMixer(p.mixer)
@@ -344,7 +365,10 @@ export function validate(p: Project) {
       )
     checkFade(c.fadeIn)
     checkFade(c.fadeOut)
-    if (c.adjustment !== undefined) checkLayer(targets, c)
+    if (c.sequence !== undefined) {
+      guard(c.adjustment === undefined, '중첩 시퀀스와 조정 레이어는 별개의 클립입니다.')
+      checkSequenceClip(p, c, targets)
+    } else if (c.adjustment !== undefined) checkLayer(targets, c)
     else if (c.lane !== 'T1') {
       const src = assets.get(c.asset)
       guard(
@@ -577,7 +601,8 @@ export function edit(p: Project, a: Action): Project {
           'clock' in a.patch ||
           'visual' in a.patch ||
           'rig' in a.patch ||
-          'adjustment' in a.patch
+          'adjustment' in a.patch ||
+          'sequence' in a.patch
         ),
         '클립 ID와 원본은 변경할 수 없습니다.',
       )
@@ -601,6 +626,11 @@ export function edit(p: Project, a: Action): Project {
       update(c, { offset: c.offset + a.delta })
       break
     }
+    case 'nest':
+    case 'openSequence':
+    case 'closeSequence':
+    case 'placeSequence':
+      return validate(sequenceEdit(p, a))
     case 'adjustment':
       return validate(addAdjustment(p, a))
     case 'multicam':

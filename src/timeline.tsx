@@ -1,3 +1,4 @@
+import type { Sequence } from './sequences.ts'
 import { snapOffset } from './snap.ts'
 import { members } from './selection.ts'
 import { Link2, Unlink2, ChevronsRight } from 'lucide-react'
@@ -75,6 +76,7 @@ type Props = {
   toggleSnap: () => void
 }
 type Handlers = {
+  act: Props['act']
   begin: (e: PointerEvent<HTMLElement>, clip: Clip, mode: string) => void
   pointerMove: (e: PointerEvent) => void
   finish: (e: PointerEvent) => void
@@ -109,6 +111,15 @@ const CompactClip = memo(function CompactClip({
       aria-label={'클립 ' + name}
       aria-pressed={picked}
       data-clip={c.id}
+      data-sequence={c.sequence}
+      onDoubleClick={
+        c.sequence
+          ? (e) => {
+              e.stopPropagation()
+              events.current.act({ type: 'openSequence', id: c.id })
+            }
+          : undefined
+      }
       data-adjustment={c.adjustment}
       data-label={c.color}
       data-start={c.start}
@@ -155,11 +166,47 @@ function strip(a: Asset, c: Clip, width: number, low: number, high: number) {
     )
   })
 }
+const SequenceOverview = memo(function SequenceOverview({ seq, c }: { seq: Sequence; c: Clip }) {
+  const rows = new Map(
+    [...new Set(seq.clips.map((x) => x.lane))]
+      .sort()
+      .reverse()
+      .map((l, i) => [l, i]),
+  )
+  const bars: string[] = []
+  for (const x of seq.clips) {
+    const start = Math.max(c.offset, x.start),
+      end = Math.min(c.offset + c.len, stop(x))
+    if (end <= start || x.disabled || seq.muted[x.lane]) continue
+    bars.push(
+      'M' +
+        (start - c.offset) +
+        ' ' +
+        (rows.get(x.lane)! * 10 + 1) +
+        'h' +
+        Math.max(0.5, end - start - 1) +
+        'v8H' +
+        (start - c.offset) +
+        'Z',
+    )
+  }
+  return (
+    <svg
+      aria-hidden="true"
+      className="sequence-overview"
+      viewBox={'0 0 ' + c.len + ' ' + Math.max(10, rows.size * 10)}
+      preserveAspectRatio="none"
+    >
+      <path d={bars.join('')} />
+    </svg>
+  )
+})
 // Selection changes should only rebuild the clips whose state actually changed.
 // These stable handlers read the latest zoom, snapping and playhead on each gesture.
 const DetailedClip = memo(function DetailedClip({
   c,
   actual,
+  seq,
   a,
   original,
   peaks,
@@ -174,6 +221,7 @@ const DetailedClip = memo(function DetailedClip({
 }: {
   c: Clip
   actual: Clip
+  seq?: Sequence
   a?: Asset
   original?: Asset
   peaks?: number[] | Uint8Array
@@ -188,7 +236,7 @@ const DetailedClip = memo(function DetailedClip({
 }) {
   const width = c.len * scale,
     lane = actual.lane
-  const I = c.adjustment ? Layers2 : lane === 'T1' ? Type : isAudio(lane) ? Music2 : Film
+  const I = c.adjustment || c.sequence ? Layers2 : lane === 'T1' ? Type : isAudio(lane) ? Music2 : Film
   return (
     <div
       role="button"
@@ -196,6 +244,15 @@ const DetailedClip = memo(function DetailedClip({
       title={a?.name || c.text}
       aria-label={'클립 ' + (a?.name || c.text)}
       aria-pressed={isSelected}
+      data-sequence={c.sequence}
+      onDoubleClick={
+        c.sequence
+          ? (e) => {
+              e.stopPropagation()
+              events.current.act({ type: 'openSequence', id: c.id })
+            }
+          : undefined
+      }
       data-adjustment={c.adjustment}
       data-label={c.color}
       data-clip={c.id}
@@ -227,6 +284,7 @@ const DetailedClip = memo(function DetailedClip({
           </b>
         )}
       </span>
+      {seq && <SequenceOverview c={c} seq={seq} />}
       {!isAudio(lane) && a?.strip && (
         <div className="strip">{strip(a, c, width, low - c.start * scale, high - c.start * scale)}</div>
       )}
@@ -474,7 +532,7 @@ export function Timeline({
       d.targets.sort((a, b) => a - b)
     }
     const c = d.clip,
-      src = byAsset.get(c.asset)
+      src = c.sequence ? p.sequences?.find((x) => x.id === c.sequence) : byAsset.get(c.asset)
     const row =
       d.mode === 'move' && d.ids.size === 1
         ? document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-lane]')?.getAttribute('data-lane')
@@ -500,7 +558,9 @@ export function Timeline({
       g.len = clamp(
         c.len + delta,
         1,
-        src && src.kind !== 'image' ? (c.clock?.duration ?? src.frames) - c.offset : 1e6,
+        src && (!('kind' in src) || src.kind !== 'image')
+          ? (c.clock?.duration ?? src.frames) - c.offset
+          : 1e6,
       )
     else {
       g.start = c.start + Math.max(-d.min, delta)
@@ -557,9 +617,9 @@ export function Timeline({
     window.addEventListener('keydown', listener)
     return () => window.removeEventListener('keydown', listener)
   }, [])
-  const events = useRef<Handlers>({ begin, pointerMove, finish, clear, select, seek })
+  const events = useRef<Handlers>({ begin, pointerMove, finish, clear, select, seek, act })
   useLayoutEffect(() => {
-    events.current = { begin, pointerMove, finish, clear, select, seek }
+    events.current = { begin, pointerMove, finish, clear, select, seek, act }
   })
   const hasSelection = !!selected
   return (
@@ -801,6 +861,7 @@ export function Timeline({
                           key={c.id}
                           c={c}
                           actual={actual}
+                          seq={c.sequence ? p.sequences?.find((s) => s.id === c.sequence) : undefined}
                           a={a}
                           original={original}
                           peaks={peaks}

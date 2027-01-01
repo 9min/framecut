@@ -18,6 +18,7 @@ import { axes, pose, type MotionEdit } from './motion.ts'
 import { useState } from 'react'
 import {
   PanelsTopLeft,
+  Layers,
   AudioLines,
   Split,
   ChevronDown,
@@ -38,6 +39,8 @@ import { type Project, type Clip, stop, FPS, tc, fitAspect } from './model.ts'
 import { fill, Icon, NumberBox } from './ui.tsx'
 
 type Props = {
+  nest: () => void
+  inside: () => void
   multicam: () => void
   normalize: () => void
   duck: () => void
@@ -64,6 +67,8 @@ type Props = {
   patch: (part: Partial<Clip>, temp?: boolean) => void
 }
 export function Inspector({
+  nest,
+  inside,
   multicam,
   normalize,
   duck,
@@ -80,6 +85,7 @@ export function Inspector({
   const c = item?.motion?.length ? { ...item, ...pose(item, head) } : item
   if (c?.motion?.length) for (const k of axes) c[k] = +c[k].toFixed(2)
   const [fold, setFold] = useState<string[]>([])
+  const seq = p.sequences?.find((s) => s.id === c?.sequence)
   const src = p.assets.find((a) => a.id === c?.asset)
   if (!c)
     return (
@@ -146,24 +152,28 @@ export function Inspector({
     <aside className="inspector panel">
       <div className="inspector-head">
         <b>
-          {c.adjustment
-            ? '조정 레이어'
-            : isText
-              ? '텍스트'
-              : isAudio
-                ? '오디오'
-                : src?.kind === 'image'
-                  ? '이미지'
-                  : '동영상'}
+          {seq
+            ? '시퀀스'
+            : c.adjustment
+              ? '조정 레이어'
+              : isText
+                ? '텍스트'
+                : isAudio
+                  ? '오디오'
+                  : src?.kind === 'image'
+                    ? '이미지'
+                    : '동영상'}
         </b>
         <span>
-          {c.adjustment
-            ? tc(c.start) + ' – ' + tc(stop(c))
-            : isText
-              ? '자막'
-              : c.visual
-                ? p.assets.find((a) => a.id === c.visual?.id)?.name
-                : src?.name}
+          {seq
+            ? seq.name
+            : c.adjustment
+              ? tc(c.start) + ' – ' + tc(stop(c))
+              : isText
+                ? '자막'
+                : c.visual
+                  ? p.assets.find((a) => a.id === c.visual?.id)?.name
+                  : src?.name}
         </span>
         {targets.length > 1 && (
           <select
@@ -182,6 +192,9 @@ export function Inspector({
           </select>
         )}
         <div className="attr-tools">
+          {!isText && !isAudio && (
+            <Icon icon={Layers} label="시퀀스 중첩" size={14} disabled={locked} onClick={nest} />
+          )}
           <Icon icon={Copy} size={14} label="클립 복사 (⌘·Ctrl+C)" onClick={copy} />
           <Icon
             icon={ClipboardPaste}
@@ -195,6 +208,29 @@ export function Inspector({
       <div className="scroll" key={c.adjustment ? c.id : 'media'}>
         <fieldset disabled={locked}>
           {locked && <p className="warning">트랙 잠금을 해제한 뒤 편집하세요.</p>}
+          {seq && (
+            <>
+              <button className="secondary wide seq-open" onClick={inside} aria-label="시퀀스 열기">
+                <Layers size={15} />
+                시퀀스 열기
+                <small>
+                  {seq.clips.length}컷 · {tc(seq.frames)}
+                </small>
+              </button>
+              <section>
+                <div className="property">
+                  <span>음소거</span>
+                  <Icon
+                    label="시퀀스 음소거"
+                    active={c.muted}
+                    icon={c.muted ? VolumeX : Volume2}
+                    onClick={() => patch({ muted: !c.muted })}
+                  />
+                </div>
+                {slider('gain', '음량', -60, 12, 'dB', 0)}
+              </section>
+            </>
+          )}
           {!isAudio && src?.kind === 'video' && !c.clock && (
             <button className="camera-open" aria-label="멀티캠 편집" onClick={multicam}>
               <PanelsTopLeft size={15} />
@@ -223,7 +259,7 @@ export function Inspector({
             </section>
           )}
           {!isAudio && !isText && <GradeUI key={c.id} c={c} p={p} dispatch={dispatch} />}
-          {!c.adjustment && !isAudio && !isText && (
+          {!seq && !c.adjustment && !isAudio && !isText && (
             <TransitionUI c={c} p={p} dispatch={dispatch} seek={seek} />
           )}
           {(src?.kind === 'video' || src?.kind === 'audio') && (
@@ -413,9 +449,11 @@ export function Inspector({
                     value={+(c.len / FPS).toFixed(3)}
                     min={1 / FPS}
                     max={
-                      src && src.kind !== 'image'
-                        ? ((c.clock?.duration ?? src.frames) - c.offset) / FPS
-                        : 86400
+                      seq
+                        ? (seq.frames - c.offset) / FPS
+                        : src && src.kind !== 'image'
+                          ? ((c.clock?.duration ?? src.frames) - c.offset) / FPS
+                          : 86400
                     }
                     unit="초"
                     change={(n) => patch({ len: Math.round(n * FPS) })}

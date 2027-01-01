@@ -90,6 +90,7 @@ export function analyze(
   )
 }
 
+import { mediaIds } from './sequences.ts'
 export function measureMaster(
   p: Project,
   files: Sources,
@@ -110,13 +111,13 @@ export function measureMaster(
     (c) =>
       c.start < range.b &&
       stop(c) > range.a &&
-      c.asset &&
+      (c.asset || c.sequence) &&
       !c.disabled &&
       !c.muted &&
       !p.muted[c.lane] &&
       c.clock?.from !== 0,
   )
-  const ids = new Set(clips.map((c) => c.asset))
+  const ids = mediaIds(p, clips)
   const src: Sources = {}
   const assets = p.assets
     .filter((a) => a.hasSound && ids.has(a.id))

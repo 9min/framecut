@@ -39,6 +39,10 @@ export const agentInput = z.strictObject({
         sync: z.record(z.string(), z.object({ ripple: z.boolean(), insert: z.boolean() })).optional(),
       })
       .optional(),
+    sequences: z
+      .array(z.object({ id: z.string(), name: z.string(), frames: scalar, count: scalar }))
+      .optional(),
+    path: z.array(z.string()).optional(),
     clips: z.array(
       z.object({
         id: z.string(),
@@ -81,6 +85,7 @@ export const agentInput = z.strictObject({
             preservePitch: z.boolean().optional(),
           })
           .optional(),
+        sequence: z.string().optional(),
         adjustment: z.literal(true).optional(),
         asset: z.string(),
         gain: scalar,

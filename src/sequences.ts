@@ -1,0 +1,231 @@
+import { clip, duration, id, stop, type Clip, type Project } from './model.ts'
+import { changeTracks, isVideo, layout, nextLane, type videos } from './tracks.ts'
+import { members } from './selection.ts'
+import { flat } from './mixer.ts'
+
+export type Timeline = Pick<Project, 'clips' | 'tracks' | 'mixer' | 'locks' | 'muted' | 'markers'>
+export type Sequence = Timeline & { id: string; name: string; frames: number }
+export type Focus = { root: Timeline; path: { via: string; seq: string }[] }
+export type SequenceEdit =
+  | { type: 'nest'; ids: string[]; name?: string }
+  | { type: 'openSequence'; id: string }
+  | { type: 'closeSequence' }
+  | { type: 'placeSequence'; sequence: string; frame: number; lane: (typeof videos)[number] }
+
+function timeline({ clips, tracks, mixer, locks, muted, markers }: Timeline): Timeline {
+  return { clips, tracks, mixer, locks, muted, markers }
+}
+export function definitions(p: Project) {
+  const active = p.focus?.path.at(-1)?.seq
+  const items = p.sequences ?? []
+  return active
+    ? items.map((s) =>
+        s.id === active ? { ...s, ...timeline(p), frames: Math.max(s.frames, duration(p)) } : s,
+      )
+    : items
+}
+export function childProject(p: Project, seq: Sequence): Project {
+  return { ...p, ...timeline(seq), focus: undefined }
+}
+export function rootProject(p: Project): Project {
+  return p.focus ? { ...p, ...timeline(p.focus.root), sequences: definitions(p), focus: undefined } : p
+}
+
+export function checkSequenceClip(p: Project, c: Clip, targets: Set<string>) {
+  const seq = p.sequences?.find((s) => s.id === c.sequence)
+  if (
+    !seq ||
+    !isVideo(c.lane) ||
+    c.asset !== '' ||
+    c.clock ||
+    c.visual ||
+    c.exit ||
+    targets.has(c.id) ||
+    c.offset + c.len > seq.frames ||
+    typeof c.text !== 'string' ||
+    !c.text.trim() ||
+    c.fadeIn ||
+    c.fadeOut ||
+    c.volume
+  )
+    throw Error('중첩 시퀀스의 길이·트랙을 확인하세요. 배속, 전환과 음향 키는 내부 클립에서 편집하세요.')
+}
+export function validateSequences(p: Project, verify: (q: Project) => void) {
+  if (!p.sequences && !p.focus) return
+  if (
+    !Array.isArray(p.sequences) ||
+    p.sequences.some(
+      (s) =>
+        !s ||
+        !s.id ||
+        typeof s.id !== 'string' ||
+        typeof s.name !== 'string' ||
+        !s.name.trim() ||
+        s.name.length > 80 ||
+        !Array.isArray(s.clips) ||
+        !Array.isArray(s.markers) ||
+        !Number.isSafeInteger(s.frames) ||
+        s.frames < 1,
+    )
+  )
+    throw Error('중첩 시퀀스 정보를 확인하세요.')
+  const items = definitions(p)
+  const registry = new Map(items.map((s) => [s.id, s]))
+  if (registry.size !== items.length) throw Error('시퀀스 ID가 중복됩니다.')
+  const root = rootProject(p)
+  if (p.focus) {
+    let parent = root
+    if (!p.focus.path.length) throw Error('편집 경로가 비어 있습니다.')
+    for (const { via, seq } of p.focus.path) {
+      const child = registry.get(seq)
+      if (!child || !parent.clips.some((c) => c.id === via && c.sequence === seq))
+        throw Error('상위 시퀀스 경로를 확인하세요.')
+      parent = childProject(p, child)
+    }
+    verify(root)
+  }
+  // Count expanded clips as well as depth. A small graph with many repeated
+  // references may otherwise request an unbounded number of decoders.
+  const seen = new Set<string>()
+  const counts = new Map<string, { height: number; cost: number }>()
+  function walk(t: Timeline, depth: number) {
+    if (depth > 8) throw Error('중첩은 8단계까지 지원합니다.')
+    let height = 0,
+      cost = t.clips.length
+    for (const c of t.clips) {
+      if (!c.sequence) continue
+      const s = registry.get(c.sequence)
+      if (!s || seen.has(s.id)) throw Error('순환하거나 누락된 시퀀스 참조입니다.')
+      let info = counts.get(s.id)
+      if (!info) {
+        seen.add(s.id)
+        info = walk(s, depth + 1)
+        seen.delete(s.id)
+        counts.set(s.id, info)
+      }
+      height = Math.max(height, info.height + 1)
+      cost += info.cost
+      if (height > 8 || cost > 100000) throw Error('시퀀스 중첩 깊이나 전체 클립 수를 줄이세요.')
+    }
+    return { height, cost }
+  }
+  walk(root, 0)
+  for (const s of items) {
+    const q = childProject(root, s)
+    if (duration(q) > s.frames) throw Error('중첩 시퀀스의 원본 길이를 확인하세요.')
+    verify(q)
+    if (!counts.has(s.id)) walk(s, 1)
+  }
+}
+function instance(s: Sequence, start: number, lane: (typeof videos)[number]): Clip {
+  return { ...clip(undefined, start, lane), sequence: s.id, text: s.name, len: s.frames, y: 0, color: 'blue' }
+}
+export function sequenceEdit(p: Project, a: SequenceEdit): Project {
+  const items = definitions(p)
+  const path = p.focus?.path ?? []
+  if (a.type === 'openSequence') {
+    const c = p.clips.find((x) => x.id === a.id)
+    const seq = items.find((s) => s.id === c?.sequence)
+    if (!c || !seq) throw Error('중첩 시퀀스 클립을 선택하세요.')
+    if (p.locks[c.lane]) throw Error('트랙 잠금을 해제하세요.')
+    return {
+      ...p,
+      ...timeline(seq),
+      sequences: items,
+      focus: { root: p.focus?.root ?? timeline(p), path: [...path, { via: c.id, seq: seq.id }] },
+    }
+  }
+  if (a.type === 'closeSequence') {
+    if (!p.focus) throw Error('이미 메인 시퀀스입니다.')
+    const next = path.slice(0, -1)
+    const parent = next.length ? items.find((s) => s.id === next.at(-1)!.seq)! : p.focus.root
+    return {
+      ...p,
+      ...timeline(parent),
+      sequences: items,
+      focus: next.length ? { root: p.focus.root, path: next } : undefined,
+    }
+  }
+  if (a.type === 'placeSequence') {
+    const s = items.find((x) => x.id === a.sequence)
+    if (!s || p.locks[a.lane] || !layout(p).order.includes(a.lane))
+      throw Error('사용할 시퀀스와 잠기지 않은 영상 트랙을 확인하세요.')
+    return { ...p, clips: [...p.clips, instance(s, a.frame, a.lane)] }
+  }
+  const name = a.name?.trim() ?? '시퀀스 ' + String(items.length + 1).padStart(2, '0')
+  const selected = members(p, a.ids)
+  const keys = new Set(selected.map((c) => c.id))
+  const tracks = layout(p)
+  const used = new Set(selected.map((c) => c.lane))
+  const chosen = tracks.order.filter(isVideo).filter((l) => used.has(l))
+  if (!chosen.length || a.ids.some((k) => !keys.has(k)))
+    throw Error('영상 트랙의 클립을 하나 이상 선택하세요.')
+  if (selected.some((c) => p.locks[c.lane])) throw Error('선택한 트랙의 잠금을 해제하세요.')
+  if (p.clips.some((c) => c.exit && keys.has(c.id) !== keys.has(c.exit.target)))
+    throw Error('전환 양쪽의 클립을 함께 선택하세요.')
+  const first = Math.min(...selected.map((c) => c.start)),
+    end = Math.max(...selected.map(stop))
+  const rest = p.clips.filter((c) => !keys.has(c.id))
+  const order = tracks.order.filter(isVideo)
+  const top = chosen[0],
+    lo = order.indexOf(chosen.at(-1)!)
+  const hi = used.has('T1') ? 0 : order.indexOf(top)
+  if (
+    rest.some(
+      (c) =>
+        isVideo(c.lane) &&
+        c.start < end &&
+        stop(c) > first &&
+        order.indexOf(c.lane) >= hi &&
+        order.indexOf(c.lane) <= lo,
+    )
+  )
+    throw Error('선택 범위 중간에 다른 영상이 있습니다. 같은 구간을 함께 선택하세요.')
+  if (p.mixer && Object.values(p.mixer).some((x) => x.solo)) throw Error('솔로를 해제하고 중첩하세요.')
+  if (p.sequences?.some((s) => s.name === name)) throw Error('다른 시퀀스 이름을 입력하세요.')
+  const mixer = p.mixer ? { ...p.mixer, master: undefined } : undefined
+  if (mixer) delete mixer.master
+  const seq: Sequence = {
+    id: id(),
+    name,
+    frames: end - first,
+    tracks,
+    locks: {},
+    muted: p.muted,
+    mixer,
+    markers: [],
+    clips: selected.map((c) => ({ ...c, start: c.start - first })),
+  }
+  let lane = top,
+    q = p
+  const bus = p.mixer?.[top] ?? flat
+  // The child retains each original strip. Route it through a neutral strip
+  // before the single parent master, without applying a track gain twice.
+  if (bus.gain || bus.balance || bus.mute || p.muted[top]) {
+    const free = nextLane(p, 'video')
+    if (!isVideo(free)) throw Error('중첩 음량을 유지할 빈 영상 트랙이 필요합니다.')
+    q = changeTracks(p, { type: 'track', lane: free, action: 'add' })
+    const order = tracks.order.slice()
+    order.splice(order.indexOf(top), 0, free)
+    q.tracks = { ...tracks, order }
+    lane = free
+  }
+  return { ...q, sequences: [...items, seq], clips: [...rest, instance(seq, first, lane)] }
+}
+export function mediaIds(p: Project, clips = p.clips) {
+  const ids = new Set<string>(),
+    seen = new Set<string>()
+  function add(list: Clip[]) {
+    for (const c of list) {
+      if (c.asset) ids.add(c.asset)
+      if (c.visual) ids.add(c.visual.id)
+      if (c.sequence && !seen.has(c.sequence)) {
+        seen.add(c.sequence)
+        const seq = p.sequences?.find((s) => s.id === c.sequence)
+        if (seq) add(seq.clips)
+      }
+    }
+  }
+  add(clips)
+  return ids
+}

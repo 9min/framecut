@@ -48,6 +48,8 @@ const jobs = group.length
       'color-engine',
       'grade',
       'adjustment',
+      'sequence',
+      'sequence-perf',
       'lifecycle',
       ...(process.env.FRAMECUT_TEST_WHISPER === '1' ? ['voice'] : []),
       'large',

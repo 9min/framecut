@@ -1,0 +1,85 @@
+.nest-form label,
+.nest-form > div,
+.nest-form footer,
+.seq-back,
+.seq-bin button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.nest-form input {
+  background: var(--field);
+  padding: 9px 10px;
+  border-radius: 6px;
+  flex: 1;
+}
+.nest-form > div {
+  color: var(--mint);
+  margin-top: 17px;
+}
+.nest-form footer {
+  margin-top: 14px;
+  justify-content: end;
+}
+.seq-back {
+  max-width: min(23vw, 240px);
+  color: #adc8ff;
+  background: #263449;
+  padding: 6px 10px 6px 5px;
+  border-radius: 6px;
+}
+.seq-back small {
+  flex: none;
+  color: #9cabbf;
+}
+.seq-back span,
+.seq-bin span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.seq-bin {
+  margin: 6px 14px 0;
+  max-height: 132px;
+  overflow: auto;
+  flex: none;
+}
+.seq-bin summary {
+  padding: 5px 0;
+  color: var(--dim);
+  cursor: pointer;
+  font-size: 12px;
+}
+.seq-bin button {
+  width: 100%;
+  background: #222d3b;
+  color: #bfd3ff;
+  padding: 7px 9px;
+  border-radius: 5px;
+  margin-bottom: 4px;
+}
+.seq-bin small {
+  margin-left: auto;
+  color: #a4afbe;
+}
+.seq-bin button:hover,
+.seq-back:hover {
+  background: #2e4058;
+}
+.seq-open {
+  margin: 10px 0 2px;
+  gap: 7px;
+}
+.seq-open small {
+  margin-left: auto;
+  color: var(--dim);
+}
+.sequence-overview {
+  position: absolute;
+  inset: 24px 5px 5px;
+  pointer-events: none;
+  height: calc(100% - 29px);
+  width: calc(100% - 10px);
+  fill: #c5ddff80;
+  overflow: hidden;
+}

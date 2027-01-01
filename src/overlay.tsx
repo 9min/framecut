@@ -65,19 +65,21 @@ export function Overlay({ engine, project, head, selection: c, enabled, guides, 
     h = box.height
   const aspect = src ? src.width / src.height : 1
   const size = ((c?.size || 0) * Math.min(w, h)) / 1080
-  const baseW = c?.adjustment
-    ? w
-    : src
-      ? Math.min(w, h * aspect)
-      : Math.min(
-          w * 0.94,
-          Math.max(size, ...(c?.text || '').split('\n').map((line) => line.length * size * 0.95)),
-        )
-  const baseH = c?.adjustment
-    ? h
-    : src
-      ? Math.min(h, w / aspect)
-      : size * 1.25 * (c?.text || '').split('\n').length
+  const baseW =
+    c?.sequence || c?.adjustment
+      ? w
+      : src
+        ? Math.min(w, h * aspect)
+        : Math.min(
+            w * 0.94,
+            Math.max(size, ...(c?.text || '').split('\n').map((line) => line.length * size * 0.95)),
+          )
+  const baseH =
+    c?.sequence || c?.adjustment
+      ? h
+      : src
+        ? Math.min(h, w / aspect)
+        : size * 1.25 * (c?.text || '').split('\n').length
   function cancel() {
     if (!drag.current) return
     drag.current = undefined

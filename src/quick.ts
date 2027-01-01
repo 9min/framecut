@@ -111,7 +111,11 @@ export function parseCommands(
     const cam = s.match(
       /^(?:([\d.]+)\s*초(?:에|에서)?\s*)?(?:멀티캠|카메라)\s*([1-4])번?(?:으로)?(?:\s*전환)?$/,
     )
-    if (cam) {
+    const nest = s.match(/^(?:시퀀스\s*)?중첩(?:\s+(.+))?$/)
+    if (s === '시퀀스 열기' || s === '중첩 열기') op = { type: 'openSequence', id: selection }
+    else if (s === '상위 시퀀스로' || s === '시퀀스 닫기') op = { type: 'closeSequence' }
+    else if (nest) op = { type: 'nest', ids, name: nest[1] }
+    else if (cam) {
       if (!selected) throw Error('멀티캠의 기준 영상을 선택하세요.')
       const { angles, cuts, first, end } = cameraRun(q, selected)
       const f = cam[1] ? frame(cam[1]) : head

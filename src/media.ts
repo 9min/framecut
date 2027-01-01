@@ -1,6 +1,7 @@
 import { isAudio, isVideo, layout } from './tracks.ts'
 import { ColorPipeline, clipShape } from './color-pipeline.ts'
 import { titlePaint } from './titles.ts'
+import { childProject } from './sequences.ts'
 import { audioPlan } from './audio-plan.ts'
 import { seams, type Seam } from './transitions.ts'
 import { pictureTime } from './retime.ts'
@@ -255,19 +256,78 @@ async function settleAll(pending: Promise<unknown>[]) {
   const results = await Promise.allSettled(pending)
   for (const r of results) if (r.status === 'rejected') throw r.reason
 }
-export type Frame = { index: number; draw: (ctx: Context) => void; close: () => void }
+export type Frame = {
+  index: number
+  isolated?: boolean
+  draw: (ctx: Context, overlay?: boolean) => void
+  close: () => void
+}
 export async function* frames(
   p: Project,
   bank: Bank,
   first: number,
   end = duration(p),
+  transparent = false,
 ): AsyncGenerator<Frame> {
+  type Child = { source: AsyncGenerator<Frame, void>; buffer?: OffscreenCanvas }
+  const children = new Map<Clip, Child>()
   const readers = new Map<Clip, VS>()
   const cuts = seams(p, first, end)
   let buffer: OffscreenCanvas | undefined
-  type Layer = { clip: Clip; sample?: Drawable | null }
+  type Layer = { clip: Clip; sample?: Drawable | null; nested?: { reader: Child; frame: Frame } }
+  async function nested(c: Clip, i: number, l: Layer) {
+    let reader = children.get(c)
+    const shift = c.offset - c.start
+    if (!reader) {
+      const seq = p.sequences?.find((s) => s.id === c.sequence)
+      if (!seq) throw Error('중첩 시퀀스를 찾지 못했습니다.')
+      reader = { source: frames(childProject(p, seq), bank, i + shift, Math.min(end, stop(c)) + shift, true) }
+      children.set(c, reader)
+    }
+    const step = await reader.source.next()
+    if (step.done) throw Error('중첩 시퀀스의 프레임이 부족합니다.')
+    l.nested = { reader, frame: step.value }
+    if (i + 1 === stop(c)) {
+      children.delete(c)
+      await reader.source.return()
+    }
+  }
   function draw(ctx: Context, l: Layer, f: number) {
     const c = l.clip
+    if (l.nested) {
+      const { reader, frame } = l.nested
+      // Ordinary source-over layers can share the parent canvas. Adjustments
+      // must never sample or grade a track outside their own sequence.
+      if (
+        !frame.isolated &&
+        !c.motion?.length &&
+        !c.grade &&
+        c.opacity === 100 &&
+        c.scale === 100 &&
+        !c.x &&
+        !c.y &&
+        !c.angle &&
+        c.brightness === 100 &&
+        c.contrast === 100 &&
+        c.saturation === 100
+      ) {
+        frame.draw(ctx, true)
+        return
+      }
+      const { width, height } = ctx.canvas
+      const canvas = (reader.buffer ??= new OffscreenCanvas(width, height))
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width
+        canvas.height = height
+      }
+      frame.draw(canvas.getContext('2d')!)
+      l.sample = {
+        displayWidth: width,
+        displayHeight: height,
+        draw: (target, x, y, w, h) => target.drawImage(canvas, x, y, w, h),
+        close: () => {},
+      }
+    }
     paint(ctx, c.motion?.length ? { ...c, ...pose(c, f) } : c, bank, p, l.sample)
   }
   function transition(ctx: Context, s: Seam, base: Layer, extra: Layer | undefined, f: number) {
@@ -356,6 +416,7 @@ export async function* frames(
       const layers: (Layer & { seam?: Seam; extra?: Layer })[] = []
       const close = () =>
         layers.forEach((l) => {
+          l.nested?.frame.close()
           l.sample?.close()
           l.extra?.sample?.close()
         })
@@ -372,6 +433,10 @@ export async function* frames(
           const l: (typeof layers)[number] = { clip: c }
           layers.push(l)
           if (c.adjustment) continue
+          if (c.sequence) {
+            pending.push(nested(c, i, l))
+            continue
+          }
           if (c.lane !== 'T1') pending.push(sample(c, i, l))
           if (!cuts.size) continue
           const pair = cuts.get(c)
@@ -397,9 +462,15 @@ export async function* frames(
       yield {
         index: i,
         close,
-        draw(ctx: Context) {
-          ctx.fillStyle = '#000'
-          ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height)
+        isolated: transparent && layers.some((l) => l.clip.adjustment),
+        draw(ctx: Context, overlay = false) {
+          if (!overlay) {
+            if (transparent) ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height)
+            else {
+              ctx.fillStyle = '#000'
+              ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height)
+            }
+          }
           for (const l of layers) {
             if (l.seam) transition(ctx, l.seam, l, l.extra, i)
             else draw(ctx, l, i)
@@ -408,7 +479,11 @@ export async function* frames(
       }
     }
   } finally {
-    if (readers.size) await settleAll(Array.from(readers.values(), async (it) => it.return()))
+    if (readers.size || children.size)
+      await settleAll([
+        ...Array.from(readers.values(), async (it) => it.return()),
+        ...Array.from(children.values(), async (x) => x.source.return()),
+      ])
   }
 }
 type Reader = { it: AsyncGenerator<AudioSample, void, unknown>; origin: number; sample?: AudioSample }

@@ -34,6 +34,8 @@ export function interchange(p: Project, format: Format) {
   const rows = p.clips
     .filter((c) => !c.disabled && !c.adjustment && !p.muted[c.lane] && c.lane !== 'T1')
     .sort((a, b) => a.start - b.start)
+  if (rows.some((c) => c.sequence && (format === 'otio' || c.lane === 'V1')))
+    throw Error('중첩 안의 컷 목록을 전달하려면 해당 시퀀스를 열어 저장하세요.')
   const v1 = rows.filter((c) => c.lane === 'V1')
   if (!rows.length || (format === 'edl' && !v1.length))
     throw Error('내보낼 컷을 확인하세요. EDL은 V1만 내보냅니다.')

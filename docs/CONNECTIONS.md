@@ -69,6 +69,18 @@ claude mcp add --transport stdio framecut -- "$(command -v node)" "$PWD/scripts/
 
 - 원본에서 시퀀스 쪽으로 찾으려면 `editor_transport`에 `{"type":"find_source","asset":"원본 ID","sourceFrame":31}`을 지정합니다. `uses`에는 해당 프레임을 쓴 클립과 트랙, 시퀀스의 시작 프레임 `a`와 끝 다음 프레임 `b`가 담깁니다. 100건을 넘으면 `offset`을 100씩 늘려 조회합니다.
 
+### 멀티캠·조정 레이어·중첩 명령
+
+`editor_context`에서 현재 시퀀스와 선택된 클립, 미디어 ID를 읽습니다. 다음 편집은 `edit_preview`의 `operations`에 담아 미리 보고, 사용자가 확인한 변경만 적용합니다. 시퀀스를 이동하거나 편집을 적용하면 리비전과 ID를 다시 조회합니다.
+
+| 작업 | 편집 인자 |
+| --- | --- |
+| `multicam` | `id`는 기준 영상입니다. `angles`에 동영상 미디어의 `id`와 기준 대비 `delta` 프레임을 넣습니다. 첫 항목은 기준 영상, 차이는 0입니다. `cuts`에는 첫 컷 시작부터 `frame`과 1부터 시작하는 `camera` 번호를 순서대로 넣습니다. |
+| `adjustment` | `a`부터 `b` 직전까지 적용합니다. `preset`은 `neutral`, `mono`, `soft`, `vivid` 중 하나입니다. `opacity`는 0~100, `lane`을 생략하면 위쪽 영상 트랙에 배치합니다. |
+| `nest` | `ids`와 선택 사항인 `name`으로 시퀀스를 만듭니다. |
+| `openSequence`, `closeSequence` | 열 때는 타임라인 배치의 `id`를 넣습니다. 닫을 때는 인자가 없습니다. `path`에서 현재 단계, `sequences`에서 재사용 가능한 소스 정보를 확인합니다. |
+| `placeSequence` | `sequence`에 재사용할 시퀀스 ID, `lane`에 빈 구간이 있는 영상 트랙, `frame`에 시작 프레임을 넣습니다. |
+
 ### 외부 MCP 도구를 편집기에 연결하기
 
 **MCP → 외부 도구**에서 신뢰하는 Streamable HTTP 서버의 주소와 필요한 경우 토큰을 입력합니다. HTTPS 또는 루프백만 허용합니다. 서버가 `http://127.0.0.1:5180`의 요청을 CORS로 허용해야 합니다. 도구와 리소스를 고르고 전송할 JSON을 확인한 다음 실행하세요. 요청에 따라 외부 비용이나 변경이 생길 수 있습니다. 지원되는 미디어 응답은 최대 12MB까지 검증해 프로젝트에 가져올 수 있습니다.

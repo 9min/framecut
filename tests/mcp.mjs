@@ -76,6 +76,12 @@ try {
   assert.equal(sample.reading.blocks, 7)
   await invoke('editor_loudness', { ...scope, measurement: { range: { a: 70, b: 10 } } }, true)
   assert.equal((await invoke('editor_context')).revision, revision)
+  const nested = await invoke('edit_preview', {
+    ...scope,
+    operations: [{ type: 'nest', ids: ctx.clips.map((c) => c.id), name: 'Interview' }],
+  })
+  assert.match(nested.changes[0], /시퀀스 중첩 · 2개 클립/)
+  assert.equal(nested.framesAfter, 600)
   const layer = await invoke('edit_preview', {
     ...scope,
     operations: [{ type: 'adjustment', a: 30, b: 450, preset: 'mono', opacity: 75 }],

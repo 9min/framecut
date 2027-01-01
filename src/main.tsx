@@ -29,6 +29,8 @@ import { Versions } from './versions.tsx'
 import { openings } from './vertical.ts'
 import { Smartphone } from 'lucide-react'
 import { Multicam } from './multicam-ui.tsx'
+import { NestDialog, SequenceBack } from './sequences-ui.tsx'
+import { mediaIds } from './sequences.ts'
 import { cameraRun } from './multicam.ts'
 import { Takes, type Take } from './takes.tsx'
 import { Pairing } from './pairing.tsx'
@@ -246,6 +248,12 @@ function App({ s }: { s: Session }) {
     engine.bank.colors = undefined
     engine.bank.stills.evict(0)
   }, [project.id])
+  const currentSequence = project.focus?.path.at(-1)?.seq
+  useEffect(() => {
+    setRange({})
+    setRepeat(false)
+    setDirect(false)
+  }, [currentSequence])
   useEffect(() => engine.bank.retain(project.assets), [project.assets])
   useEffect(() => {
     if (!engine.running) engine.seek(p, s.state.head)
@@ -302,6 +310,27 @@ function App({ s }: { s: Session }) {
     try {
       const before = s.state.project
       const next = edit(before, a)
+      if (a.type === 'openSequence' || a.type === 'closeSequence') {
+        pause()
+        const opening = a.type === 'openSequence'
+        const source = opening
+          ? before.clips.find((c) => c.id === a.id)!
+          : next.clips.find((c) => c.id === before.focus?.path.at(-1)?.via)!
+        const n = s.state.head
+        f = opening
+          ? source.offset + clamp(n - source.start, 0, source.len - 1)
+          : source.start + clamp(n - source.offset, 0, source.len - 1)
+        sel = opening ? '' : source.id
+        setAssist(false)
+      }
+      if (a.type === 'nest' || a.type === 'placeSequence') {
+        const created = next.clips.at(-1)!
+        sel = created.id
+        if (!at(created, s.state.head)) f = created.start
+        setAssist(false)
+        setRight(true)
+        if (innerWidth <= 950) setLeft(false)
+      }
       const keep = continuePlayback(before, next)
       if (!keep) pause()
       setTemp(undefined)
@@ -646,7 +675,7 @@ function App({ s }: { s: Session }) {
         }
       } else setProgress(data.progress)
     }
-    const sourceIds = new Set(project.clips.flatMap((c) => [c.asset, c.visual?.id]))
+    const sourceIds = mediaIds(project)
     const files = Object.fromEntries(Object.entries(s.files).filter(([key]) => sourceIds.has(key)))
     w.postMessage({ p: project, files, size, handle, span, format, checkAudio })
   }
@@ -901,7 +930,7 @@ function App({ s }: { s: Session }) {
         KeyT: () => addText(),
         KeyH: () => setGuides(!guides),
         KeyF: e.shiftKey ? matchFrame : toggleDirect,
-        KeyN: () => setSnap(!snap),
+        KeyN: () => (e.shiftKey ? open('nest') : setSnap(!snap)),
         KeyM: e.shiftKey ? multicam : mark,
         KeyI: () => setRange({ ...range, a: s.state.head }),
         KeyO: () => setRange({ ...range, b: s.state.head }),
@@ -997,7 +1026,9 @@ function App({ s }: { s: Session }) {
         </div>
         <i />
         <Icon icon={Menu} label="프로젝트 메뉴" onClick={() => open('project')} />
-        {title ? (
+        {project.focus ? (
+          <SequenceBack p={project} back={() => act({ type: 'closeSequence' })} />
+        ) : title ? (
           <input
             className="project-name"
             aria-label="프로젝트 이름"
@@ -1104,6 +1135,9 @@ function App({ s }: { s: Session }) {
       <div className={'workspace ' + (!left ? 'no-left ' : '') + (!right ? 'no-right' : '')}>
         {left && (
           <Library
+            insertSequence={(sequence) =>
+              act({ type: 'placeSequence', sequence, lane: 'V1', frame: duration(project) })
+            }
             adjustment={adjustment}
             speech={() => open('speech')}
             project={project}
@@ -1295,6 +1329,7 @@ function App({ s }: { s: Session }) {
             />
           ) : s.picked.length > 1 ? (
             <SelectionPanel
+              nest={() => open('nest')}
               normalize={() => open('normalize')}
               p={project}
               ids={s.picked}
@@ -1306,6 +1341,8 @@ function App({ s }: { s: Session }) {
             />
           ) : (
             <Inspector
+              nest={() => open('nest')}
+              inside={() => item && act({ type: 'openSequence', id: item.id })}
               multicam={multicam}
               duck={() => open('duck')}
               normalize={() => open('normalize')}
@@ -1362,6 +1399,7 @@ function App({ s }: { s: Session }) {
           }}
         />
       </div>
+      {modal === 'nest' && <NestDialog p={project} ids={s.picked} act={act} close={() => setModal('')} />}
       {modal === 'pasteAttributes' && clipboard.current && clipboard.current.project === project.id && (
         <AttributeDialog
           p={project}
@@ -1428,6 +1466,7 @@ function App({ s }: { s: Session }) {
               '10프레임 이동': 'Shift + ← →',
               '이전 · 다음 컷': '↑ ↓',
               '조정 레이어 추가': 'Shift + L',
+              '시퀀스 중첩': 'Shift + N',
               '멀티캠 편집': 'Shift + M',
               '원본 프레임 찾기': 'Shift + F',
               '분할 · 모든 트랙 분할': 'S / Shift + S',
