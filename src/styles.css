@@ -985,6 +985,10 @@ input[type='range']::-moz-range-thumb {
 .ruler > span:first-child {
   transform: translateX(2px);
 }
+.marker:not([data-count='1']) {
+  width: 12px;
+  background: repeating-linear-gradient(90deg, #ffc66d 0 3px, #613a11 3px 4px) !important;
+}
 .marker {
   width: 10px;
   height: 12px;

@@ -114,6 +114,7 @@ node scripts/verify_release.mjs local
 | 재생 중 출력도 계속하는 설정 비교 | `FRAMECUT_RENDER_CONCURRENT=1 RUN=parallel npm run test:browser -- render-playback` |
 | 렌더 대기열에서 순서 변경·정지·재시도, 출력 중 컷 삭제와 MP4·PNG·WAV·ZIP 확인 | `RUN=queue npm run test:browser -- queue mcp postflight bitrate` |
 | MP4 프레임 속도 8종, 60fps 원본의 화면 번호, 역재생, AAC, 자막 ZIP | `RUN=rates npm run test:browser -- rate-export view-commands mcp` |
+| 5시간 135,000개 마커의 표시, 키보드 이동, 확대와 6px 오차에서 맞춤 | `RUN=marks npm run test:browser -- dense-markers navigation gestures` |
 | 1시간 5트랙 9,000컷에서 확대, 키보드 포커스, 다중 선택, 드래그와 취소 | `RUN=dense npm run test:browser -- dense-timeline large group` |
 | 중첩 시퀀스 경계 전환 5종, 30·60fps와 겹친 내부 레이어 색상·음향, 펼치기 보호 | `RUN=seams npm run test:browser -- nested-transition transition unpack` |
 | 9,000클립에서 480회 탐색과 MP4 두 편의 전환 전후 픽셀 비교 | `RUN=seek npm run test:browser -- frame-index large sequence-layers transition` |

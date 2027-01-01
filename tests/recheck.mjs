@@ -21,6 +21,7 @@ const measurements = {
   paused: ['reads', 'p50', 'p95', 'worst', 'input95'],
   retained: ['early', 'late', 'nodes', 'listeners'],
   'frame-index': ['first', 'p50', 'p95', 'total', 'checked'],
+  'dense-markers': ['loadMs', 'p50', 'p95', 'groups'],
   large: ['loadMs', 'p95', 'clips', 'nodes'],
   gestures: ['sampleCount', 'p95'],
   'multicam-dense': [
@@ -109,6 +110,7 @@ try {
       'bench-sequence.mjs',
       'live.mjs',
       'large.mjs',
+      'dense-markers.mjs',
       'gestures.mjs',
       'multicam-dense.mjs',
       'dual.mjs',

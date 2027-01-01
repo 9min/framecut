@@ -1,3 +1,4 @@
+import { adjacentMarker } from './markers.ts'
 import type { Project, Range } from './model.ts'
 import { isVideo, layout } from './tracks.ts'
 import { members } from './selection.ts'
@@ -21,16 +22,7 @@ export function jumpFrame(p: Project, f: number, to: Target, range: Partial<Rang
     return frame
   }
   const prev = to === 'previousMarker' || to === 'previousPoint'
-  let best: number | undefined
-  for (const frame of p.markers) {
-    if (frame < 0 || frame > length || !Number.isSafeInteger(frame)) continue
-    if (
-      prev
-        ? frame < f && (best === undefined || frame > best)
-        : frame > f && (best === undefined || frame < best)
-    )
-      best = frame
-  }
+  let best = adjacentMarker(p.markers, f, length, prev)
   if (to === 'previousMarker' || to === 'nextMarker') {
     if (best === undefined) throw Error(prev ? '이전 마커가 없습니다.' : '다음 마커가 없습니다.')
     return best

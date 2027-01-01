@@ -35,6 +35,8 @@
 
 [Premiere의 Mark Clip과 Mark Selection](https://helpx.adobe.com/premiere/desktop/get-started/keyboard-shortcuts/default-keyboard-shortcuts.html)과 [Kdenlive의 타임라인 마커 이동](https://docs.kdenlive.org/en/user_interface/shortcuts.html)을 참고했습니다.
 
+마커가 200개를 넘으면 화면에 가까운 지점끼리 묶어 줄무늬로 표시합니다. 마우스를 올리면 개수와 양 끝의 시간 코드가 보입니다. 누르면 첫 지점으로 갑니다. **Shift+↑**와 **Shift+↓**는 묶음 안에서도 한 개씩 이동합니다. 확대하면 개별 마커가 보입니다. 클립을 끌 때는 모든 마커가 자석 맞춤 대상입니다. **Alt**를 누른 채 끌면 잠시 맞춤을 끕니다.
+
 ### 강세에 마커 추가하기
 
 1. 소리가 켜진 영상이나 음악 클립 하나를 선택합니다. **편집 명령 → 강세 찾기**를 엽니다.

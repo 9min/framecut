@@ -2,6 +2,7 @@ import { timelineIndex, assetIndex } from './frame-index.ts'
 import { noteIndex, noteLabels } from './notes.ts'
 import type { Sequence } from './sequences.ts'
 import { fadeLevel } from './fades.ts'
+import { markerGroups, markerIndex } from './markers.ts'
 import { snapOffset } from './snap.ts'
 import { members } from './selection.ts'
 import { stretchAction, stretchBounds, stretchGhost, type Stretch } from './stretch-edge.ts'
@@ -537,6 +538,8 @@ export function Timeline({
   const visibleX = Math.min(scrollX, Math.max(0, full + column - viewport))
   const low = Math.max(0, visibleX - 150),
     high = visibleX + viewport + 150
+  const points = markerIndex(p.markers)
+  const visibleMarkers = useMemo(() => markerGroups(points, scale, low, high), [points, scale, low, high])
   const reviewPins = useMemo(() => {
     const notes = p.notes ?? []
     const pins: { note: (typeof notes)[number]; count: number }[] = []
@@ -683,7 +686,7 @@ export function Timeline({
     if (!d.dirty && Math.abs(dx) < 3 && (d.mode !== 'move' || Math.abs(dy) < 4)) return
     if (!d.dirty) {
       d.dirty = true
-      d.targets.push(0, ...p.markers)
+      d.targets.push(0)
       for (const c of p.clips) {
         if (d.ids.has(c.id)) d.min = Math.min(c.start, d.min)
         else d.targets.push(c.start, stop(c))
@@ -701,7 +704,9 @@ export function Timeline({
     let align: number | undefined
     if (snap && !e.altKey && !vertical) {
       const edges = d.mode === 'left' ? [c.start] : d.mode === 'right' ? [stop(c)] : [c.start, stop(c)]
-      const hit = snapOffset(d.targets, edges, delta, current(), 8 / scale)
+      // Compare raw pointer distance. At maximum zoom a whole frame can
+      // be wider than the snap radius, so round only an unsnapped move.
+      const hit = snapOffset(d.targets, edges, dx / scale, current(), 8 / scale, points)
       if (hit) {
         align = hit.frame
         delta = hit.delta
@@ -1024,12 +1029,24 @@ export function Timeline({
                   {count > 1 ? (count > 9 ? '9+' : count) : ''}
                 </button>
               ))}
-              {p.markers.map((n) => (
+              {visibleMarkers.map(({ frame: n, count, last }) => (
                 <button
                   key={n}
                   style={{ left: n * scale }}
                   className="marker"
-                  title={'마커 ' + tc(n)}
+                  data-count={count}
+                  data-frame={n}
+                  title={
+                    count === 1
+                      ? '마커 ' + tc(n)
+                      : '마커 ' +
+                        count +
+                        '개 · ' +
+                        tc(n) +
+                        ' ~ ' +
+                        tc(last) +
+                        ' · 첫 지점으로 이동 · Shift+↑/↓로 한 개씩 이동'
+                  }
                   onPointerDown={(e) => e.stopPropagation()}
                   onClick={() => seek(n)}
                 />

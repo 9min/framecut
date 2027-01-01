@@ -1,9 +1,16 @@
-// The static targets are sorted once at the start of the drag. Only the
-// two neighbors of each edge and the current playhead can be closest.
-export function snapOffset(targets: number[], edges: number[], delta: number, head: number, radius: number) {
+import { lowerBound } from './markers.ts'
+// Keep stationary clip edges and reusable marker points in separate sorted
+// arrays. Preserve ties from a single sorted list (lower frame first).
+export function snapOffset(
+  targets: number[],
+  edges: number[],
+  delta: number,
+  head: number,
+  radius: number,
+  markers: number[] = [],
+) {
   let best: { frame: number; delta: number } | undefined
-  function consider(frame: number | undefined, edge: number) {
-    if (frame === undefined) return
+  function consider(frame: number, edge: number) {
     const distance = Math.abs(frame - edge - delta)
     if (distance < radius) {
       radius = distance
@@ -12,15 +19,10 @@ export function snapOffset(targets: number[], edges: number[], delta: number, he
   }
   for (const edge of edges) {
     const center = edge + delta
-    let lo = 0,
-      hi = targets.length
-    while (lo < hi) {
-      const mid = (lo + hi) >>> 1
-      if (targets[mid] < center) lo = mid + 1
-      else hi = mid
-    }
-    consider(targets[lo - 1], edge)
-    consider(targets[lo], edge)
+    const i = lowerBound(targets, center)
+    const j = lowerBound(markers, center)
+    consider(Math.max(targets[i - 1] ?? -Infinity, markers[j - 1] ?? -Infinity), edge)
+    consider(Math.min(targets[i] ?? Infinity, markers[j] ?? Infinity), edge)
   }
   for (const edge of edges) consider(head, edge)
   return best

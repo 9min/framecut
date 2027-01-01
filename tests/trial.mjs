@@ -3,6 +3,7 @@ const name = process.argv[2]
 if (
   ![
     'large',
+    'dense-markers',
     'gestures',
     'multicam-dense',
     'retained',
