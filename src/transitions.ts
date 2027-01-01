@@ -15,7 +15,6 @@ export type TransitionEdit = { type: 'transition'; id: string; kind: Effect | 'n
 export const neighbour = (p: Project, c: Clip) =>
   p.clips.find((x) => x.lane === c.lane && x.start === c.start + c.len)
 export function transitionIssue(c: Clip, next?: Clip) {
-  if (c.sequence || next?.sequence) return '중첩 시퀀스를 펼치거나 내부 컷을 선택한 뒤 전환을 적용하세요.'
   if (c.adjustment || next?.adjustment) return '조정 레이어 대신 영상이나 사진 두 개를 이어 붙이세요.'
   return ''
 }
@@ -111,6 +110,10 @@ export function seams(p: Project, first: number, end: number, clips = p.clips) {
 }
 export function repeats(p: Project, left: Clip, right: Clip, frames: number) {
   function available(c: Clip, before: boolean) {
+    if (c.sequence) {
+      const seq = p.sequences?.find((s) => s.id === c.sequence)
+      return before ? c.offset : (seq?.frames ?? 0) - c.offset - c.len
+    }
     const a = p.assets.find((a) => a.id === (c.visual?.id || c.asset))!
     if (a.kind === 'image') return Infinity
     if (c.visual?.drift) {

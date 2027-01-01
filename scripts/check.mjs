@@ -87,6 +87,7 @@ const jobs = group.length
       'soft-mask',
       'adjustment',
       'sequence',
+      'nested-transition',
       'sequence-volume',
       'unpack',
       'notes',

@@ -100,6 +100,7 @@ node scripts/verify_release.mjs local
 | 렌더 대기열에서 순서 변경·정지·재시도, 출력 중 컷 삭제와 MP4·PNG·WAV·ZIP 확인 | `RUN=queue npm run test:browser -- queue mcp postflight bitrate` |
 | MP4 프레임 속도 8종, 60fps 원본의 화면 번호, 역재생, AAC, 자막 ZIP | `RUN=rates npm run test:browser -- rate-export view-commands mcp` |
 | 1시간 5트랙 9,000컷에서 확대, 키보드 포커스, 다중 선택, 드래그와 취소 | `RUN=dense npm run test:browser -- dense-timeline large group` |
+| 중첩 시퀀스 경계 전환 5종, 30·60fps와 겹친 내부 레이어 색상·음향, 펼치기 보호 | `RUN=seams npm run test:browser -- nested-transition transition unpack` |
 | 9,000클립에서 480회 탐색과 MP4 두 편의 전환 전후 픽셀 비교 | `RUN=seek npm run test:browser -- frame-index large sequence-layers transition` |
 | 메모에 답글 쓰기, 수정·검색·해결·삭제 후 복구, CSV와 MCP 전송 범위 | `RUN=thread npm run test:browser -- replies notes mcp agent` |
 | 검토 메모의 시점 고정, 필터·한글 CSV, 저장·복원과 선택 전송 | `RUN=feedback npm run test:browser -- notes mcp agent` |

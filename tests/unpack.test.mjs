@@ -132,13 +132,15 @@ test('an inner grade may not spill onto an unrelated clip below a nested overlay
   assert.equal(unpack(shifted, ref.id).clips.length, 3)
 })
 
-test('a regular video next to a nested sequence or adjustment cannot offer source handles', () => {
+test('transitions on a nested placement prevent unpacking while adjustment layers reject transitions', () => {
   const q = demo()
   const entry = q.clips[0]
   const before = { ...clip(q.assets[0], 0), len: entry.start }
   const p = validate({ ...q, clips: [before, entry] })
   const cross = { type: 'transition', id: before.id, kind: 'dissolve', frames: 5 }
-  assert.throws(() => edit(p, cross), /중첩/)
+  const joined = edit(p, cross)
+  assert.equal(joined.clips[0].exit.target, entry.id)
+  assert.throws(() => edit(joined, { type: 'expandSequence', id: entry.id }), /전환/)
   const withLayer = edit(
     { ...p, clips: [before] },
     { type: 'adjustment', a: entry.start, b: entry.start + 12, preset: 'mono' },

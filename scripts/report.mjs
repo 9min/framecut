@@ -21,6 +21,7 @@ const total = (key) => results.reduce((s, r) => s + r[key], 0)
 const pairs = proxy.before.samples.map((ms, i) => [ms, proxy.after.samples[i]])
 const max = Math.ceil(Math.max(...pairs.flat()) / 50) * 50
 const labels = {
+  'nested-transition': '중첩 양 끝의 전환 5종, 30·60fps 디졸브와 내부 레이어 및 오디오 대조',
   'flatten-camera': '멀티캠 일반 컷 변환과 음향 보존, 두 지점 싱크와 60fps 원본 대조',
   connection: 'MCP 도구 첫 요청 실패와 취소, 프로젝트 전환 후 연결 정리',
   'replace-source': '원본 촬영본 교체 후 300장 전체와 오디오 주파수·기존 효과 확인',

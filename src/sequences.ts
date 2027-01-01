@@ -32,7 +32,7 @@ export function rootProject(p: Project): Project {
   return p.focus ? { ...p, ...timeline(p.focus.root), sequences: definitions(p), focus: undefined } : p
 }
 
-export function checkSequenceClip(p: Project, c: Clip, targets: Set<string>) {
+export function checkSequenceClip(p: Project, c: Clip) {
   const seq = p.sequences?.find((s) => s.id === c.sequence)
   if (
     !seq ||
@@ -40,13 +40,11 @@ export function checkSequenceClip(p: Project, c: Clip, targets: Set<string>) {
     c.asset !== '' ||
     c.clock ||
     c.visual ||
-    c.exit ||
-    targets.has(c.id) ||
     c.offset + c.len > seq.frames ||
     typeof c.text !== 'string' ||
     !c.text.trim()
   )
-    throw Error('중첩 시퀀스의 길이·트랙을 확인하세요. 배속과 전환은 내부 클립에서 편집하세요.')
+    throw Error('중첩 시퀀스의 길이·트랙을 확인하세요. 배속은 내부 클립에서 편집하세요.')
 }
 export function validateSequences(p: Project, verify: (q: Project) => void) {
   if (!p.sequences && !p.focus) return

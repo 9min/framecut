@@ -4,6 +4,7 @@ import { SoftMask } from './soft-mask.ts'
 import { hasTone } from './tone.ts'
 import { ColorPipeline, clipShape } from './color-pipeline.ts'
 import { titlePaint } from './titles.ts'
+import { holdFrame } from './held-frame.ts'
 import { childProject } from './sequences.ts'
 import { SequenceLevels } from './sequence-levels.ts'
 import { audioPlan } from './audio-plan.ts'
@@ -300,7 +301,13 @@ export async function* frames(
   // Fractional positions follow the output cadence inside every sequence.
   step = 1,
 ): AsyncGenerator<Frame> {
-  type Child = { source: AsyncGenerator<Frame, void>; buffer?: OffscreenCanvas }
+  type Child = {
+    project: Project
+    frames: number
+    held?: ReturnType<typeof holdFrame>
+    source?: AsyncGenerator<Frame, void>
+    buffer?: OffscreenCanvas
+  }
   const children = new Map<Clip, Child>()
   const readers = new Map<Clip, VS>()
   // Reuse the timeline rows on single-frame seeks. Continuous playback
@@ -311,23 +318,53 @@ export async function* frames(
   const cuts = seams(p, first, end, input)
   let buffer: OffscreenCanvas | undefined
   type Layer = { clip: Clip; sample?: Drawable | null; nested?: { reader: Child; frame: Frame } }
+  async function releaseChild(reader: Child) {
+    reader.held?.release()
+    await reader.source?.return()
+  }
   async function nested(c: Clip, i: number, l: Layer) {
     let reader = children.get(c)
     const shift = c.offset - c.start
     if (!reader) {
       const seq = p.sequences?.find((s) => s.id === c.sequence)
       if (!seq) throw Error('중첩 시퀀스를 찾지 못했습니다.')
-      reader = {
-        source: frames(childProject(p, seq), bank, i + shift, Math.min(end, stop(c)) + shift, true, step),
-      }
+      reader = { project: childProject(p, seq), frames: seq.frames }
       children.set(c, reader)
     }
-    const item = await reader.source.next()
-    if (item.done) throw Error('중첩 시퀀스의 프레임이 부족합니다.')
-    l.nested = { reader, frame: item.value }
+    const pos = i + shift
+    if (pos < 0 || pos >= reader.frames) {
+      if (!reader.held) {
+        const edge = pos < 0 ? 0 : Math.max(0, reader.frames - Math.min(1, step))
+        const single = frames(reader.project, bank, edge, Math.min(reader.frames, edge + step), true, step)
+        try {
+          const one = await single.next()
+          if (one.done) throw Error('시퀀스 경계의 프레임을 읽을 수 없습니다.')
+          reader.held = holdFrame(one.value)
+        } finally {
+          await single.return(undefined)
+        }
+      }
+      l.nested = { reader, frame: reader.held.acquire() }
+    } else {
+      if (reader.held) {
+        reader.held.release()
+        reader.held = undefined
+      }
+      reader.source ??= frames(
+        reader.project,
+        bank,
+        pos,
+        Math.min(reader.frames, Math.min(end, stop(c)) + shift),
+        true,
+        step,
+      )
+      const item = await reader.source.next()
+      if (item.done) throw Error('중첩 시퀀스의 프레임이 부족합니다.')
+      l.nested = { reader, frame: item.value }
+    }
     if (i + step >= stop(c) - 1e-8) {
       children.delete(c)
-      await reader.source.return()
+      await releaseChild(reader)
     }
   }
   function draw(ctx: Context, l: Layer, f: number) {
@@ -337,6 +374,8 @@ export async function* frames(
       // Ordinary source-over layers can share the parent canvas. Adjustments
       // must never sample or grade a track outside their own sequence.
       if (
+        ctx.globalAlpha === 1 &&
+        ctx.globalCompositeOperation === 'source-over' &&
         !frame.isolated &&
         !c.motion?.length &&
         !c.grade &&
@@ -461,6 +500,7 @@ export async function* frames(
         layers.forEach((l) => {
           l.nested?.frame.close()
           l.sample?.close()
+          l.extra?.nested?.frame.close()
           l.extra?.sample?.close()
         })
       try {
@@ -476,11 +516,8 @@ export async function* frames(
           const l: (typeof layers)[number] = { clip: c }
           layers.push(l)
           if (c.adjustment) continue
-          if (c.sequence) {
-            pending.push(nested(c, i, l))
-            continue
-          }
-          if (!isText(c.lane)) pending.push(sample(c, i, l))
+          if (c.sequence) pending.push(nested(c, i, l))
+          else if (!isText(c.lane)) pending.push(sample(c, i, l))
           if (!cuts.size) continue
           const pair = cuts.get(c)
           const s =
@@ -493,7 +530,8 @@ export async function* frames(
           l.seam = s
           if (s.kind !== 'black' && s.kind !== 'white') {
             l.extra = { clip: i < s.cut ? s.right : s.left }
-            pending.push(sample(i < s.cut ? s.lead : s.tail, i, l.extra, true))
+            const handle = i < s.cut ? s.lead : s.tail
+            pending.push(handle.sequence ? nested(handle, i, l.extra) : sample(handle, i, l.extra, true))
           }
         }
         if (pending.length === 1) await pending[0]
@@ -525,7 +563,7 @@ export async function* frames(
     if (readers.size || children.size)
       await settleAll([
         ...Array.from(readers.values(), async (it) => it.return()),
-        ...Array.from(children.values(), async (x) => x.source.return()),
+        ...Array.from(children.values(), releaseChild),
       ])
   }
 }

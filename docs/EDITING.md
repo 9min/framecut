@@ -401,7 +401,15 @@
 
 지금 연 상위 시퀀스 자체가 여러 곳에서 공유된다면 그 안의 변경도 함께 반영됩니다. 그중 한 곳만 바꾸려면 메인 타임라인에서 이 기능을 사용하세요. [Premiere의 중첩 편집 동작](https://helpx.adobe.com/premiere/desktop/edit-projects/edit-nested-sequences/about-nested-sequences.html)과 [Kdenlive의 시퀀스](https://docs.kdenlive.org/en/cutting_and_assembling/sequence.html)를 참고했습니다.
 
-최대 8단계까지 중첩할 수 있습니다. 배속과 클립 사이 전환은 내부 클립에서 조절하세요. 시퀀스가 스스로를 포함하는 편집, 전환을 반으로 가르는 선택, 믹서 솔로 중의 중첩은 차단합니다. OTIO로는 중첩을 유지한 채 컷 목록을 전달할 수 있습니다. EDL로 전달하려면 V1의 시퀀스를 펼치거나 원본 컷이 놓인 시퀀스를 여세요. [Premiere의 중첩 시퀀스](https://helpx.adobe.com/ca/premiere/desktop/edit-projects/edit-nested-sequences/nest-a-sequence-in-another-sequence.html)와 [Kdenlive의 시퀀스 메뉴](https://docs.kdenlive.org/en/user_interface/menu/sequence_menu.html)를 참고했습니다.
+최대 8단계까지 중첩할 수 있습니다. 배속은 내부 클립에서 조절하세요. 시퀀스가 스스로를 포함하는 편집, 전환을 반으로 가르는 선택, 믹서 솔로 중의 중첩은 차단합니다. OTIO로는 중첩을 유지한 채 컷 목록을 전달할 수 있습니다. EDL로 전달하려면 V1의 시퀀스를 펼치거나 원본 컷이 놓인 시퀀스를 여세요. [Premiere의 중첩 시퀀스](https://helpx.adobe.com/ca/premiere/desktop/edit-projects/edit-nested-sequences/nest-a-sequence-in-another-sequence.html)와 [Kdenlive의 시퀀스 메뉴](https://docs.kdenlive.org/en/user_interface/menu/sequence_menu.html)를 참고했습니다.
+
+#### 중첩 시퀀스 사이에 전환 넣기
+
+일반 클립과 중첩 시퀀스, 또는 서로 다른 중첩 시퀀스를 같은 영상 트랙에서 이어 붙입니다. 앞쪽 클립을 선택하고 **D**를 누릅니다. **속성 → 영상 전환**에서 크로스 디졸브, 검정 딥, 흰색 딥, 좌우 와이프와 길이를 선택하고 **전환 적용**을 누르세요. **컷 보기**로 경계에 이동할 수 있습니다.
+
+디졸브와 와이프는 잘라 둔 내부 영상도 사용합니다. 여유가 부족하면 첫 화면이나 마지막 화면을 반복하고 속성에 반복할 프레임 수를 표시합니다. 자막과 조정 레이어를 포함한 내부 합성 결과가 함께 전환됩니다. 음향과 타임라인 길이는 그대로입니다. 배치를 개별 컷으로 펼칠 때는 양 끝에 건 전환을 먼저 해제하세요.
+
+[Premiere의 전환 여유 프레임 설명](https://helpx.adobe.com/ca/premiere/desktop/add-video-effects/apply-video-transitions/clip-handles-settings.html)과 [Kdenlive의 시퀀스 편집](https://docs.kdenlive.org/en/cutting_and_assembling/sequence.html)을 참고했습니다.
 
 #### 시퀀스를 개별 컷으로 펼치기
 

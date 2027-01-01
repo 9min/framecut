@@ -411,7 +411,7 @@ function validateTimeline(p: Project) {
     checkFade(c.fadeOut)
     if (c.sequence !== undefined) {
       guard(c.adjustment === undefined, '중첩 시퀀스와 조정 레이어는 별개의 클립입니다.')
-      checkSequenceClip(p, c, targets)
+      checkSequenceClip(p, c)
     } else if (c.adjustment !== undefined) checkLayer(targets, c)
     else if (!isText(c.lane)) {
       const src = assets.get(c.asset)

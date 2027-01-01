@@ -59,7 +59,7 @@ await project('unpack', async ({ page, click, btn, key, input, jump, shot, rende
   await click('클립 B.mp4')
   const transitions = page.locator('.transition-ui')
   if ((await transitions.getAttribute('open')) === null) await transitions.locator('summary').click()
-  await transitions.getByText(/중첩 시퀀스를 펼치거나/).waitFor()
+  await transitions.getByLabel('전환 종류').waitFor()
   const after = await render('-after')
   assert.deepEqual(after.codes, before.codes)
   const original = audio(before.output)

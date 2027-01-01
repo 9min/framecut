@@ -83,6 +83,8 @@ export function expansion(p: Project, clipId: string) {
   if (!entry || !source) throw Error('펼칠 중첩 시퀀스 클립을 선택하세요.')
   if (p.locks[entry.lane]) throw Error(entry.lane + ' 트랙 잠금을 해제하세요.')
   if (entry.group) throw Error('배치의 그룹을 먼저 해제하세요.')
+  if (entry.exit || p.clips.some((x) => x.exit?.target === entry.id))
+    throw Error('시퀀스 양 끝에 적용한 영상 전환을 해제한 뒤 펼치세요.')
   if (entry.disabled || p.muted[entry.lane]) throw Error('시퀀스 배치와 트랙을 먼저 켜세요.')
   if (
     entry.motion?.length ||

@@ -365,7 +365,7 @@ export function Inspector({
           )}
           {!isAudio && !isText && <ToneUI key={'tone-' + c.id} c={c} patch={patch} balance={balance} />}
           {!isAudio && !isText && <GradeUI key={c.id} c={c} p={p} dispatch={dispatch} />}
-          {!seq && !c.adjustment && !isAudio && !isText && (
+          {!c.adjustment && !isAudio && !isText && (
             <TransitionUI c={c} p={p} dispatch={dispatch} seek={seek} />
           )}
           {(src?.kind === 'video' || src?.kind === 'audio') && (
