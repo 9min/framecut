@@ -2,14 +2,25 @@ import { useEffect, useRef, useState } from 'react'
 import { Activity, TriangleAlert, X } from 'lucide-react'
 import { tc } from './model.ts'
 import type { useProxies } from './proxy.tsx'
-import type { Monitor } from './playback.ts'
+import type { Monitor, PreviewRate } from './playback.ts'
 import './playback-health.css'
 
 export function playbackReport(engine: Monitor, id: string) {
-  const { projectId, resolution, drawn, missed, firstMissed, maxGap, underruns, starved, cycles, handoffs } =
-    engine.stats
+  const {
+    projectId,
+    rate,
+    resolution,
+    drawn,
+    missed,
+    firstMissed,
+    maxGap,
+    underruns,
+    starved,
+    cycles,
+    handoffs,
+  } = engine.stats
   if (projectId !== id || !projectId) return null
-  return { resolution, drawn, missed, firstMissed, maxGap, underruns, starved, cycles, handoffs }
+  return { rate, resolution, drawn, missed, firstMissed, maxGap, underruns, starved, cycles, handoffs }
 }
 
 type Props = {
@@ -18,6 +29,8 @@ type Props = {
   engine: Monitor
   id: string
   playing: boolean
+  rate: PreviewRate
+  changeRate: (rate: PreviewRate) => void
   quality: number
   total: number
   resize: (n: number) => void
@@ -28,6 +41,8 @@ export function PlaybackHealth({
   engine,
   id,
   playing,
+  rate,
+  changeRate,
   quality,
   total,
   resize,
@@ -96,11 +111,30 @@ export function PlaybackHealth({
         <section id="playback-report" aria-label="재생 통계">
           <div className="playback-heading">
             <strong>{playing ? '재생 중' : reading ? '마지막 재생' : '재생 상태'}</strong>
-            <span>{reading?.resolution || quality}p · 30 fps</span>
+            <span>
+              {reading?.resolution || quality}p · {reading?.rate ?? rate} fps
+            </span>
             <button className="icon" aria-label="재생 상태 닫기" onClick={close}>
               <X size={15} />
             </button>
           </div>
+          <div className="preview-rate" role="group" aria-label="미리보기 프레임 속도">
+            <span>미리보기</span>
+            {([30, 60] as const).map((n) => (
+              <button
+                key={n}
+                aria-label={'미리보기 ' + n + 'fps'}
+                aria-pressed={n === rate}
+                onClick={() => changeRate(n)}
+              >
+                {n} fps
+              </button>
+            ))}
+          </div>
+          <p>
+            변경하면 재생이 멈춥니다. 편집은 30fps로 유지됩니다.
+            {rate === 60 && ' 60fps 영상은 원본으로 확인하세요. 프록시는 30fps입니다.'}
+          </p>
           {reading ? (
             <>
               <dl>

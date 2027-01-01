@@ -16,6 +16,8 @@ test('viewer preview covers every transport command with an explicit action', ()
     '구간 해제',
     '구간 반복 켜기',
     '미리보기 720p',
+    '미리보기 60fps',
+    '미리보기 30프레임',
     '안전 영역 끄기',
     '스냅 켜기',
     '오디오 믹서 열기',

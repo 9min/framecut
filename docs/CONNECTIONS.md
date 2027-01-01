@@ -38,7 +38,7 @@ B.mp4 음량 -6dB
 | 재생과 위치 | `재생`, `일시 정지`, `3.5초로 이동`, `원본 프레임 찾기` |
 | 구간 | `1초부터 4초까지 구간 설정`, `구간 반복 켜기`, `구간 해제` |
 | 여러 원본의 편집용 사본 준비 | `프록시 관리 열기` |
-| 미리보기와 도구 | `미리보기 540p`, `안전 영역 켜기`, `스냅 끄기`, `트랙 관리 열기`, `오디오 믹서 열기` |
+| 미리보기와 도구 | `미리보기 60fps`, `미리보기 30fps`, `미리보기 540p`, `안전 영역 켜기`, `스냅 끄기`, `트랙 관리 열기`, `오디오 믹서 열기` |
 | 가독성 | `자막 가독성 검사`, `T2 자막 검사` |
 | 영상 목표 비트레이트 | `8Mbps MP4 내보내기`, `구간 언어별 25fps 5.5Mbps MP4 일괄 내보내기` |
 | MP4 프레임 속도 | `23.976fps MP4 내보내기`, `구간 59.94fps MP4 내보내기`, `구간 언어별 60fps 내보내기 준비` |
@@ -120,6 +120,7 @@ claude mcp add --transport stdio framecut -- "$(command -v node)" "$PWD/scripts/
 - `editor_transport`의 `control`에 `{"type":"prepare_import","destination":"media"}`를 전달하면 편집기에서 원본을 고를 수 있습니다. 즉시 반환되는 `awaitingSelection`은 대기 상태입니다. 직접 **파일 선택**을 누르고 가져오기가 끝나면 `editor_context`로 최신 원본 ID와 리비전을 확인합니다. 대상이 `timeline`이면 V1과 A1 끝에 배치합니다. `{"type":"seek","frame":105}`는 3.5초로 이동합니다.
 - `editor_transport`의 `control`에 `{"type":"match_frame","frame":124}`를 전달하면 시퀀스에서 124번 프레임에 해당하는 원본을 엽니다. `frame`을 생략하면 재생 헤드를 사용합니다. 특정 클립의 `clipId`를 지정할 수 있으며, 결과의 `asset`과 `sourceFrame`으로 원본과 해당 위치를 확인합니다. 기존 소스 IN·OUT은 유지됩니다.
 
+- `editor_transport`의 `control`에 `{"type":"preview_rate","fps":60}` 또는 `{"type":"preview_rate","fps":30}`을 주면 미리보기 속도를 바꿉니다. 변경 시 재생이 멈춥니다. `editor_context`의 `viewer.previewRate`는 선택값이고 `viewer.playback.rate`는 마지막 재생 통계의 기준입니다. 시간 코드와 편집 명령에는 계속 30fps를 사용합니다.
 - 원본에서 시퀀스 쪽으로 찾으려면 `editor_transport`에 `{"type":"find_source","asset":"원본 ID","sourceFrame":31}`을 지정합니다. `uses`에는 해당 프레임을 쓴 클립과 트랙, 시퀀스의 시작 프레임 `a`와 끝 다음 프레임 `b`가 담깁니다. 100건을 넘으면 `offset`을 100씩 늘려 조회합니다.
 
 ### 멀티캠·조정 레이어·중첩 명령

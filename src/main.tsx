@@ -269,6 +269,13 @@ function App({ s }: { s: Session }) {
   }
   const [receipt, setReceipt] = useState<Receipt>()
   const [review, setReview] = useState<{ id: string; revision: number; result: ReviewResult }>()
+  const [previewRate, setPreviewRate] = useState<30 | 60>(30)
+  function changeRate(n: 30 | 60) {
+    if (previewRate === n) return
+    pause()
+    setPreviewRate(n)
+    message('미리보기 ' + n + 'fps · 편집 기준 30fps')
+  }
   const [quality, setQuality] = useState(720),
     [left, setLeft] = useState(innerWidth > 950),
     [right, setRight] = useState(innerWidth > 950)
@@ -370,7 +377,7 @@ function App({ s }: { s: Session }) {
     const f = current >= end || current < start ? start : current
     renders.preview(true)
     setPlaying(true)
-    void engine.play(doc, f, end, repeat ? start : undefined)
+    void engine.play(doc, f, end, repeat ? start : undefined, previewRate)
   }
   function select(sel: string) {
     s.setView(s.state.head, sel)
@@ -963,6 +970,9 @@ function App({ s }: { s: Session }) {
       case 'repeat':
         setRepeat(control.on)
         break
+      case 'preview_rate':
+        changeRate(control.fps)
+        break
       case 'quality':
         pause()
         setQuality(control.size)
@@ -1132,6 +1142,9 @@ function App({ s }: { s: Session }) {
         KeyF: e.shiftKey ? matchFrame : toggleDirect,
         KeyN: () => (e.shiftKey ? open('nest') : setSnap(!snap)),
         KeyM: e.shiftKey ? multicam : mark,
+        KeyP: () => {
+          if (e.shiftKey) changeRate(previewRate === 60 ? 30 : 60)
+        },
         KeyU: () => {
           if (e.shiftKey) {
             if (item?.rig) open('cameraAudio')
@@ -1280,6 +1293,7 @@ function App({ s }: { s: Session }) {
               source: sample?.id,
               sourceMarks: Object.fromEntries(marks.current),
               playing: engine.running,
+              previewRate,
               playback: playbackReport(engine, project.id),
               repeat,
               quality,
@@ -1360,6 +1374,8 @@ function App({ s }: { s: Session }) {
               id={project.id}
               playing={playing}
               quality={quality}
+              rate={previewRate}
+              changeRate={changeRate}
               total={total}
               resize={(n) => {
                 pause()
@@ -1755,6 +1771,7 @@ function App({ s }: { s: Session }) {
               '시퀀스 중첩': 'Shift + N',
               '멀티캠 편집': 'Shift + M',
               '멀티캠 오디오': 'Shift + U',
+              '미리보기 30 / 60 fps': 'Shift + P',
               '내보내기 / 렌더 대기열': 'E / Shift + E',
               '원본 프레임 찾기': 'Shift + F',
               '분할 · 모든 트랙 분할': 'S / Shift + S',

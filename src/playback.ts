@@ -4,6 +4,7 @@ import { pacedFrame } from './paced-frame.ts'
 import { position, handoff } from './repeat.ts'
 import { PlayQueue, type Meter } from './play-queue.ts'
 import { Bank, frames, type Frame } from './media.ts'
+export type PreviewRate = 30 | 60
 export class Monitor {
   bank = new Bank()
   meters = new Set<Meter>()
@@ -23,11 +24,12 @@ export class Monitor {
   private needsRefresh?: () => boolean
   pause(project: Project, head: number) {
     if (!this.running) return
-    if (this.needsRefresh?.()) this.seek(project, head)
+    if (this.needsRefresh?.() || this.canvas?.dataset.half) this.seek(project, head)
     else this.halt()
   }
   stats = {
     projectId: '',
+    rate: FPS as PreviewRate,
     resolution: 0,
     firstMissed: null as number | null,
     cycles: 0,
@@ -48,8 +50,14 @@ export class Monitor {
       const ctx = this.canvas?.getContext('2d', { alpha: false })
       if (ctx) {
         frame.draw(ctx)
-        this.canvas!.dataset.frame = String(timeline)
-        this.onReady(timeline)
+        // A second picture may be presented between two edit frames. Keep
+        // commands, timeline state, selection and timecode on integer frames.
+        const edit = Math.floor(timeline)
+        const data = this.canvas!.dataset
+        if (timeline !== edit) data.half = '1'
+        else if (data.half) delete data.half
+        if (timeline === edit || data.frame !== String(edit)) data.frame = String(edit)
+        this.onReady(edit)
       }
     } finally {
       frame.close()
@@ -103,9 +111,11 @@ export class Monitor {
   revise(p: Project, span?: Range) {
     return this.change?.(p, span ? Infinity : duration(p), span) ?? false
   }
-  async play(p: Project, from: number, end = duration(p), restart?: number) {
+  async play(p: Project, from: number, end = duration(p), restart?: number, rate: PreviewRate = 30) {
     this.halt()
     if (from >= end) return
+    const step = FPS / rate
+    const present = (seconds: number) => Math.floor(seconds * rate + 1e-8) * step
     let loop =
       restart !== undefined && restart >= 0 && restart <= from && restart < end
         ? { a: restart, b: end }
@@ -117,6 +127,7 @@ export class Monitor {
     const ac = (this.audio ??= new AudioContext())
     const stats = (this.stats = {
       projectId: p.id,
+      rate,
       resolution: this.canvas ? Math.min(this.canvas.width, this.canvas.height) : 0,
       firstMissed: null as number | null,
       cycles: 0,
@@ -139,7 +150,18 @@ export class Monitor {
       this.onEnd()
     }
     const create = (project: Project, a: number, b: number, span?: Range) =>
-      new PlayQueue(ac, this.bank, project, a, span ? Infinity : b, this.meters, fail, span, this.canvas)
+      new PlayQueue(
+        ac,
+        this.bank,
+        project,
+        a,
+        span ? Infinity : b,
+        this.meters,
+        fail,
+        span,
+        this.canvas,
+        step,
+      )
     type Revision = { project: Project; end: number; span?: Range; requested: number }
     let active = create(p, from, end, loop)
     let preparing: PlayQueue | undefined
@@ -160,16 +182,23 @@ export class Monitor {
     try {
       await Promise.all([ac.resume(), active.prepare()])
       if (!live()) return
+      // A 60 Hz display has no spare refresh between 60 fps pictures.
+      // Align the audio start between refreshes, leaving half a frame of
+      // headroom on either side for clock quantization and callback jitter.
+      if (rate === 60) {
+        await new Promise<number>((resolve) => requestAnimationFrame(resolve))
+        if (!live()) return
+      }
       let completed = 0
-      let epoch = ac.currentTime + 0.055 - from / FPS
+      let epoch = ac.currentTime + (rate === 60 ? 3.5 / rate : 0.055) - from / FPS
       active.pump(epoch, stats)
       const fade = 0.004
-      let last = from - 1,
+      let last = from - step,
         prev = 0
       function countMissed(before: number) {
-        if (before <= last + 1) return
-        stats.firstMissed ??= position(last + 1, loop)
-        stats.missed += before - last - 1
+        if (before <= last + step) return
+        stats.firstMissed ??= Math.floor(position(last + step, loop))
+        stats.missed += (before - last) / step - 1
       }
       // Round the lead time up to a whole frame on the original audio clock.
       const nextFrame = (lead: number) =>
@@ -197,9 +226,9 @@ export class Monitor {
         if (boundary >= active.end || next.from >= limit) {
           // A change too near the end to pre-roll cannot play the old tail.
           this.halt()
-          this.onTick(Math.min(limit, position(Math.max(last, active.from), loop)))
+          this.onTick(Math.min(limit, position(Math.floor(Math.max(last, active.from)), loop)))
           this.onEnd()
-          this.seek(project, Math.min(limit, position(Math.max(last, active.from), loop)))
+          this.seek(project, Math.min(limit, position(Math.floor(Math.max(last, active.from)), loop)))
           return
         }
         const candidate = (preparing = create(project, next.from, limit, span))
@@ -214,7 +243,7 @@ export class Monitor {
               if (lead >= 1.2) {
                 this.halt()
                 this.onEnd()
-                this.seek(project, Math.min(limit, position(Math.max(last, active.from), loop)))
+                this.seek(project, Math.min(limit, position(Math.floor(Math.max(last, active.from)), loop)))
                 return
               }
               stats.retries++
@@ -263,12 +292,13 @@ export class Monitor {
         }
         return live()
       }
-      let previousDisplay: number | undefined
+      let previousDisplay: number | undefined,
+        previousAudio = 0
       const tick = (animation = performance.now()) => {
         if (!live()) return
         const now = performance.now(),
           clock = ac.currentTime
-        let target = Math.floor((clock - epoch) * FPS + 1e-8)
+        let target = present(clock - epoch)
         if (fading && clock >= fading.until) {
           fading.queue.close()
           fading = undefined
@@ -276,11 +306,11 @@ export class Monitor {
         if (armed && clock + 1e-10 >= armed.at) {
           // Account for dropped outgoing frames before rebasing the queue index.
           countMissed(armed.boundary)
-          last = armed.from - 1
+          last = armed.from - step
           completed += armed.cycles
           epoch = armed.epoch
           loop = armed.span
-          target = Math.floor((clock - epoch) * FPS + 1e-8)
+          target = present(clock - epoch)
           if (clock >= armed.at + fade) active.close()
           else fading = { queue: active, until: armed.at + fade }
           active = armed.queue
@@ -301,14 +331,30 @@ export class Monitor {
           this.onEnd()
           return
         }
-        if (!armed && !fading && !loop && previousDisplay !== undefined && ac.state === 'running') {
-          target = pacedFrame((clock - epoch) * FPS, last, animation - previousDisplay, active.end)
+        if (
+          !armed &&
+          !fading &&
+          (!loop || rate === 60) &&
+          (previousDisplay !== undefined || rate === 60) &&
+          ac.state === 'running'
+        ) {
+          target =
+            step *
+            pacedFrame(
+              (clock - epoch) * rate,
+              last / step,
+              previousDisplay === undefined ? undefined : animation - previousDisplay,
+              active.end / step,
+              rate,
+              (clock - previousAudio) * rate,
+            )
         }
         if (target > last) {
           const q = active.pictures
           while (q.length > 1 && q[1].index <= target) q.shift()!.close()
           if (q.length && q[0].index <= target) {
             const frame = q.shift()!
+            const changed = Math.floor(frame.index) !== Math.floor(last)
             countMissed(frame.index)
             last = frame.index
             stats.drawn++
@@ -318,11 +364,14 @@ export class Monitor {
             }
             prev = now
             previousDisplay = animation
+            previousAudio = clock
             const timeline = position(last, loop)
             stats.cycles = completed + (loop ? Math.floor((last - loop.a) / (loop.b - loop.a)) : 0)
             this.draw(frame, timeline)
-            active.showLevels(last)
-            this.onTick(timeline)
+            if (changed) {
+              active.showLevels(Math.floor(last))
+              this.onTick(Math.floor(timeline))
+            }
           } else if (q.length === 0) stats.starved++
         }
         active.pump(epoch, stats)

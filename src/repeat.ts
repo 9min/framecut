@@ -44,19 +44,22 @@ export async function* repeatedFrames(
   from: number,
   span: Range,
   canvas: HTMLCanvasElement | null,
+  step = 1,
 ): AsyncGenerator<Frame> {
   const length = span.b - span.a
   // Cache small loops at preview resolution so even one-frame loops need one
   // decoder pass. Never retain a decoder's hardware surfaces across rounds.
   const scratch =
-    canvas && length <= 12 && canvas.width * canvas.height * 4 * length <= 48 * 1024 * 1024
+    canvas && length <= 12 && canvas.width * canvas.height * 4 * (length / step) <= 48 * 1024 * 1024
       ? new OffscreenCanvas(canvas.width, canvas.height)
       : undefined
   const ctx = scratch?.getContext('2d', { alpha: false })
   const cache: ImageBitmap[] = []
   let cursor = from
   function picture(bitmap: ImageBitmap): Frame {
-    return { index: cursor++, draw: (dest) => dest.drawImage(bitmap, 0, 0), close: () => {} }
+    const index = cursor
+    cursor += step
+    return { index, draw: (dest) => dest.drawImage(bitmap, 0, 0), close: () => {} }
   }
   try {
     for (;;) {
@@ -64,7 +67,7 @@ export async function* repeatedFrames(
       if (cache.length) {
         for (const bitmap of cache) yield picture(bitmap)
       } else {
-        for await (const frame of frames(p, bank, start, span.b)) {
+        for await (const frame of frames(p, bank, start, span.b, false, step)) {
           if (ctx && scratch && start === span.a) {
             try {
               frame.draw(ctx)
@@ -74,7 +77,11 @@ export async function* repeatedFrames(
             const bitmap = scratch.transferToImageBitmap()
             cache.push(bitmap)
             yield picture(bitmap)
-          } else yield { ...frame, index: cursor++ }
+          } else {
+            const index = cursor
+            cursor += step
+            yield { ...frame, index }
+          }
         }
       }
     }

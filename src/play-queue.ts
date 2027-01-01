@@ -35,10 +35,11 @@ export class PlayQueue {
     private report: (error: unknown) => void,
     repeat: Range | undefined,
     canvas: HTMLCanvasElement | null,
+    step = 1,
   ) {
     this.source = repeat
-      ? repeatedFrames(project, bank, from, repeat, canvas)
-      : frames(project, bank, from, end)
+      ? repeatedFrames(project, bank, from, repeat, canvas, step)
+      : frames(project, bank, from, end, false, step)
     const plan = audioPlan(project, repeat?.a ?? from, repeat?.b ?? end)
     if (plan.count)
       this.sound = repeat ? repeatedSound(project, bank, from, repeat) : mix(project, bank, from, end, plan)

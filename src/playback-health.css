@@ -32,6 +32,29 @@
   overflow: auto;
   white-space: normal;
 }
+.preview-rate {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 0 0;
+}
+.preview-rate span {
+  margin-right: auto;
+  color: #bec5ce;
+}
+.preview-rate button {
+  border-radius: 5px;
+  font-size: 12px;
+  height: 27px;
+  padding: 4px 10px;
+  background: #32363e;
+  color: #bfc5cd;
+}
+.preview-rate button[aria-pressed='true'] {
+  background: #1d3a35;
+  color: var(--mint);
+  box-shadow: inset 0 0 0 1px #438774;
+}
 .playback-heading {
   display: flex;
   align-items: center;

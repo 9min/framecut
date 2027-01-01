@@ -36,6 +36,8 @@ export function viewRequest(text: string): Transport | undefined {
   if (head) return { type: 'seek', frame: Math.round(+head[1] * FPS) }
   const mark = line.match(new RegExp('^' + seconds + '부터' + seconds + '까지구간(?:설정|지정)$'))
   if (mark) return { type: 'range', a: Math.round(+mark[1] * FPS), b: Math.round(+mark[2] * FPS) }
+  const preview = line.match(/^미리보기(?:재생)?(30|60)(?:fps|프레임)$/i)
+  if (preview) return { type: 'preview_rate', fps: Number(preview[1]) as 30 | 60 }
   const quality = line.match(/^미리보기(?:해상도)?(360|540|720|1080)p?$/i)
   if (quality) return { type: 'quality', size: +quality[1] as 360 | 540 | 720 | 1080 }
   const toggle = line.match(/^(구간반복|반복|안전영역|스냅)(켜기|끄기)$/)
@@ -116,6 +118,8 @@ export function describeView(c: Transport, p: Project, head: number): string {
     case 'repeat':
     case 'snap':
       return { guides: '안전 영역', repeat: '반복 재생', snap: '스냅' }[c.type] + (c.on ? ' 켜기' : ' 끄기')
+    case 'preview_rate':
+      return '미리보기 · ' + c.fps + 'fps로 전환하고 일시 정지'
     case 'quality':
       return '미리보기 해상도 · ' + c.size + 'p'
     case 'zoom':
