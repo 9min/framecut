@@ -41,7 +41,7 @@ if report.is_file():
     if other:
         source = root.parent/other.group(1)/'full.json'
         html = html.replace(other.group(0), 'href="full.json"')
-    allowed = {'full.json', 'comparison.json', 'preview.json', 'grade-30.json', 'dense-timeline.json', 'retained-paired.json', 'Dolomiti.mp4', 'Dolomiti.framecut',
+    allowed = {'full.json', 'comparison.json', 'preview.json', 'grade-30.json', 'dense-timeline.json', 'retained-paired.json', 'paused-paired.json', 'Dolomiti.mp4', 'Dolomiti.framecut',
                'showcase.mp4', 'portrait.mp4', 'm1.mp4', 'Studio.mp4', 'Studio.framecut'}
     linked = set(re.findall(r'href="([^"]+)"', html))
     if not linked.issubset(allowed):

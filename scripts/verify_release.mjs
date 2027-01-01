@@ -121,6 +121,24 @@ try {
     }
   }
 
+  const paused = join(root, 'paused-paired.json')
+  const hasPaused = existsSync(paused)
+  assert.equal(await page.locator('#paused-result').count(), hasPaused ? 1 : 0)
+  if (hasPaused) {
+    const source = readFileSync(paused)
+    assert.ok(source.equals(readFileSync(join(files, 'report', 'paused-paired.json'))))
+    const { sha, medians } = JSON.parse(source)
+    const rows = page.locator('#paused-result tbody tr')
+    assert.equal(await rows.count(), 2)
+    for (const [i, version] of ['baseline', 'current'].entries()) {
+      const values = ['reads', 'p50', 'p95', 'input95'].map((key) => {
+        const value = medians.find((row) => row.key === key)[version]
+        return key === 'reads' ? value + '회' : value.toFixed(1) + 'ms'
+      })
+      assert.deepEqual(await rows.nth(i).locator('td').allTextContents(), [sha[i].slice(0, 7), ...values])
+    }
+  }
+
   const retained = join(files, 'report', 'retained-paired.json')
   const hasMemory = existsSync(join(root, 'retained-paired.json'))
   assert.equal(await page.locator('#retained-result').count(), hasMemory ? 1 : 0)

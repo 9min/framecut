@@ -39,7 +39,7 @@ RUN=local npm run report
 BASE_RUN=before RUN=after npm run report
 ```
 
-같은 `RUN`에서 `bench:preview`와 `bench:grade`를 실행하면 보고서에서 일반 재생과 색 보정 후의 결과를 각각 3회씩 볼 수 있습니다. 전체 검사를 마쳤다면 5트랙 9,000컷의 확대와 키보드 선택도 나옵니다. `Framecut-report.zip`에 표의 원자료가 들어가며 `scripts/verify_release.mjs`가 각 행과 압축한 JSON의 수치를 대조합니다.
+같은 `RUN`에서 `bench:preview`와 `bench:grade`를 실행하면 보고서에서 일반 재생과 색 보정 후의 결과를 각각 3회씩 볼 수 있습니다. 전체 검사를 마쳤다면 5트랙 9,000컷의 확대와 키보드 선택도 나옵니다. `Framecut-report.zip`에 표의 원자료가 들어가며 `scripts/verify_release.mjs`가 각 행과 압축한 JSON의 수치를 대조합니다. 같은 폴더에 `paused-paired.json`이 있으면 정지 화면의 원본 요청 횟수와 응답 시간 비교표도 포함합니다. 검증 시 ZIP에서 푼 원자료가 원본과 일치하는지, 두 버전의 커밋과 수치가 각각 맞는지 확인합니다.
 
 보고서와 `comparison.json`에 세 번의 탐색 p95·p99 중앙값, 최장 제출 간격, 재생 직후 JS 힙 중앙값, 제출 누락률과 음향·영상 대기열 상태가 표시됩니다. CPU, RAM, 운영체제, Chrome 버전, 시험 종류와 모드가 다르면 비교를 보류합니다. 해당 조건이 같아도 백그라운드 작업의 영향을 받을 수 있습니다. 지연 또는 메모리가 10% 이상 늘거나 제출 누락률이 0.2%p 이상 증가하면 두 빌드를 번갈아 다시 측정합니다. 오디오 예약 지연과 영상 대기열 고갈 증가, 회차별 허용 범위 초과도 따로 표시합니다.
 
