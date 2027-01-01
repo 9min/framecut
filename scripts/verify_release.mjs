@@ -214,6 +214,25 @@ try {
       exportsChecked.push(summary)
     }
   }
+  let studioCuts
+  if (suite.some((t) => t.name === 'studio')) {
+    for (const name of ['Studio.mp4', 'Studio.framecut']) {
+      assert.ok(links.includes(name))
+      assert.ok(readFileSync(join(files, 'report', name)).equals(readFileSync(join(root, name))))
+    }
+    await page.getByTestId('archive').setInputFiles(join(files, 'report', 'Studio.framecut'))
+    const entry = page.locator('.V1 .clip[data-sequence]')
+    await entry.waitFor()
+    await page.locator('.saved[title="저장됨"]').waitFor()
+    assert.equal(await page.locator('.T1 .clip.muted').count(), 2)
+    assert.equal(await page.locator('.T2 .clip:not(.muted)').count(), 2)
+    await entry.dblclick()
+    await page.getByRole('button', { name: '상위 시퀀스로', exact: true }).waitFor()
+    studioCuts = await page.locator('.V1 .clip').count()
+    assert.equal(studioCuts, 5)
+    await press('상위 시퀀스로')
+    await entry.waitFor()
+  }
   assert.deepEqual(remote, [])
   assert.deepEqual(errors, [])
   const result = {
@@ -223,6 +242,7 @@ try {
     exportsChecked,
     passed: suite.length,
     staticProject: 'Dolomiti',
+    studioCuts,
     frame,
     remote,
     errors,

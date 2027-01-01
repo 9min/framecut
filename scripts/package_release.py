@@ -42,7 +42,7 @@ if report.is_file():
         source = root.parent/other.group(1)/'full.json'
         html = html.replace(other.group(0), 'href="full.json"')
     allowed = {'full.json', 'comparison.json', 'preview.json', 'Dolomiti.mp4', 'Dolomiti.framecut',
-               'showcase.mp4', 'portrait.mp4', 'm1.mp4'}
+               'showcase.mp4', 'portrait.mp4', 'm1.mp4', 'Studio.mp4', 'Studio.framecut'}
     linked = set(re.findall(r'href="([^"]+)"', html))
     if not linked.issubset(allowed):
         raise ValueError('보고서 링크 경로를 확인하세요.')

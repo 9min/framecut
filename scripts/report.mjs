@@ -10,6 +10,7 @@ const proxy = read('proxy'),
   suite = read('suite'),
   check = read('verify'),
   bench = JSON.parse(readFileSync(folder + fullFile, 'utf-8'))
+const studio = suite.some((s) => s.name === 'studio' && s.status === 0) ? read('studio') : undefined
 const live = existsSync(folder + 'live.json') ? read('live') : null
 const large = read('large'),
   gestures = read('gestures')
@@ -254,6 +255,7 @@ ${live ? '<p>재생 중 클립을 ' + live.count + '회 선택했습니다. 마�
 <p>18초 영상에서 자막은 ${check.caption[0]}~${check.caption[1]}프레임에 표시됐습니다. AAC를 독립 디코딩한 신호와 플래시의 최대 오차는 ${Math.max(...check.clickOffsetMs.map(Math.abs))}ms입니다.</p>
 <div class="tests">${suite.map((t) => '<span class="' + (t.status === 0 ? 'ok' : 'bad') + '">' + (t.status === 0 ? '✓ ' : '× ') + esc(labels[t.name] || t.name) + '</span>').join('')}</div>
 <p>AI 응답은 모의 모델을 사용했습니다. MCP는 실제 로컬 SDK끼리 통신했습니다. 실계정, 실사용자 평가와 장시간 실사 소스의 성능은 미검증입니다.</p>
+${studio ? `<p id="studio-proof"><a href="Studio.mp4">멀티캠 실습 결과 30초</a>　<a href="Studio.framecut" download>편집 가능한 실습 백업</a><br>백업에서 복원한 4개 시점의 영상입니다. 2초 9프레임에 4번 카메라로 전환합니다. 영어 자막을 넣고 미리보기와 출력의 ${studio.frames.length}개 지점, 음악의 ${studio.music.length}개 지점을 대조했습니다.</p>` : ''}
 ${existsSync(folder + 'Dolomiti.mp4') ? '<a href="Dolomiti.mp4">편집 예제 30초</a>　<a href="Dolomiti.framecut" download>프로젝트 백업</a>　' : ''}<a href="showcase.mp4">가로 30초</a>　<a href="portrait.mp4">세로 30초</a>　<a href="m1.mp4">프레임 검사용 18초</a>　<a href="${esc(fullFile)}">원자료</a></section>
 <script>
 const sets=${JSON.stringify(results.map((r) => r.gaps.map((n) => +n.toFixed(2))))},high=${Math.max(110, Math.ceil(Math.max(...longest)))}; 
