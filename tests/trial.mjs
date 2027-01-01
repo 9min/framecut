@@ -11,6 +11,7 @@ if (
     'stepping',
     'live',
     'live-cuts',
+    'inspect-cache',
     'live-mix',
     'many-captions',
     'proxy',

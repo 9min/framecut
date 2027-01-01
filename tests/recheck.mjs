@@ -36,6 +36,7 @@ const measurements = {
     'RecalcStyleDuration',
   ],
   live: ['p95', 'commitP95', 'frameP95', 'frameP99', 'over50', 'maxGap', 'drawn', 'missed', 'underruns'],
+  'inspect-cache': ['reads', 'p50', 'p95', 'display95', 'visits'],
   'live-mix': ['opens', 'p50', 'p95', 'missed', 'starved', 'underruns', 'maxGap'],
   'live-cuts': [
     'p95',
@@ -117,6 +118,7 @@ try {
       'dual.mjs',
       'trial.mjs',
       'live-cuts.mjs',
+      'inspect-cache.mjs',
       'live-mix.mjs',
       'audio-tap.mjs',
       'edit-kit.mjs',
@@ -160,7 +162,7 @@ try {
               proxyP95: sample.after.p95,
               generate: sample.generate,
             }
-          : task === 'live-mix'
+          : task === 'live-mix' || task === 'inspect-cache'
             ? sample.summary
             : task === 'startup'
               ? {

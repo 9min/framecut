@@ -67,6 +67,7 @@ const jobs = group.length
       'stretch-edge',
       'rate-export',
       'inspect-output',
+      'inspect-cache',
       'bitrate',
       'pitch',
       'audio-plan',

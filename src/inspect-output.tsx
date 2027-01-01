@@ -8,6 +8,7 @@ import type { Inspection } from './inspect-output.worker.ts'
 import type { Sources } from './media.ts'
 import { Icon, fill } from './ui.tsx'
 import './inspect-output.css'
+import { OutputPictures } from './output-pictures.ts'
 
 type Props = {
   p: Project
@@ -142,6 +143,7 @@ function Picture({
 }: Pick<Props, 'p' | 'sources' | 'a' | 'b' | 'fps' | 'size'> & { index: number }) {
   const screen = useRef<HTMLCanvasElement>(null)
   const active = useRef<Worker | null>(null)
+  const [pictures] = useState(() => new OutputPictures<ImageBitmap>())
   const wanted = useRef(-1)
   const [state, show] = useState<{ key: object; index: number; error?: string }>()
   const config = useMemo(() => {
@@ -152,26 +154,35 @@ function Picture({
     active.current = worker
     worker.onmessage = ({ data }) => {
       const { index, error, bitmap } = data
-      try {
-        if (wanted.current !== index || worker !== active.current) return
-        if (bitmap) screen.current?.getContext('2d', { alpha: false })?.drawImage(bitmap, 0, 0)
-        show({ key: config, index, error })
-      } finally {
+      if (worker !== active.current || wanted.current !== index) {
         bitmap?.close()
+        return
       }
+      if (bitmap) {
+        screen.current?.getContext('2d', { alpha: false })?.drawImage(bitmap, 0, 0)
+        pictures.keep(index, bitmap)
+      }
+      show({ key: config, index, error })
     }
     worker.onerror = () => show({ key: config, index: wanted.current, error: '프레임을 열 수 없습니다.' })
     worker.postMessage(config)
     return () => {
       active.current = null
       worker.terminate()
+      pictures.clear()
     }
-  }, [config])
+  }, [config, pictures])
   useLayoutEffect(() => {
     wanted.current = index
+    const bitmap = pictures.read(index)
+    if (bitmap) {
+      screen.current?.getContext('2d', { alpha: false })?.drawImage(bitmap, 0, 0)
+      show({ key: config, index })
+      return
+    }
     const request = requestAnimationFrame(() => active.current?.postMessage(index))
     return () => cancelAnimationFrame(request)
-  }, [index, config])
+  }, [index, config, pictures])
   const ready = state?.key === config && state.index === index
   const [width, height] = fitAspect(p.ratio, Math.min(size, 540))
   return (

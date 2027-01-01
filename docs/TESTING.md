@@ -141,6 +141,7 @@ node scripts/verify_release.mjs local
 | 재생 우선으로 시작·정지한 1080p 60fps 출력 1,200장 확인 | `RUN=render npm run test:browser -- render-playback` |
 | 재생 중 출력도 계속하는 설정 비교 | `FRAMECUT_RENDER_CONCURRENT=1 RUN=parallel npm run test:browser -- render-playback` |
 | 렌더 대기열에서 순서 변경·정지·재시도, 출력 중 컷 삭제와 MP4·PNG·WAV·ZIP 확인 | `RUN=queue npm run test:browser -- queue queue-recovery mcp postflight bitrate` |
+| 출력 확인 중 여섯 장을 30번 오갈 때 번호와 합성 요청 수, 속도 변경·닫기 때 자원 해제 | `RUN=frameback npm run test:browser -- inspect-cache inspect-output` |
 | 출력 전 원본 합성, 8종의 속도와 중첩 컷, 자막 유무, 59.94fps MP4 및 MCP | `RUN=inspect npm run test:browser -- inspect-output rate-export editions mcp` |
 | MP4 프레임 속도 8종, 60fps 원본의 화면 번호, 역재생, AAC, 자막 ZIP | `RUN=rates npm run test:browser -- rate-export view-commands mcp` |
 | 두 버전에서 1시간 시퀀스의 12,000개 마커 표시, 확대 지연 비교 | `BASE_REF=a3bce9d RUN=marks npm run bench:recheck -- dense-markers` |
