@@ -1,4 +1,5 @@
-import { plan, schemas, summarize, type Call } from './commands.ts'
+import { contextSummary, readPage, selectionData } from './mcp-pages.ts'
+import { plan, schemas, type Call } from './commands.ts'
 import { duration, type Project } from './model.ts'
 import type { Session } from './store.ts'
 import { analyze, measureMaster } from './analyze.ts'
@@ -66,11 +67,12 @@ export function connect(code: string, options: Options) {
     const args = schemas[name].parse(input)
     if (name === 'editor_context')
       return {
-        ...summarize(s.state.project, 'includeNotes' in args && args.includeNotes === true),
-        viewer: options.controls.read(),
+        ...contextSummary(s.state.project, 'includeNotes' in args && args.includeNotes === true, {
+          viewer: options.controls.read(),
+          selectedIds: s.picked,
+        }),
         revision: s.state.revision,
         selection: s.state.selection,
-        selectedIds: s.picked,
         head: s.state.head,
       }
     if (!('revision' in args)) throw Error('Missing revision')
@@ -81,13 +83,22 @@ export function connect(code: string, options: Options) {
       return cached.result
     }
     check(args.projectId, args.revision)
+    if ('section' in args) {
+      const preview = args.previewId ? proposals.get(args.previewId) : undefined
+      if (args.previewId && (!preview || preview.revision !== args.revision))
+        throw Error('미리보기가 만료되었습니다.')
+      return readPage(preview?.project ?? s.state.project, args, {
+        selectedIds: s.picked,
+        viewer: options.controls.read(),
+      })
+    }
     if (approval) throw Error('다른 편집이 승인을 기다립니다.')
     if ('ids' in args) {
       const ids = new Set(s.state.project.clips.map((c) => c.id))
       if (args.ids.some((id) => !ids.has(id))) throw Error('클립을 찾을 수 없습니다.')
       s.pick(args.ids)
       s.notify()
-      return { selection: s.state.selection, selectedIds: s.picked }
+      return selectionData(s.state.selection, s.picked)
     }
     if ('analysis' in args || 'measurement' in args) {
       if (analysis) throw Error('분석이 진행 중입니다.')
@@ -149,8 +160,7 @@ export function connect(code: string, options: Options) {
       s.notify()
       return {
         head: s.state.head,
-        selection: s.state.selection,
-        selectedIds: s.picked,
+        ...selectionData(s.state.selection, s.picked),
         revision: s.state.revision,
       }
     }
@@ -159,7 +169,7 @@ export function connect(code: string, options: Options) {
       if (proposals.size >= 8) proposals.clear()
       proposals.set(preview.previewId, { ...preview, revision: args.revision })
       const { project: doc, ...info } = preview
-      return { ...info, result: summarize(doc) }
+      return { ...info, result: contextSummary(doc) }
     }
     if (!('requestId' in args)) throw Error('Missing requestId')
     let target: Project | undefined, changes: string[]
@@ -186,7 +196,10 @@ export function connect(code: string, options: Options) {
       projectId: project,
       revision: s.state.revision,
       frames: duration(s.state.project),
-      clipIds: s.state.project.clips.map((c) => c.id),
+      clipIds: s.state.project.clips.slice(0, 500).map((c) => c.id),
+      ...(s.state.project.clips.length > 500
+        ? { clipCount: s.state.project.clips.length, nextClipOffset: 500 }
+        : {}),
     }
     await s.saved()
     proposals.clear()
@@ -197,7 +210,14 @@ export function connect(code: string, options: Options) {
   socket.onmessage = async (ev) => {
     if (closed || s.state.project.id !== project) return
     const respond = (value: unknown) => {
-      if (socket.readyState === 1) socket.send(JSON.stringify(value))
+      if (socket.readyState !== 1) return
+      const reply = JSON.stringify(value)
+      // Leave the paired socket usable on exceptional replies too.
+      if (reply.length > 600000 && new Blob([reply]).size > 1950000) {
+        socket.send(
+          JSON.stringify({ id, error: '응답이 너무 큽니다. editor_page로 범위를 나누어 조회하세요.' }),
+        )
+      } else socket.send(reply)
     }
     let id: string | undefined
     try {

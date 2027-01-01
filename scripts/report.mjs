@@ -21,6 +21,7 @@ const total = (key) => results.reduce((s, r) => s + r[key], 0)
 const pairs = proxy.before.samples.map((ms, i) => [ms, proxy.after.samples[i]])
 const max = Math.ceil(Math.max(...pairs.flat()) / 50) * 50
 const labels = {
+  'mcp-pages': '9,000컷과 135,000마커를 MCP로 나눠 읽고 미리보기와 승인, 오래된 페이지 거절 확인',
   'agent-context': '9,000컷과 135,000개 마커를 가진 프로젝트의 AI 전송 범위와 최종 승인 검증',
   'marker-list': '마커 목록의 범위 선택, 이동과 간격 정리, 삭제, 되돌리기와 상세 탐색',
   'promote-color': '색 보정과 LUT를 원본으로 이동하고 기존 화면과 마스크, 취소 결과 확인',

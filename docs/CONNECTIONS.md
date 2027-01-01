@@ -161,6 +161,25 @@ claude mcp add --transport stdio framecut -- "$(command -v node)" "$PWD/scripts/
 - `editor_transport`의 `control`에 `{"type":"preview_rate","fps":60}` 또는 `{"type":"preview_rate","fps":30}`을 주면 미리보기 속도를 바꿉니다. 변경 시 재생이 멈춥니다. `editor_context`의 `viewer.previewRate`는 선택값이고 `viewer.playback.rate`는 마지막 재생 통계의 기준입니다. 시간 코드와 편집 명령에는 계속 30fps를 사용합니다.
 - 원본에서 시퀀스 쪽으로 찾으려면 `editor_transport`에 `{"type":"find_source","asset":"원본 ID","sourceFrame":31}`을 지정합니다. `uses`에는 해당 프레임을 쓴 클립과 트랙, 시퀀스의 시작 프레임 `a`와 끝 다음 프레임 `b`가 담깁니다. 100건을 넘으면 `offset`을 100씩 늘려 조회합니다.
 
+### 긴 시퀀스를 MCP에서 나누어 읽기
+
+긴 목록은 `editor_context`와 `edit_preview`의 결과에서 앞부분만 표시하고 `pages`에 전체 개수와 다음 위치를 담습니다. 예를 들어 `pages.clips`가 있으면 `editor_page`에서 나머지를 읽을 수 있습니다.
+
+```json
+{
+  "projectId": "editor_context에서 읽은 ID",
+  "revision": 7,
+  "section": "clips",
+  "range": { "a": 2700, "b": 3000 },
+  "limit": 50
+}
+```
+
+- 같은 요청에 `nextOffset` 값을 `offset`으로 넣어 반복하세요. 구간이나 검색 조건을 바꿀 때는 0부터 다시 읽습니다. `limit`은 최대 500이고 긴 자막이나 키프레임이 많으면 그보다 적게 올 수 있습니다. `total`은 조건에 맞는 항목의 수입니다.
+- `clips`, `markers`, `notes`는 프레임 단위로 `range`를 받습니다. 끝은 포함하지 않습니다. `matchIds`로 컷, 원본, LUT, 시퀀스 또는 메모 ID를 최대 200개 검색할 수 있습니다. 메모와 답글은 명시적으로 `notes`를 요청했을 때 포함됩니다.
+- `section`은 `assets`, `sequences`, `looks`, `colorPresets`, `selectedIds`, `sourceMarks`도 지원합니다. 선택과 소스 구간은 현재 화면 기준입니다. 그 외 항목에는 `previewId`를 추가해 적용 전 제안을 조회할 수 있습니다.
+- `projectId`와 `revision`은 같은 편집 상태에서 읽은 값을 사용하세요. 편집이 바뀌면 `editor_context`를 다시 요청하세요. 적용·실행 취소·다시 실행 후 컷 ID가 500개보다 많으면 `nextClipOffset`부터 `clips`를 계속 읽을 수 있습니다.
+
 ### 멀티캠·조정 레이어·중첩 명령
 
 `editor_context`에서 현재 시퀀스와 선택된 클립, 미디어 ID를 읽습니다. 다음 편집은 `edit_preview`의 `operations`에 담아 미리 보고, 사용자가 확인한 변경만 적용합니다. 시퀀스를 이동하거나 편집을 적용하면 리비전과 ID를 다시 조회합니다.
