@@ -130,6 +130,7 @@ node scripts/verify_release.mjs local
 | 멀티캠 음원 두 개, 싱크가 변하는 240프레임과 WAV·AAC 신호 시점 검증 | `RUN=mics npm run test:browser -- camera-audio camera-time mcp` |
 | 멀티캠 컷 드래그와 교체, 매 프레임 전환하는 240컷 | `RUN=cam npm run test:browser -- multicam-trim multicam-dense` |
 | 멀티캠 재생 중 두 번째 프록시 완료, UHD 두 트랙 편집 중 영상·음향 동기 | `RUN=multi npm run test:browser -- proxy-multicam live-uhd` |
+| 셔틀 재생의 앞뒤 프레임 순서와 배속, 음향 전환과 반복, 모듈 로드 실패 복구 | `RUN=review npm run test:browser -- shuttle inspector-bundle mcp` |
 | 구간 반복, 실시간 트림과 실제 출력 직전 음향 | `RUN=continuous npm run test:browser -- loop live-edit` |
 | 분리 음원 싱크·재결합, 리플·삽입 동기화 | `RUN=sync npm run test:browser -- pair sync` |
 | 출력 MP4·WAV 재분석, FFmpeg 대조, 오디오 트랙 없는 영상과 직접 쓰기 | `RUN=delivery npm run test:browser -- postflight` |

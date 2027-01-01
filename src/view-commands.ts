@@ -101,6 +101,11 @@ export function viewRequest(text: string): Transport | undefined {
   if (/^타임라인에?가져오기$/.test(line)) return { type: 'prepare_import', destination: 'timeline' }
   if (line === '구간해제') return { type: 'clear_range' }
   if (line === '재생') return { type: 'play' }
+  const scan = line.match(/^(역방향|역|정방향)?(?:([124])배속?)?재생$/)
+  if (scan) {
+    const speed = (scan[1]?.startsWith('역') ? -1 : 1) * Number(scan[2] ?? 1)
+    return { type: 'play', speed: speed as -4 | -2 | -1 | 1 | 2 | 4 }
+  }
   if (line === '일시정지' || line === '재생정지') return { type: 'pause' }
   if (line === '원본프레임찾기') return { type: 'match_frame' }
   if (/^(?:멀티캠|멀티캠편집)(?:실습|샘플|예제)열기$/.test(line))
@@ -231,7 +236,9 @@ export function describeView(c: Transport, p: Project, head: number): string {
         (c.clipId ? ' · ' + (p.clips.find((x) => x.id === c.clipId)?.lane ?? '클립 없음') : '')
       )
     case 'play':
-      return '미리보기 재생'
+      return !c.speed || c.speed === 1
+        ? '미리보기 재생'
+        : (c.speed < 0 ? '역방향' : '정방향') + ' ' + Math.abs(c.speed) + '배속 · 음소거 재생'
     case 'pause':
       return '미리보기 일시 정지'
     case 'transcribe':

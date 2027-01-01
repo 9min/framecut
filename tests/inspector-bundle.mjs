@@ -93,12 +93,34 @@ try {
   await recover('pair-ui', page.getByRole('button', { name: '오디오 다시 합치기', exact: true }))
   await click('오디오 다시 합치기')
   assert.equal(await clips.count(), count + 1)
+  let reviewRequests = 0
+  await page.route(/\/assets\/shuttle-[^/]+\.js(\?.*)?$/, (route) => {
+    reviewRequests++
+    return restricted ? route.abort('internetdisconnected') : route.continue()
+  })
+  const stop = page.getByRole('button', { name: '셔틀 재생 정지' })
+  await page.keyboard.press('Home')
+  await page.locator('.stage canvas[data-frame="0"]').waitFor()
+  await page.keyboard.press('j')
+  await page.getByText(/셔틀 재생을 열지 못했습니다/).waitFor()
+  await page.getByRole('button', { name: '재생', exact: true }).waitFor()
+  assert.equal(reviewRequests, 1)
+  assert.equal(await stop.count(), 0)
+  restricted = false
+  await page.keyboard.press('j')
+  await stop.waitFor()
+  await page.waitForFunction(() => Number(document.querySelector('.stage canvas').dataset.frame) > 30)
+  await page.keyboard.press('k')
+  await page.getByRole('button', { name: '재생', exact: true }).waitFor()
+  assert.equal(reviewRequests, 2)
+  assert.equal(await clips.count(), count + 1)
   assert.deepEqual(errors, [])
   const metrics = {
     fields,
+    reviewRequests,
     startupRequests: 0,
     requests,
-    failures: 3,
+    failures: 4,
     sections: 5,
     clips: count,
     draft: true,

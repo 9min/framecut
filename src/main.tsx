@@ -219,7 +219,8 @@ function App({ s }: { s: Session }) {
   const head = s.state.head
   const counter = useRef<HTMLButtonElement>(null),
     follow = useRef<(f: number) => void>(() => {})
-  const [playing, setPlaying] = useState(false)
+  const [speed, setSpeed] = useState(0)
+  const playing = speed !== 0
   const [range, setRange] = useState<{ a?: number; b?: number }>({})
   const zoomControl = useRef<{ value: number; set: (n: number) => void }>({ value: 1, set: () => {} })
   const setZoom = (n: number) => zoomControl.current.set(n)
@@ -347,10 +348,10 @@ function App({ s }: { s: Session }) {
   engine.onError = message
   engine.onEnd = () => {
     renders.preview(false)
-    setPlaying(false)
+    setSpeed(0)
   }
   useEffect(() => {
-    if (engine.running) startPlayback(s.state.project)
+    if (engine.running) startPlayback(s.state.project, engine.reviewSpeed ?? 1)
   }, [repeat, repeat ? range.a : undefined, repeat ? range.b : undefined])
   useEffect(() => {
     marks.current.clear()
@@ -384,7 +385,7 @@ function App({ s }: { s: Session }) {
   function pause() {
     engine.pause(s.state.project, s.state.head)
     renders.preview(false)
-    setPlaying(false)
+    setSpeed(0)
   }
   function seek(f: number) {
     pause()
@@ -400,7 +401,13 @@ function App({ s }: { s: Session }) {
     }
     startPlayback(project)
   }
-  function startPlayback(doc: Project) {
+  function scan(direction: -1 | 1) {
+    const now = engine.running ? (engine.reviewSpeed ?? 1) : 0
+    if (now === direction * 4) return
+    const next = Math.sign(now) === direction ? Math.min(4, Math.abs(now) * 2) : 1
+    startPlayback(s.state.project, (next * direction) as 1 | import('./shuttle.ts').ReviewSpeed)
+  }
+  function startPlayback(doc: Project, speed: 1 | import('./shuttle.ts').ReviewSpeed = 1) {
     const limit = duration(doc)
     const end = repeat && range.b !== undefined ? Math.min(range.b, limit) : limit
     const start = repeat ? (range.a ?? 0) : 0
@@ -409,11 +416,19 @@ function App({ s }: { s: Session }) {
       message('재생 구간을 확인하세요.')
       return
     }
+    if (speed !== 1) {
+      const n = s.state.head
+      const from = n < start || n >= end || (speed < 0 && n === start) ? (speed < 0 ? end - 1 : start) : n
+      renders.preview(true)
+      setSpeed(speed)
+      void engine.shuttle(doc, from, { a: start, b: end }, speed, repeat)
+      return
+    }
     if (engine.running && engine.revise(doc, repeat ? { a: start, b: end } : undefined)) return
     const current = s.state.head
     const f = current >= end || current < start ? start : current
     renders.preview(true)
-    setPlaying(true)
+    setSpeed(1)
     void engine.play(doc, f, end, repeat ? start : undefined, previewRate)
   }
   function select(sel: string) {
@@ -1059,7 +1074,8 @@ function App({ s }: { s: Session }) {
         break
       case 'play':
         if (!total) throw Error('시퀀스가 비어 있습니다.')
-        if (!engine.running) play()
+        if (!engine.running || engine.reviewSpeed || control.speed !== undefined)
+          startPlayback(s.state.project, control.speed ?? 1)
         break
       case 'compare_vertical':
         versions()
@@ -1216,10 +1232,14 @@ function App({ s }: { s: Session }) {
         KeyQ: () => rippleEdge('left'),
         KeyW: () => rippleEdge('right'),
         KeyL: () => {
-          if (e.shiftKey) adjustment()
-          else if (!playing) play()
+          if (e.altKey) seek(s.state.head + FPS)
+          else if (e.shiftKey) adjustment()
+          else if (!e.repeat) scan(1)
         },
-        KeyJ: () => seek(s.state.head - FPS),
+        KeyJ: () => {
+          if (e.altKey) seek(s.state.head - FPS)
+          else if (!e.repeat) scan(-1)
+        },
         ArrowLeft: () =>
           e.altKey ? nudge(e.shiftKey ? -10 : -1) : seek(s.state.head - (e.shiftKey ? 10 : 1)),
         ArrowRight: () =>
@@ -1400,11 +1420,12 @@ function App({ s }: { s: Session }) {
               source: sample?.id,
               sourceMarks: Object.fromEntries(marks.current),
               playing: engine.running,
+              speed: engine.running ? (engine.reviewSpeed ?? 1) : 0,
               previewRate,
               comparison: comparison.report(),
               previewColor: showColor,
               scopes: left && scopes !== 'off' ? { mode: scopes, reading: scopeReading.current } : null,
-              playback: playbackReport(engine, project.id),
+              playback: engine.reviewSpeed ? null : playbackReport(engine, project.id),
               repeat,
               quality,
               exportProgress: progress.current,
@@ -1490,7 +1511,7 @@ function App({ s }: { s: Session }) {
               proxies={proxies.manager}
               manageProxies={() => open('proxy')}
               id={project.id}
-              playing={playing}
+              playing={speed === 1}
               quality={quality}
               rate={previewRate}
               changeRate={changeRate}
@@ -1555,6 +1576,17 @@ function App({ s }: { s: Session }) {
               aria-label="영상 미리보기"
               onClick={play}
             />
+            {speed !== 0 && speed !== 1 && (
+              <button
+                className="review-badge"
+                aria-label="셔틀 재생 정지"
+                title="K · 정지"
+                onDoubleClick={(e) => e.stopPropagation()}
+                onClick={pause}
+              >
+                {speed < 0 ? '◀◀ 역방향' : '▶▶ 정방향'} {Math.abs(speed)}× · 음소거
+              </button>
+            )}
             {!showColor && !!total && (
               <button
                 className="color-bypass"

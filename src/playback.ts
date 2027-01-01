@@ -3,6 +3,7 @@ import { timelineIndex, indexSize } from './frame-index.ts'
 import { pacedFrame } from './paced-frame.ts'
 import { position, handoff } from './repeat.ts'
 import { PlayQueue, type Meter } from './play-queue.ts'
+import type { ReviewSpeed } from './shuttle.ts'
 import { PausedPosition, type PausedFrames } from './paused-frames.ts'
 import { Bank, frames, type Frame } from './media.ts'
 export type PreviewRate = 30 | 60
@@ -17,6 +18,7 @@ export class Monitor {
   onReady = (_f: number) => {}
   seq = 0
   running = false
+  reviewSpeed?: ReviewSpeed
   private timer = 0
   private change?: (p: Project, end: number, span?: Range) => boolean
   private clean?: () => void
@@ -74,6 +76,7 @@ export class Monitor {
   }
   private interrupt() {
     this.running = false
+    this.reviewSpeed = undefined
     this.seq++
     this.pending = undefined
     cancelAnimationFrame(this.timer)
@@ -121,6 +124,24 @@ export class Monitor {
   }
   revise(p: Project, span?: Range) {
     return this.change?.(p, span ? Infinity : duration(p), span) ?? false
+  }
+  async shuttle(p: Project, from: number, span: Range, speed: ReviewSpeed, repeat: boolean) {
+    this.halt()
+    const seq = this.seq
+    this.running = true
+    this.reviewSpeed = speed
+    this.needsRefresh = () => !this.canvas?.dataset.frame
+    for (const meter of this.meters) meter(0, 0, true)
+    try {
+      const { review } = await import('./shuttle.ts')
+      if (seq !== this.seq) return
+      this.clean = review(this, this.bank, p, from, span, speed, repeat)
+    } catch {
+      if (seq !== this.seq) return
+      this.halt()
+      this.onError('셔틀 재생을 열지 못했습니다. 연결을 확인하고 다시 시도하세요.')
+      this.onEnd()
+    }
   }
   async play(p: Project, from: number, end = duration(p), restart?: number, rate: PreviewRate = 30) {
     this.halt()

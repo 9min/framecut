@@ -110,6 +110,7 @@ const jobs = group.length
       'dense-timeline',
       'frame-index',
       'live',
+      'shuttle',
       'live-cuts',
       'live-edit',
       'live-uhd',

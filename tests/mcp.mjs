@@ -620,6 +620,23 @@ try {
   assert.ok(resumed.viewer.playback.drawn > during.viewer.playback.drawn)
   await command({ type: 'pause' })
   await btn('재생').waitFor()
+  await command({ type: 'seek', frame: 160 })
+  await command({ type: 'play', speed: -2 })
+  await page.waitForFunction(() => Number(document.querySelector('.stage canvas').dataset.frame) < 150)
+  const scanning = await invoke('editor_context')
+  assert.equal(scanning.viewer.speed, -2)
+  assert.equal(scanning.viewer.playback, null)
+  assert.equal(scanning.revision, revision)
+  await command({ type: 'play', speed: 4 })
+  await page.waitForFunction(
+    (n) => Number(document.querySelector('.stage canvas').dataset.frame) > n + 3,
+    scanning.head,
+  )
+  assert.equal((await invoke('editor_context')).viewer.speed, 4)
+  await command({ type: 'pause' })
+  assert.equal((await invoke('editor_context')).viewer.speed, 0)
+  await invoke('editor_transport', { ...scope, control: { type: 'play', speed: -3 } }, true)
+  await command({ type: 'seek', frame: resumed.head })
   const operations = [
     { type: 'ripple', a: 90, b: 150 },
     { type: 'caption', a: 210, b: 270, text: '컷 너머의 소리' },

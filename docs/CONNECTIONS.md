@@ -68,6 +68,8 @@ B.mp4 음량 -6dB
 
 `prepare_export`의 `fps`에는 MP4와 언어별 ZIP에서 23.976, 24, 25, 29.97, 30, 50, 59.94, 60 중 하나를 숫자로 넣습니다. 생략하면 30입니다. 프레임 위치와 구간, 자막 시간은 항상 30fps 기준입니다.
 
+`역방향 2배속 재생`, `4배속 재생`과 같이 탐색 방향과 속도를 지정할 수 있습니다. `editor_transport`의 `control`에 `{"type":"play","speed":-2}`를 보냅니다. 지원하는 값은 -4, -2, -1, 1, 2, 4입니다. `editor_context`의 `viewer.speed`는 정지 중 0입니다. 정방향 1배 외에는 음소거되며 셔틀 재생 중에는 `viewer.playback`에 `null`을 돌려줍니다. 클립 자체의 배속은 그대로입니다.
+
 재생 중 `editor_transport`로 `range`, `repeat`, `clear_range`를 보내면 새 범위에 맞춰 재생이 이어집니다. 전환 직후 `editor_context`에서 `viewer.playing`과 재생 위치를 확인하세요.
 
 `editor_transport`의 `control`에 `{"type":"prepare_project","action":"find","title":"여름 인터뷰"}`를 보내면 이 브라우저의 프로젝트 목록에서 검색합니다. 다른 프로젝트의 목록은 MCP에 반환하지 않습니다. `action`이 `archive`이면 현재 편집본의 타임라인 백업 옵션을 열고 브라우저에서 저장 결정을 기다립니다. `action`이 `duplicate`이면 `title`은 새 사본의 이름입니다. 열기와 사본 만들기는 사용자가 브라우저에서 선택합니다. 프로젝트 변경 후 새로 페어링하세요.
