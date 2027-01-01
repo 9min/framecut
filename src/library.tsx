@@ -62,6 +62,7 @@ export type LibraryProps = {
   captionAction: (a: TrackEdit | CaptionTrackEdit) => void
   insertSequence: (id: string) => void
   adjustment: () => void
+  arrange: () => void
   manageProxies: () => void
   reviewCaptions: () => void
   speech: () => void
@@ -87,6 +88,7 @@ export function Library(props: LibraryProps) {
       insertSequence: (id) => ref.current.insertSequence(id),
       captionAction: (a) => ref.current.captionAction(a),
       adjustment: () => ref.current.adjustment(),
+      arrange: () => ref.current.arrange(),
       manageProxies: () => ref.current.manageProxies(),
       reviewCaptions: () => ref.current.reviewCaptions(),
       speech: () => ref.current.speech(),
@@ -120,6 +122,7 @@ const Browser = memo(function Browser({
   importFile,
   insertSequence,
   adjustment,
+  arrange,
   manageProxies,
   insert,
   addText,
@@ -250,6 +253,15 @@ const Browser = memo(function Browser({
                   <button onClick={() => choose(false)}>
                     <Film size={16} />
                     타임라인에도 추가<kbd aria-hidden="true">⌘ / Ctrl O</kbd>
+                  </button>
+                  <button
+                    onClick={() => {
+                      setMenu(false)
+                      arrange()
+                    }}
+                  >
+                    <Clapperboard size={16} />
+                    마커에 자동 배치
                   </button>
                 </div>
               )}

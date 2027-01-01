@@ -152,6 +152,28 @@ try {
     { ...scope, clipId: ctx.clips[0].id, analysis: { type: 'beats', minimumFrames: 0 } },
     true,
   )
+  const montage = {
+    type: 'montage',
+    lane: 'V2',
+    sources: [{ asset: ctx.assets[1].id, span: { a: 20, b: 80 } }, { asset: ctx.assets[0].id }],
+    repeat: true,
+  }
+  const musicCut = await invoke('edit_preview', { ...scope, operations: [...beats.operations, montage] })
+  assert.deepEqual(
+    musicCut.result.clips.filter((c) => c.lane === 'V2').map((c) => [c.start, c.offset, c.len, c.muted]),
+    [
+      [15, 20, 60, true],
+      [75, 0, 60, true],
+      [135, 20, 60, true],
+      [195, 0, 60, true],
+    ],
+  )
+  await invoke(
+    'edit_preview',
+    { ...scope, operations: [...beats.operations, { ...montage, lane: 'V1' }] },
+    true,
+  )
+  assert.equal((await invoke('editor_context')).revision, revision)
   const ambiguous = await invoke(
     'editor_analyze',
     { ...scope, clipId: ctx.clips[0].id, analysis: { type: 'cameraSync', camera: 2 } },
@@ -371,6 +393,9 @@ try {
   await invoke('editor_seek', { ...scope, frame: 210, select: ctx.clips[1].id })
   await page.waitForSelector('canvas[data-frame="210"]')
   const command = (control) => invoke('editor_transport', { ...scope, control })
+  await command({ type: 'open_panel', name: 'montage' })
+  await page.locator('dialog .montage').waitFor()
+  await dismiss()
   assert.deepEqual((await command({ type: 'mark_range', source: 'clip' })).range, { a: 0, b: 300 })
   assert.equal((await command({ type: 'jump', to: 'out' })).frame, 300)
   assert.equal((await command({ type: 'jump', to: 'previousPoint' })).frame, 0)

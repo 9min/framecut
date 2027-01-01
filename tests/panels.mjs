@@ -12,7 +12,15 @@ try {
   page.on('pageerror', (e) => errors.push(e.message))
   page.setDefaultTimeout(5000)
   const click = (name) => page.getByRole('button', { name, exact: true }).click()
-  const lazy = { source: 0, mixer: 0, nest: 0, captions: 0 }
+  const lazy = { source: 0, mixer: 0, nest: 0, captions: 0, montage: 0, textFiles: 0 }
+  let offlineMontage = true
+  await page.route(/\/assets\/montage-ui-[^/]+\.js(\?.*)?$/, (r) => {
+    lazy.montage++
+    return offlineMontage ? r.abort('internetdisconnected') : r.continue()
+  })
+  await page.route(/\/assets\/captions-[^/]+\.js(\?.*)?$/, (r) =>
+    ++lazy.textFiles === 1 ? r.abort('internetdisconnected') : r.continue(),
+  )
   let failText = true
   await page.route(/\/assets\/caption-bin-[^/]+\.js(\?.*)?$/, async (route) => {
     lazy.captions++
@@ -141,6 +149,17 @@ try {
     await click('닫기')
     assert.equal(lazy[tool], failed + 1)
   }
+  assert.equal(lazy.montage, 0)
+  await click('가져오기 옵션')
+  await click('마커에 자동 배치')
+  await page.getByText('도구를 열 수 없습니다', { exact: true }).waitFor()
+  const blocked = lazy.montage
+  assert.ok(blocked > 0)
+  offlineMontage = false
+  await click('다시 시도')
+  await page.locator('dialog .montage').waitFor()
+  await click('닫기')
+  assert.equal(lazy.montage, blocked + 1)
   assert.equal(lazy.captions, 0)
   await click('텍스트')
   await page.getByRole('button', { name: '텍스트 다시 열기' }).waitFor()
@@ -153,6 +172,13 @@ try {
   await click('텍스트')
   await page.getByLabel('자막 검색').waitFor()
   assert.equal(lazy.captions, failed + 1)
+  assert.equal(lazy.textFiles, 0)
+  await click('VTT 저장')
+  await page.getByText(/자막 파일 도구를 불러오지 못했습니다/).waitFor()
+  const file = page.waitForEvent('download')
+  await click('VTT 저장')
+  assert.match((await file).suggestedFilename(), /\.vtt$/i)
+  assert.equal(lazy.textFiles, 2)
   assert.equal(await labels(), before + 1)
   assert.deepEqual(errors, [])
   const summary = {

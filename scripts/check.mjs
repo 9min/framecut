@@ -72,6 +72,7 @@ const jobs = group.length
       'transition',
       'analysis',
       'beats',
+      'montage',
       'mixer',
       'overlay',
       'blends',

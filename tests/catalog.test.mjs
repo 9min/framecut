@@ -22,11 +22,11 @@ test('every timeline action has a public edit operation or an explicit alternati
       .sort(),
     Object.keys(delegated).sort(),
   )
-  // These operations build a preview from a clip or from multiple gaps.
-  // Neither accepts direct writes to project data.
+  // Composite operations validate their inputs and build a preview through existing actions.
   const composite = {
     caption: 'create a title through add',
     closeGaps: 'validate and compact the chosen tracks in one preview',
+    montage: 'build clips from existing assets and sequence boundaries, then import them in one preview',
   }
   assert.deepEqual(names.filter((k) => !Object.hasOwn(actions, k)).sort(), Object.keys(composite).sort())
   assert.deepEqual(Object.keys(schemas).sort(), Object.keys(hints).sort())

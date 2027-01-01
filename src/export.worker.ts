@@ -1,5 +1,5 @@
 import { outputTiming, videoTicks, editTicks, isOutputRate } from './output-rates.ts'
-import { videoBitrate, type FrameRate, type Edition } from './language-delivery.ts'
+import { videoBitrate, type FrameRate, type Edition } from './delivery-settings.ts'
 import {
   Output,
   StreamTarget,

@@ -21,6 +21,7 @@ import {
   PeakPanel,
   TrackPanel,
   GapPanel,
+  MontagePanel,
   ZonePanel,
   AttributeDialog,
   Exchange,
@@ -44,7 +45,7 @@ import { PlaybackHealth, playbackReport } from './playback-health.tsx'
 import { LocateFixed } from 'lucide-react'
 import { matchSource, sourceUses, type Match } from './match.ts'
 import { isAudio, isVideo, layout, followers, captionTarget, textRows } from './tracks.ts'
-import { checkEditions, editions } from './language-delivery.ts'
+import { checkEditions, editions } from './delivery-settings.ts'
 import { Meter } from './meter.tsx'
 
 import { studio } from './studio.ts'
@@ -59,7 +60,6 @@ import type { Placement } from './fit-source.ts'
 import type { SourceSound } from './model.ts'
 import type { Span } from './source.tsx'
 import { rippleTrim } from './model.ts'
-import { parseCaptions, serializeCaptions } from './captions.ts'
 import { Command } from 'lucide-react'
 import { openings } from './vertical.ts'
 import { SequenceBack } from './sequences-ui.tsx'
@@ -721,9 +721,15 @@ function App({ s }: { s: Session }) {
     const c = clip(asset, f ?? endOfLane(project, lane), lane)
     if (act({ type: 'add', clip: c }, c.id, c.start)) setSample(undefined)
   }
+  function loadCaptions() {
+    return import('./captions.ts').catch(() => {
+      throw Error('자막 파일 도구를 불러오지 못했습니다. 연결을 확인하고 다시 시도하세요.')
+    })
+  }
   async function importText(f: File) {
     try {
       if (f.size > 5 * 1024 * 1024) throw Error('자막 파일은 5MB까지 지원합니다.')
+      const { parseCaptions } = await loadCaptions()
       const clips = parseCaptions(await f.text(), captionTarget(project))
       if (s.state.project !== project)
         throw Error('자막을 읽는 동안 프로젝트가 변경되었습니다. 다시 열어 주세요.')
@@ -735,8 +741,10 @@ function App({ s }: { s: Session }) {
       message(e)
     }
   }
-  function exportText(format: 'vtt' | 'srt') {
+  async function exportText(format: 'vtt' | 'srt') {
     try {
+      const { serializeCaptions } = await loadCaptions()
+      if (s.state.project !== project) throw Error('내보내기 전에 프로젝트가 변경됐습니다. 다시 시도하세요.')
       download(
         new Blob([serializeCaptions(project.clips, format, captionTarget(project))], {
           type: 'text/plain;charset=utf-8',
@@ -1474,6 +1482,7 @@ function App({ s }: { s: Session }) {
       <div className={'workspace ' + (!left ? 'no-left ' : '') + (!right ? 'no-right' : '')}>
         {left && (
           <Library
+            arrange={() => open('montage')}
             scope={scopes}
             showScopes={showScopes}
             reading={scopeReading}
@@ -1846,6 +1855,21 @@ function App({ s }: { s: Session }) {
           targets={members(project, s.picked).filter((c) => c.id !== clipboard.current?.clips[0].id)}
           act={act}
           close={() => setModal('')}
+        />
+      )}
+      {modal === 'montage' && (
+        <MontagePanel
+          p={project}
+          range={region}
+          marks={marks.current}
+          close={() => setModal('')}
+          apply={(next, id, frame) => {
+            if (project !== s.state.project) return message('편집 내용이 변경되었습니다. 다시 열어 주세요.')
+            setModal('')
+            setTemp(undefined)
+            s.commit(next, id, frame)
+            if (innerWidth <= 950) setLeft(false)
+          }}
         />
       )}
       {modal === 'gaps' && (

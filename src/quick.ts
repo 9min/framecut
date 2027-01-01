@@ -150,7 +150,20 @@ export function parseCommands(
     const gaps = s.match(
       /^(?:([vat][1-8](?:\s+[vat][1-8])*)\s+)?(?:(현재|전체|모든)\s+)?(?:(\d+)\s*프레임\s*이하\s+)?빈\s*구간\s*(?:닫기|제거|삭제)$/i,
     )
-    if (gaps) {
+    const arrange = s.match(/^(V[1-8])\s+마커(?:에)?\s+(반복\s+)?(?:자동\s*)?배치\s+(.+)$/i)
+    if (arrange) {
+      const sources = arrange[3].split('|').map((name) => {
+        const matches = q.assets.filter((a) => a.name === name.trim() && a.kind !== 'audio')
+        if (matches.length !== 1) throw Error('원본 이름이 하나만 일치해야 합니다 · ' + name.trim())
+        return { asset: matches[0].id }
+      })
+      op = {
+        type: 'montage',
+        lane: arrange[1].toUpperCase() as (typeof import('./tracks.ts').videos)[number],
+        repeat: !!arrange[2],
+        sources,
+      }
+    } else if (gaps) {
       op = {
         type: 'closeGaps',
         lanes: gaps[1]?.toUpperCase().split(/\s+/) as Lane[] | undefined,

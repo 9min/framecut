@@ -1,0 +1,91 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { project } from './edit-kit.mjs'
+await project('montage', async ({ page, click, key, btn, input, render, shot, folder }) => {
+  const wave = async (tag) => {
+    await click('내보내기')
+    await click('WAV 오디오')
+    const file = page.waitForEvent('download')
+    await click('WAV로 저장')
+    const path = folder + '/montage-' + tag + '.wav'
+    await (await file).saveAs(path)
+    await page.locator('dialog').waitFor({ state: 'hidden' })
+    return readFileSync(path)
+  }
+  await click('클립 B.mp4')
+  await key('Delete')
+  const before = await wave('before')
+  await click('B.mp4 미리보기')
+  await page.waitForFunction(() => document.querySelector('dialog video')?.readyState >= 2)
+  await input('원본 시작 프레임', 60)
+  await input('원본 끝 프레임', 120)
+  await key('Escape')
+  await click('클립 A.mp4')
+  await click('편집 명령')
+  await click('강세 찾기')
+  await click('변경 미리보기')
+  await click('한 번에 적용')
+  await click('명령 닫기')
+  assert.equal(await page.locator('.marker').count(), 10)
+  const open = async () => {
+    await click('가져오기 옵션')
+    await click('마커에 자동 배치')
+    await page.locator('dialog .montage').waitFor()
+  }
+  await open()
+  for (const name of ['A.mp4', 'B.mp4']) await click(name + ' 배치 목록에 추가')
+  await click('2번 원본 위로')
+  await page.getByLabel('끝까지 순서 반복').check()
+  const lane = page.getByLabel('배치할 영상 트랙')
+  assert.equal(await lane.inputValue(), 'V2')
+  await lane.selectOption('V1')
+  await page.getByRole('alert').filter({ hasText: '기존 컷' }).waitFor()
+  assert.ok(await btn('자동 배치').isDisabled())
+  await lane.selectOption('V2')
+  await page.getByLabel('마커 길이 맞추기').selectOption('speed')
+  await page.getByRole('alert').filter({ hasText: '400%' }).waitFor()
+  await page.getByLabel('마커 길이 맞추기').selectOption('trim')
+  await btn('9컷 배치').waitFor()
+  await shot()
+  await page.setViewportSize({ width: 390, height: 740 })
+  assert.ok(await page.locator('dialog').evaluate((d) => d.scrollWidth <= d.clientWidth + 1))
+  await shot('-mobile')
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await click('9컷 배치')
+  const top = page.locator('.V2 .clip')
+  await top.first().waitFor()
+  const starts = await top.evaluateAll((nodes) =>
+    nodes.map((n) => Number(n.dataset.start)).sort((a, b) => a - b),
+  )
+  assert.deepEqual(
+    starts,
+    Array.from({ length: 9 }, (_, i) => 15 + 30 * i),
+  )
+  await page.locator('.stage canvas[data-frame="15"]').waitFor()
+  await shot('-placed')
+  const after = await wave('after')
+  assert.ok(before.equals(after), 'original audio changed')
+  await click('내보내기')
+  await click('MP4 영상')
+  await key('Escape')
+  const { codes } = await render()
+  assert.equal(codes.length, 300)
+  for (let f = 0; f < 300; f++) {
+    const slot = Math.floor((f - 15) / 30)
+    const expected = slot < 0 || slot >= 9 ? f : (slot % 2 === 0 ? 512 + 60 : 0) + ((f - 15) % 30)
+    assert.equal(codes[f], expected, 'picture ' + f)
+  }
+  await key('Control+z')
+  await page.locator('.V2 .clip').first().waitFor({ state: 'hidden' })
+  assert.equal(await page.locator('.marker').count(), 10)
+  await click('편집 명령')
+  await click('빠른 명령')
+  await page.getByLabel('편집 지시').fill('V2 마커에 반복 배치 B.mp4 | A.mp4')
+  await click('변경 미리보기')
+  await click('한 번에 적용')
+  await top.first().waitFor()
+  assert.equal(await top.count(), 9)
+  await click('명령 실행 취소')
+  assert.equal(await top.count(), 0)
+  return { starts, first: codes[15], last: codes[284], frames: codes.length, waveBytes: after.length }
+})

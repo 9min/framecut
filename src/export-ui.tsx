@@ -27,7 +27,7 @@ import {
   videoBitrate,
   type FrameRate,
   type Edition,
-} from './language-delivery.ts'
+} from './delivery-settings.ts'
 import './export-ui.css'
 
 type Props = {

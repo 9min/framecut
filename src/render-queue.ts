@@ -2,7 +2,7 @@ import type { Project, Range } from './model.ts'
 import type { Sources } from './media.ts'
 import type { Format } from './delivery.ts'
 import type { Receipt } from './delivery-review.tsx'
-import { perVideoLimit, type FrameRate, type Edition } from './language-delivery.ts'
+import { perVideoLimit, type FrameRate, type Edition } from './delivery-settings.ts'
 
 export type RenderInput = {
   p: Project
