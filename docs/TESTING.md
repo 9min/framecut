@@ -16,7 +16,9 @@ RUN=local npm run bench:preview
 RUN=local npm run report
 ```
 
-테스트 산출물은 `.loop/evidence` 아래에 저장됩니다. 위 명령을 마치면 `.loop/evidence/local/performance.html`에서 결과를 볼 수 있습니다. 특정 과제만 다시 실행하려면 `npm run test:browser -- commands mcp agent`처럼 이름을 지정하세요. 전체 결과를 보존하려면 매번 다른 RUN 이름을 사용하세요. 성능 결과를 비교할 때는 다른 테스트를 동시에 실행하지 마세요. `bench:full`은 전용 개발 서버에서 2개의 1080p 영상과 오디오, 자막을 60초씩 3회 합성합니다. 캔버스에 프레임을 제출한 시점을 측정합니다. 실제 디스플레이 표시와 스피커 출력은 별도 계측이 필요합니다.
+테스트 산출물은 `.loop/evidence` 아래에 저장됩니다. 위 명령을 마치면 `.loop/evidence/local/performance.html`에서 결과를 볼 수 있습니다. 특정 과제만 다시 실행하려면 `npm run test:browser -- commands mcp agent agent-stream`처럼 이름을 지정하세요. 전체 결과를 보존하려면 매번 다른 RUN 이름을 사용하세요. 성능 결과를 비교할 때는 다른 테스트를 동시에 실행하지 마세요. `bench:full`은 전용 개발 서버에서 2개의 1080p 영상과 오디오, 자막을 60초씩 3회 합성합니다. 캔버스에 프레임을 제출한 시점을 측정합니다. 실제 디스플레이 표시와 스피커 출력은 별도 계측이 필요합니다.
+
+`agent-stream`은 모의 응답으로 중단 신호, 잘못된 제안 거절, 명시적 승인과 되돌리기, 기존 JSON 통신을 확인합니다. 단위 검사에는 UTF-8을 한 바이트씩 나눈 응답과 도중에 끊긴 이벤트도 포함됩니다.
 
 ### 배포 빌드에서 재생하기
 

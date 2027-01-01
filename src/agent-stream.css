@@ -1,0 +1,56 @@
+.agent-stream {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 13px;
+  border-radius: 9px;
+  border: 1px solid #66e5be30;
+  background: #66e5be08;
+}
+.agent-progress {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.agent-progress button {
+  font-size: 11px;
+  padding: 0 8px;
+  height: 30px;
+  border-radius: 6px;
+}
+.agent-ui .sent-prompt {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  font-size: 12px;
+  color: #bbc7cb;
+}
+.agent-ui .agent-stream b {
+  color: var(--mint);
+  font-weight: 550;
+}
+.agent-stream b::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--mint);
+  box-shadow: 0 0 0 4px #66e5be17;
+  margin: 0 4px;
+}
+.agent-ui p.draft-response {
+  margin: 0;
+  color: #e4ecea;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+  max-height: 138px;
+  overflow-y: auto;
+}
+.agent-stream small {
+  font-size: 11px;
+  line-height: 1.45;
+  color: #aeb8bb;
+}

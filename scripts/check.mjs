@@ -18,6 +18,7 @@ const jobs = group.length
       'mcp',
       'host',
       'agent',
+      'agent-stream',
       'takes',
       'ingest',
       'probe',

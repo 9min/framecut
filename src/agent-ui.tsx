@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowUp, ShieldCheck } from 'lucide-react'
 import type { Transport } from './commands.ts'
+import { readAgentResponse, type AgentProgress } from './agent-stream.ts'
+import './agent-stream.css'
 import type { Session } from './store.ts'
 import type { ChatTurn } from './agent-input.ts'
 import type { Project } from './model.ts'
@@ -58,9 +60,25 @@ export function AgentUI({
   const [error, setError] = useState(''),
     [busy, setBusy] = useState(false)
   const abort = useRef<AbortController | null>(null)
+  const [live, showLive] = useState<AgentProgress>()
+  const output = useRef<HTMLParagraphElement>(null)
+  useLayoutEffect(() => {
+    const el = output.current
+    if (el) el.scrollTop = el.scrollHeight
+  }, [live])
   useEffect(() => () => abort.current?.abort(), [])
   async function call(action: 'status' | Provider) {
+    if (abort.current) return
     const controller = new AbortController()
+    let pending = 0,
+      last: AgentProgress
+    const receive = (value: AgentProgress) => {
+      last = value
+      pending ||= requestAnimationFrame(() => {
+        pending = 0
+        if (!controller.signal.aborted && abort.current === controller) showLive(last)
+      })
+    }
     abort.current = controller
     const timeout = setTimeout(() => controller.abort('timeout'), 95000)
     setError('')
@@ -92,12 +110,16 @@ export function AgentUI({
         redirect: 'error',
         credentials: 'omit',
         referrerPolicy: 'no-referrer',
-        headers: { Authorization: 'Bearer ' + link.secret, 'Content-Type': 'application/json' },
+        headers: {
+          Authorization: 'Bearer ' + link.secret,
+          'Content-Type': 'application/json',
+          Accept: action === 'status' ? 'application/json' : 'application/x-ndjson',
+        },
         body: action === 'status' ? '{}' : request?.json,
         signal: controller.signal,
       })
-      const data = await response.json()
-      if (!response.ok) throw Error(data.error || '연결에 실패했습니다.')
+      const data = await readAgentResponse(response, receive, controller.signal)
+      controller.signal.throwIfAborted()
       if (action === 'status') {
         const enabled: Provider[] = (['codex', 'claude'] as const).filter((x) => data.enabled?.includes(x))
         if (!enabled.length) throw Error('로컬 서버에서 API 키를 설정하고 다시 시작하세요.')
@@ -106,9 +128,11 @@ export function AgentUI({
         setCode('')
       } else if (request) {
         const { plan, agentReply } = await import('./commands.ts')
+        controller.signal.throwIfAborted()
         if (
           s.state.revision !== request.revision ||
           s.state.head !== request.head ||
+          s.state.selection !== request.selection ||
           activeRange.current?.a !== request.range?.a ||
           activeRange.current?.b !== request.range?.b ||
           JSON.stringify(s.picked) !== JSON.stringify(request.selectedIds)
@@ -155,6 +179,8 @@ export function AgentUI({
       )
     } finally {
       clearTimeout(timeout)
+      cancelAnimationFrame(pending)
+      showLive(undefined)
       setBusy(false)
       abort.current = null
     }
@@ -236,7 +262,7 @@ export function AgentUI({
               연결 해제
             </button>
           </div>
-          {request ? (
+          {request && busy ? null : request ? (
             <>
               <b>
                 <ShieldCheck size={15} /> {names[provider]}에 보낼 정보
@@ -336,7 +362,32 @@ export function AgentUI({
           )}
         </>
       )}
-      {busy && (
+      {busy && request && (
+        <div className="agent-stream">
+          <div className="agent-progress">
+            <b role="status">
+              {live?.status === 'checking'
+                ? '편집 제안 확인 중'
+                : live?.status === 'writing'
+                  ? names[provider] + ' 응답 작성 중'
+                  : live
+                    ? names[provider] + ' 응답 대기 중'
+                    : '요청을 보내는 중'}
+            </b>
+            <button className="secondary" onClick={() => abort.current?.abort()}>
+              요청 중지
+            </button>
+          </div>
+          <span className="sent-prompt">{prompt}</span>
+          {live?.text && (
+            <p ref={output} className="draft-response" aria-label="작성 중인 답변">
+              {live.text}
+            </p>
+          )}
+          <small>답변이 완성되면 적용할 내용을 확인하세요.</small>
+        </div>
+      )}
+      {busy && !request && (
         <button className="secondary" onClick={() => abort.current?.abort()}>
           요청 중지
         </button>

@@ -21,6 +21,7 @@ const total = (key) => results.reduce((s, r) => s + r[key], 0)
 const pairs = proxy.before.samples.map((ms, i) => [ms, proxy.after.samples[i]])
 const max = Math.ceil(Math.max(...pairs.flat()) / 50) * 50
 const labels = {
+  'agent-stream': 'AI 점진 응답과 요청 중지·승인',
   'rate-export': '60fps MP4 역재생·자막별 ZIP과 오디오 비교',
   'archive-scope': '타임라인만 백업하고 중첩·멀티캠 복원',
   relink: '누락된 원본 찾기와 다른 탭 충돌 복구',
