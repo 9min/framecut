@@ -76,6 +76,7 @@ node scripts/verify_release.mjs local
 
 | 확인할 작업 | 실행 명령 |
 | --- | --- |
+| 단축키와 키 조합 검색, 그룹 속성·화면 도구 첫 요청 실패 및 복구 | `npm run build && RUN=keys npm run test:browser -- shortcuts panels overlay group` |
 | 배포용 빌드에서 속성 5종의 첫 요청 실패, 재시도 중 선택 변경과 입력 유지 | `npm run build && RUN=fields npm run test:browser -- inspector-bundle inspector panels` |
 | 회색 표본, 보정 전후, 잘린 신호 판별·레이어·명령·좁은 화면 | `RUN=neutral npm run test:browser -- balance mcp` |
 | SDR 5개 항목, CPU와 WebGL 2, LUT·조정 레이어·중첩·MP4 150장 대조 | `RUN=tone npm run test:browser -- tone color-engine mcp` |

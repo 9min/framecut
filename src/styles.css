@@ -1160,15 +1160,20 @@ dialog audio {
 dialog p {
   overflow-wrap: anywhere;
 }
+.overlay-retry {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+}
 .menu-list,
-.shortcuts,
 .export-options {
   display: grid;
   gap: 3px;
   margin-top: 16px;
 }
 .menu-list button,
-.shortcuts > div,
 .export-options > div,
 .export-options label {
   display: flex;
@@ -1181,13 +1186,11 @@ dialog p {
   padding: 11px 12px;
   gap: 12px;
 }
-.shortcuts > div,
 .export-options > div,
 .export-options label {
   color: #bcc1cb;
   border-bottom: 1px solid #ffffff0b;
 }
-.shortcuts kbd,
 .export-options span {
   font: inherit;
   color: #f3f3f4;

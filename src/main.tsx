@@ -2,6 +2,9 @@ import { ReferenceView, useReference } from './reference.tsx'
 import type { ScopeMode, ScopeReading } from './scope-types.ts'
 import {
   CameraAudio,
+  Overlay,
+  SelectionPanel,
+  Shortcuts,
   ProjectMenu,
   ExpandDialog,
   IndependentDialog,
@@ -39,12 +42,12 @@ import { matchSource, sourceUses, type Match } from './match.ts'
 import { isAudio, isVideo, layout, followers, captionTarget, textRows } from './tracks.ts'
 import { checkEditions, editions } from './language-delivery.ts'
 import { Meter } from './meter.tsx'
-import { Overlay } from './overlay.tsx'
+
 import { studio } from './studio.ts'
 import peaks from './peaks.json'
 import { SlidersVertical, Scan, Grid3X3 } from 'lucide-react'
 import { clones, members } from './selection.ts'
-import { SelectionPanel } from './selection-ui.tsx'
+
 import type { Transport } from './commands.ts'
 import { axes, pose } from './motion.ts'
 import { preloadProxies, useProxies } from './proxy.tsx'
@@ -1852,62 +1855,7 @@ function App({ s }: { s: Session }) {
           </button>
         </Modal>
       )}
-      {modal === 'keys' && (
-        <Modal title="키보드 단축키" close={() => setModal('')}>
-          <div className="shortcuts">
-            {Object.entries({
-              '편집 명령': '⌘ / Ctrl + K',
-              '미디어에만 가져오기': '⌘ / Ctrl + I',
-              '타임라인에 가져오기': '⌘ / Ctrl + O',
-              '재생 · 일시 정지': 'Space',
-              '1초 뒤로 · 정지 · 재생': 'J K L',
-              '프레임 단위 이동': '← →',
-              '10프레임 이동': 'Shift + ← →',
-              '이전 · 다음 컷': '↑ ↓',
-              '조정 레이어 추가': 'Shift + L',
-              '시퀀스 중첩': 'Shift + N',
-              '멀티캠 편집': 'Shift + M',
-              '멀티캠 오디오': 'Shift + U',
-              '영상 스코프': 'Shift + C',
-              '기준 화면 비교': 'Shift + B',
-              '미리보기 색 보정 켜기 / 끄기': 'Shift + G',
-              '미리보기 30 / 60 fps': 'Shift + P',
-              '내보내기 / 렌더 대기열': 'E / Shift + E',
-              '원본 프레임 찾기': 'Shift + F',
-              '분할 · 모든 트랙 분할': 'S / Shift + S',
-              '추가 선택 · 전체 선택': 'Shift+클릭 / ⌘·Ctrl+A',
-              '그룹 · 해제': '⌘·Ctrl + G / Shift + G',
-              '속성 붙여넣기': '⌘·Ctrl + Alt + V',
-              '복사 · 잘라내기 · 붙여넣기': '⌘·Ctrl + C / X / V',
-              '선택 이동': 'Alt + ← →',
-              '위·아래 트랙으로 이동': 'Alt + ↑ ↓',
-              '클립 켜기 · 끄기': '⌘·Ctrl + U',
-              '삭제 · 리플 삭제': 'Delete · Shift + Delete',
-              '구간 들어내기 · 리플 미리보기': "I O 후 ; / '",
-              '구간 시작 · 끝': 'I O',
-              '앞 · 뒤 리플 트림': 'Q W',
-              '속도 조절 도구 · 클립 끝 끌기': 'Y',
-              '한 번만 배속 변경': '⌘ / Ctrl + 끝 끌기',
-              '이후 선택 · 현재 트랙만': 'A / A 후 Shift+클릭',
-              '소스 삽입 · 덮어쓰기': ', .',
-              '크로스 디졸브': 'D',
-              '마커 · 스냅': 'M N',
-              '프레임 검토 메모': 'R',
-              '자막 추가': 'T',
-              '화면 변형 · 안전 영역': 'F H',
-              '확대 · 축소': '+ −',
-              복제: '⌘ / Ctrl + D',
-              '실행 취소': '⌘ / Ctrl + Z',
-              '다시 실행': '⇧ + ⌘ / Ctrl + Z',
-            }).map(([l, k]) => (
-              <div key={l}>
-                {l}
-                <kbd>{k}</kbd>
-              </div>
-            ))}
-          </div>
-        </Modal>
-      )}
+      {modal === 'keys' && <Shortcuts close={() => setModal('')} />}
       {modal === 'speech' && <Speech s={s} close={() => setModal('')} seek={seek} />}
       {modal === 'exchange' && (
         <Exchange

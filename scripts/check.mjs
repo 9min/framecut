@@ -122,6 +122,7 @@ const jobs = group.length
       'screens',
       'startup',
       'panels',
+      'shortcuts',
       'inspector',
       'inspector-bundle',
       'recovery',

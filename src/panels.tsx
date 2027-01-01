@@ -22,6 +22,33 @@ function onDemand<P extends Props>(load: () => Promise<ComponentType<P>>, side =
     return side ? <aside className="assistant panel" aria-busy="true" /> : null
   })
 }
+export const Shortcuts = onDemand(() => import('./shortcuts.tsx').then((m) => m.Shortcuts))
+export const SelectionPanel = deferred(
+  () => import('./selection-ui.tsx').then((m) => m.SelectionPanel),
+  (state, retry) => (
+    <aside className="inspector panel" aria-busy={state !== 'failed'}>
+      {state === 'failed' ? (
+        <section>
+          <p>클립 그룹 속성을 열 수 없습니다.</p>
+          <button className="secondary wide" onClick={retry}>
+            그룹 속성 다시 시도
+          </button>
+        </section>
+      ) : state === 'slow' ? (
+        <section>그룹 속성을 여는 중</section>
+      ) : null}
+    </aside>
+  ),
+)
+export const Overlay = deferred(
+  () => import('./overlay.tsx').then((m) => m.Overlay),
+  (state, retry) =>
+    state === 'failed' ? (
+      <button className="secondary overlay-retry" onClick={retry}>
+        화면 도구 다시 시도
+      </button>
+    ) : null,
+)
 export const NestDialog = onDemand(() => import('./sequence-dialogs.tsx').then((m) => m.NestDialog))
 export const IndependentDialog = onDemand(() =>
   import('./sequence-dialogs.tsx').then((m) => m.IndependentDialog),
