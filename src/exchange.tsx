@@ -48,7 +48,7 @@ export function Exchange({
           <FileOutput size={16} />
           OTIO 컷 목록 저장
         </button>
-        <small>V1 · V2 · A1 · 연결 오디오 · 마커</small>
+        <small>영상 8트랙 · 오디오 8트랙 · 연결 오디오 · 마커</small>
         <button className="secondary wide" onClick={() => save('edl')}>
           <FileOutput size={16} />
           EDL 컷 목록 저장

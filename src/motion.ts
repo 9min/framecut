@@ -1,3 +1,4 @@
+import { isAudio as isAudioTrack } from './tracks.ts'
 import type { Clip } from './model.ts'
 export const axes = ['x', 'y', 'scale', 'angle', 'opacity'] as const
 export type Pose = Pick<Clip, (typeof axes)[number]>
@@ -9,7 +10,7 @@ export type MotionEdit =
   | { type: 'resetMotion'; id: string }
 export function checkMotion(c: Clip) {
   if (c.motion === undefined) return
-  if (!Array.isArray(c.motion) || c.lane === 'A1' || c.motion.length > 2000)
+  if (!Array.isArray(c.motion) || isAudioTrack(c.lane) || c.motion.length > 2000)
     throw Error('키프레임 정보를 확인하세요.')
   let prev = -1
   for (const p of c.motion) {
@@ -54,7 +55,7 @@ export function pose(c: Clip, timeline: number): Point {
   return out
 }
 export function keyEdit(c: Clip, a: MotionEdit) {
-  if (c.lane === 'A1') throw Error('영상이나 자막을 선택하세요.')
+  if (isAudioTrack(c.lane)) throw Error('영상이나 자막을 선택하세요.')
   if (a.type === 'resetMotion') return { motion: undefined }
   if (!Number.isInteger(a.frame) || a.frame < c.start || a.frame >= c.start + c.len)
     throw Error('선택한 클립 안에 재생 헤드를 놓으세요.')

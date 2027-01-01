@@ -1,3 +1,4 @@
+import { isAudio as isAudioTrack, layout, type Channel } from './tracks.ts'
 import { GradeUI } from './grade-ui.tsx'
 import type { GradeEdit } from './grade.ts'
 import { Titles } from './titles-ui.tsx'
@@ -60,8 +61,9 @@ export function Inspector({ copy, pasteAttributes, item, head, dispatch, seek, p
   const aspect = picture?.height ? ((picture.width / picture.height) * h) / w : 1
   const fillScale = Math.ceil(100 * Math.max(aspect, 1 / aspect) - 0.00001)
   const isText = c.lane === 'T1',
-    isAudio = c.lane === 'A1',
+    isAudio = isAudioTrack(c.lane),
     locked = p.locks[c.lane]
+  const targets = isText ? [] : layout(p).order.filter((l) => isAudioTrack(l) === isAudio)
   const header = (label: string, I: typeof Move, defaults: Partial<Clip>) => (
     <div className="section-head">
       <button
@@ -112,6 +114,22 @@ export function Inspector({ copy, pasteAttributes, item, head, dispatch, seek, p
         <span>
           {isText ? '자막' : c.visual ? p.assets.find((a) => a.id === c.visual?.id)?.name : src?.name}
         </span>
+        {targets.length > 1 && (
+          <select
+            aria-label="클립 트랙"
+            className="clip-track"
+            value={c.lane}
+            disabled={locked}
+            onChange={(e) => patch({ lane: e.target.value as Channel })}
+          >
+            {targets.map((l) => (
+              <option value={l} key={l} disabled={p.locks[l]}>
+                {l}
+                {p.tracks?.names[l] ? ' · ' + p.tracks.names[l] : ''}
+              </option>
+            ))}
+          </select>
+        )}
         <div className="attr-tools">
           <Icon icon={Copy} size={14} label="클립 복사 (⌘·Ctrl+C)" onClick={copy} />
           <Icon

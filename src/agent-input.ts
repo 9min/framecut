@@ -32,6 +32,7 @@ export const agentInput = z.strictObject({
       }),
     ),
     looks: z.array(z.object({ id: z.string(), name: z.string(), size: scalar })).optional(),
+    tracks: z.object({ order: z.array(z.string()), names: z.record(z.string(), z.string()) }).optional(),
     clips: z.array(
       z.object({
         id: z.string(),

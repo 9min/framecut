@@ -1,3 +1,4 @@
+import { isAudio as isAudioTrack } from './tracks.ts'
 import { useState, useLayoutEffect } from 'react'
 import { Gauge, Frame, ChevronDown } from 'lucide-react'
 import { at, tc, type Clip } from './model.ts'
@@ -117,7 +118,7 @@ export function SpeedUI({
         ) : (
           <small>속도는 A/B 교체 전 원본에서 설정하세요.</small>
         )}
-        {c.lane !== 'A1' && (
+        {!isAudioTrack(c.lane) && (
           <>
             <div className="property">
               <NumberBox label="정지 시간" value={hold} min={1 / 30} max={60} unit="초" change={setHold} />

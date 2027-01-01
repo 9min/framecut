@@ -1,3 +1,4 @@
+import { isAudio as isAudioTrack } from './tracks.ts'
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { type Asset, type Clip } from './model.ts'
 import { sourceTime } from './retime.ts'
@@ -50,7 +51,7 @@ export const Wave = memo(function Wave({
   useLayoutEffect(() => {
     const ctx = canvas.current?.getContext('2d')
     if (!ctx) return
-    const isAudio = c.lane === 'A1'
+    const isAudio = isAudioTrack(c.lane)
     ctx.clearRect(0, 0, length, 64)
     ctx.fillStyle = isAudio ? '#76b5ff' : '#82e5d1'
     const gain = c.muted ? 0 : Math.pow(10, c.gain / 20)
@@ -73,7 +74,7 @@ export const Wave = memo(function Wave({
       ref={canvas}
       width={length}
       height={64}
-      className={'wave ' + (c.lane === 'A1' ? 'music-wave' : 'video-wave')}
+      className={'wave ' + (isAudioTrack(c.lane) ? 'music-wave' : 'video-wave')}
       aria-hidden="true"
     />
   )

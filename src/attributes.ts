@@ -1,3 +1,4 @@
+import { isAudio as isAudioTrack, isVideo } from './tracks.ts'
 import type { Clip, Project } from './model.ts'
 import { axes, pose, type Point } from './motion.ts'
 import { visibleFade, setFade } from './fades.ts'
@@ -23,14 +24,14 @@ export type PasteAttributes = {
 export function eligible(p: Project, c: Clip, field: Field) {
   switch (field) {
     case 'motion':
-      return c.lane !== 'A1'
+      return !isAudioTrack(c.lane)
     case 'audio':
     case 'fades':
       return c.clock?.from !== 0 && !!p.assets.find((x) => x.id === c.asset)?.hasSound
     case 'title':
       return c.lane === 'T1'
     default:
-      return c.lane === 'V1' || c.lane === 'V2'
+      return isVideo(c.lane)
   }
 }
 export function destinations(p: Project, sourceId: string, ids: string[]) {

@@ -1,3 +1,5 @@
+import { TrackPanel } from './tracks-ui.tsx'
+import { isAudio, isVideo, layout } from './tracks.ts'
 import { AttributeDialog } from './attributes-ui.tsx'
 import { formats, type Format } from './delivery.ts'
 import { Meter, MixerPanel } from './mixer-ui.tsx'
@@ -112,7 +114,7 @@ function App({ s }: { s: Session }) {
       !direct &&
       (!item ||
         s.picked.length !== 1 ||
-        item.lane === 'A1' ||
+        isAudio(item.lane) ||
         project.locks[item.lane] ||
         item.disabled ||
         project.muted[item.lane])
@@ -422,8 +424,8 @@ function App({ s }: { s: Session }) {
       })
     }
   }
-  function place(asset: Asset, mode: 'insert' | 'overwrite', span: Span) {
-    const c = sourceClip(clip(asset, s.state.head), span)
+  function place(asset: Asset, mode: 'insert' | 'overwrite', span: Span, lane?: Lane) {
+    const c = sourceClip(clip(asset, s.state.head, lane), span)
     if (act({ type: 'place', clip: c, mode }, c.id, c.start)) setSample(undefined)
   }
   function insert(asset: Asset, lane: Lane = asset.kind === 'audio' ? 'A1' : 'V1', f?: number, span?: Span) {
@@ -1178,6 +1180,7 @@ function App({ s }: { s: Session }) {
       />
       <div className="timeline-zone" style={{ height: tlHeight }}>
         <Timeline
+          manage={() => open('tracks')}
           files={s.files}
           {...{
             p,
@@ -1215,6 +1218,7 @@ function App({ s }: { s: Session }) {
           close={() => setModal('')}
         />
       )}
+      {modal === 'tracks' && <TrackPanel p={project} act={act} close={() => setModal('')} />}
       {modal === 'mixer' && (
         <MixerPanel
           p={project}
@@ -1377,14 +1381,12 @@ function App({ s }: { s: Session }) {
       )}
       {sample && (
         <AssetModal
+          targets={layout(project).order}
           marks={marks.current}
           overlay={(span) => insert(sample, 'V2', s.state.head, span)}
           proxy={proxies.options(sample)}
           compare={
-            sample.kind === 'video' &&
-            item &&
-            (item.lane === 'V1' || item.lane === 'V2') &&
-            !p.locks[item.lane]
+            sample.kind === 'video' && item && isVideo(item.lane) && !p.locks[item.lane]
               ? (span) => {
                   const a = range.a ?? item.start,
                     b = range.b ?? stop(item)
@@ -1398,11 +1400,11 @@ function App({ s }: { s: Session }) {
                 }
               : undefined
           }
-          place={(m, span) => place(sample, m, span)}
+          place={(m, span, lane) => place(sample, m, span, lane)}
           asset={sample}
           files={s.files}
           close={() => setSample(undefined)}
-          add={(span) => insert(sample, undefined, undefined, span)}
+          add={(span, lane) => insert(sample, lane, undefined, span)}
         />
       )}
       {modal === 'export' && (

@@ -1,3 +1,4 @@
+import { isAudio as isAudioTrack } from './tracks.ts'
 import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
 import { at, clamp, type Project, type Clip } from './model.ts'
 import { pose } from './motion.ts'
@@ -55,7 +56,7 @@ export function Overlay({ engine, project, head, selection: c, enabled, guides, 
     c &&
     !c.disabled &&
     at(c, head) &&
-    c.lane !== 'A1' &&
+    !isAudioTrack(c.lane) &&
     !project.locks[c.lane] &&
     !project.muted[c.lane]
   const value = c ? pose(c, head) : undefined

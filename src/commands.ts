@@ -1,3 +1,4 @@
+import { channels, layout, opName } from './tracks.ts'
 import { attributes, fieldName, destinations, eligible } from './attributes.ts'
 import { buses } from './mixer.ts'
 import { transitionKinds, transitionNames } from './transitions.ts'
@@ -17,6 +18,12 @@ const hex = z.string().regex(/^#[a-fA-F0-9]{6}$/)
 const speed = z.number().int().min(25).max(400)
 const ids = z.array(key).min(1).max(3000)
 export const operation = z.discriminatedUnion('type', [
+  z.strictObject({
+    type: z.literal('track'),
+    action: z.enum(['add', 'remove', 'up', 'down', 'rename']),
+    lane: z.enum(channels),
+    name: z.string().trim().max(32).optional(),
+  }),
   z.strictObject({
     type: z.literal('pasteAttributes'),
     sourceId: key,
@@ -132,6 +139,7 @@ export const operation = z.discriminatedUnion('type', [
     type: z.literal('change'),
     id: key,
     patch: z.strictObject({
+      lane: z.enum(channels).optional(),
       start: frame.optional(),
       offset: frame.optional(),
       len: frame.optional(),
@@ -161,7 +169,10 @@ const transport = z.discriminatedUnion('type', [
   }),
   z.strictObject({ type: z.literal('guides'), on: z.boolean() }),
   z.strictObject({ type: z.literal('snap'), on: z.boolean() }),
-  z.strictObject({ type: z.literal('open_panel'), name: z.enum(['mixer', 'exchange', 'keys', 'project']) }),
+  z.strictObject({
+    type: z.literal('open_panel'),
+    name: z.enum(['mixer', 'exchange', 'keys', 'project', 'tracks']),
+  }),
   z.strictObject({
     type: z.literal('open_source'),
     asset: key,
@@ -239,6 +250,7 @@ export function summarize(p: Project) {
       height,
       hasSound,
     })),
+    tracks: layout(p),
     clips: p.clips,
     looks: p.looks?.map(({ id, name, size }) => ({ id, name, size })),
     markers: p.markers,
@@ -248,6 +260,7 @@ export function summarize(p: Project) {
   }
 }
 const labels: Record<string, string> = {
+  lane: '트랙',
   start: '시작 프레임',
   offset: '원본 시작 프레임',
   len: '길이(프레임)',
@@ -290,6 +303,7 @@ export function describe(p: Project, op: Op) {
       (op.len ? op.len + '프레임' : '끝까지')
     )
   const label = actions[op.type]
+  if (op.type === 'track') return op.lane + ' 트랙 ' + opName[op.action] + (op.name ? ' · ' + op.name : '')
   if (op.type === 'pasteAttributes') {
     const src = p.clips.find((c) => c.id === op.sourceId)
     if (!src) throw Error('속성을 복사할 원본 클립을 찾지 못했습니다.')

@@ -34,7 +34,6 @@ import {
   clamp,
   duration,
   FPS,
-  lanes,
   short,
   stop,
   tc,
@@ -44,8 +43,10 @@ import {
   type Lane,
   type Project,
 } from './model.ts'
+import { layout, isVideo, isAudio } from './tracks.ts'
 import { Icon, fill } from './ui.tsx'
 type Props = {
+  manage: () => void
   files: Sources
   follow: React.RefObject<(f: number) => void>
   current: () => number
@@ -128,7 +129,6 @@ const CompactClip = memo(function CompactClip({
     />
   )
 })
-const trackNames = { T1: '텍스트', V2: '동영상 2', V1: '동영상 1', A1: '오디오' }
 function strip(a: Asset, c: Clip, width: number, low: number, high: number) {
   if (a.kind === 'image')
     return <i className="still-strip" style={{ backgroundImage: 'url("' + a.strip + '")', width: '100%' }} />
@@ -162,6 +162,7 @@ type Drag = {
   dirty: boolean
 }
 export function Timeline({
+  manage,
   files,
   follow,
   current,
@@ -196,14 +197,14 @@ export function Timeline({
   const waveforms = useWaveforms(p.assets, files)
   const scroll = useRef<HTMLDivElement>(null),
     [viewport, setViewport] = useState(900)
-  const [extra, setExtra] = useState(false),
-    [razor, setRazor] = useState(false)
+  const [razor, setRazor] = useState(false)
   const [ghost, setGhost] = useState<Clip>(),
     [guide, setGuide] = useState<number>()
   const indicator = useRef<HTMLDivElement>(null)
   const drag = useRef<Drag | null>(null),
     latest = useRef<Clip | undefined>(undefined)
-  const showing = lanes.filter((l) => l !== 'V2' || extra || p.clips.some((c) => c.lane === 'V2'))
+  const trackLayout = layout(p),
+    showing: Lane[] = ['T1', ...trackLayout.order]
   const length = duration(p),
     base = Math.max(length || 900, 60)
   const column = viewport < 660 ? 80 : 130
@@ -229,12 +230,18 @@ export function Timeline({
   }
   const low = Math.max(0, scrollX - 150),
     high = scrollX + viewport + 150
-  const sorted = useMemo(
-    () => lanes.map((lane) => p.clips.filter((c) => c.lane === lane).sort((a, b) => a.start - b.start)),
-    [p.clips],
-  )
+  const sorted = useMemo(() => {
+    const groups = new Map<Lane, Clip[]>()
+    for (const c of p.clips) {
+      const track = groups.get(c.lane)
+      if (track) track.push(c)
+      else groups.set(c.lane, [c])
+    }
+    for (const row of groups.values()) row.sort((a, b) => a.start - b.start)
+    return groups
+  }, [p.clips])
   const visible = (lane: Lane) => {
-    const all = sorted[lanes.indexOf(lane)]
+    const all = sorted.get(lane) || []
     let l = 0,
       r = all.length
     while (l < r) {
@@ -381,7 +388,8 @@ export function Timeline({
         .elementFromPoint(e.clientX, e.clientY)
         ?.closest('[data-lane]')
         ?.getAttribute('data-lane')
-      if (d.ids.size === 1 && src && src.kind !== 'audio' && (lane === 'V1' || lane === 'V2')) g.lane = lane
+      if (d.ids.size === 1 && ((isVideo(c.lane) && isVideo(lane)) || (isAudio(c.lane) && isAudio(lane))))
+        g.lane = lane
     }
     setGuide(align)
     setGhost(g)
@@ -486,13 +494,7 @@ export function Timeline({
         <Icon icon={Magnet} label="스냅 (N)" active={snap} onClick={toggleSnap} />
         <Icon icon={MapPin} label="마커 (M)" onClick={mark} />
         <Icon icon={Type} label="자막 추가 (T)" onClick={addText} />
-        <Icon
-          icon={Layers2}
-          label="두 번째 영상 트랙 표시"
-          active={showing.length === 4}
-          onClick={() => setExtra(!extra)}
-          disabled={p.clips.some((c) => c.lane === 'V2')}
-        />
+        <Icon icon={Layers2} label="트랙 관리" onClick={manage} />
         <i />
         <Icon
           icon={ArrowLeftToLine}
@@ -540,10 +542,14 @@ export function Timeline({
           className={'tracks ' + (razor ? 'razor' : '')}
           style={{
             width: full + column,
+            minHeight: Math.max(210, 83 + trackLayout.order.reduce((h, l) => h + (isAudio(l) ? 48 : 54), 0)),
             gridTemplateRows:
               '34px ' +
-              (showing.length === 4
-                ? 'minmax(38px,.7fr) minmax(54px,1fr) minmax(54px,1fr) minmax(48px,1fr)'
+              (showing.length > 3
+                ? 'minmax(38px,.7fr) ' +
+                  trackLayout.order
+                    .map((l) => (isAudio(l) ? 'minmax(48px,1fr)' : 'minmax(54px,1fr)'))
+                    .join(' ')
                 : 'minmax(41px,.67fr) minmax(68px,1.25fr) minmax(54px,1fr)'),
           }}
         >
@@ -579,12 +585,25 @@ export function Timeline({
             </div>
           </div>
           {showing.map((lane) => {
-            const I = lane === 'T1' ? Type : lane === 'A1' ? Music2 : Film
+            const I = lane === 'T1' ? Type : isAudio(lane) ? Music2 : Film
+            const name = lane === 'T1' ? '' : trackLayout.names[lane]
             return (
-              <div className={'lane ' + lane} key={lane} data-lane={lane}>
+              <div
+                className={
+                  'lane ' +
+                  lane +
+                  (isAudio(lane) ? ' sound-lane' : '') +
+                  (ghost?.lane === lane && drag.current?.clip.lane !== lane ? ' drag-target' : '')
+                }
+                key={lane}
+                data-lane={lane}
+              >
                 <div className="track-label">
                   <I size={16} />
-                  <b title={trackNames[lane]}>{lane}</b>
+                  <b title={name || (lane === 'T1' ? '텍스트' : isAudio(lane) ? '오디오' : '영상')}>
+                    {lane}
+                    {name && <small>{name}</small>}
+                  </b>
                   <Icon
                     icon={p.locks[lane] ? Lock : LockOpen}
                     size={14}
@@ -594,7 +613,7 @@ export function Timeline({
                     onClick={() => act({ type: 'lock', lane })}
                   />
                   <Icon
-                    icon={lane === 'A1' ? (p.muted[lane] ? VolumeX : Volume2) : p.muted[lane] ? EyeOff : Eye}
+                    icon={isAudio(lane) ? (p.muted[lane] ? VolumeX : Volume2) : p.muted[lane] ? EyeOff : Eye}
                     label={lane + ' 켜기/끄기'}
                     size={15}
                     active={!!p.muted[lane]}
@@ -621,6 +640,12 @@ export function Timeline({
                   }}
                 >
                   <div className="clip-layer" style={{ width: base * scale }}>
+                    {ghost?.lane === lane && drag.current?.clip.lane !== lane && (
+                      <div
+                        className="drop-outline"
+                        style={{ left: ghost.start * scale, width: ghost.len * scale }}
+                      />
+                    )}
                     {visible(lane).map((actual) => {
                       const moving = ghost && drag.current?.mode === 'move' && drag.current.ids.has(actual.id)
                       const c =
@@ -686,7 +711,7 @@ export function Timeline({
                               </b>
                             )}
                           </span>
-                          {a?.strip && (
+                          {!isAudio(lane) && a?.strip && (
                             <div className="strip">
                               {strip(a, c, width, low - c.start * scale, high - c.start * scale)}
                             </div>

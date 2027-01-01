@@ -1,5 +1,6 @@
 import type { Clip, Project } from './model.ts'
-export const buses = ['V1', 'V2', 'A1', 'master'] as const
+import { channels } from './tracks.ts'
+export const buses = [...channels, 'master'] as const
 export type Bus = (typeof buses)[number]
 export type Strip = { gain: number; balance: number; mute: boolean; solo: boolean }
 export type Mixer = Partial<Record<Bus, Strip>>

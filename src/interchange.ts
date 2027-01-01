@@ -1,5 +1,7 @@
 import { blank, clip, stop, tc, validate, type Clip, type Project, type Lane, type Asset } from './model.ts'
 
+import { isVideo, isAudio, videos, audios, layout, type Layout, type Channel } from './tracks.ts'
+
 type Format = 'otio' | 'edl'
 const time = (value: number) => ({ OTIO_SCHEMA: 'RationalTime.1', value, rate: 30 })
 const range = (start: number, len: number) => ({
@@ -85,7 +87,7 @@ export function interchange(p: Project, format: Format) {
       head = stop(c)
     }
     if (!children.length) return
-    const embedded = audio && lane !== 'A1'
+    const embedded = audio && isVideo(lane)
     return {
       ...item('Track.1', embedded ? lane + ' sound' : lane),
       kind: audio ? 'Audio' : 'Video',
@@ -93,12 +95,12 @@ export function interchange(p: Project, format: Format) {
       children,
     }
   }
+  const tracks = layout(p)
+  const video = tracks.order.filter(isVideo).reverse()
   const children = [
-    track('V1', false),
-    track('V2', false),
-    track('V1', true),
-    track('V2', true),
-    track('A1', true),
+    ...video.map((l) => track(l, false)),
+    ...video.map((l) => track(l, true)),
+    ...tracks.order.filter(isAudio).map((l) => track(l, true)),
   ].filter(Boolean)
   const markers = p.markers.map((f, i) => ({
     OTIO_SCHEMA: 'Marker.2',
@@ -112,7 +114,7 @@ export function interchange(p: Project, format: Format) {
     {
       OTIO_SCHEMA: 'Timeline.1',
       name: p.title,
-      metadata: { Framecut: { ratio: p.ratio } },
+      metadata: { Framecut: { ratio: p.ratio, tracks } },
       global_start_time: time(0),
       tracks: { ...item('Stack.1', 'tracks'), markers, children },
     },
@@ -161,7 +163,7 @@ type OTNode = {
   active_media_reference_key?: string
   media_references?: Record<string, { target_url?: string }>
   media_reference?: { target_url?: string }
-  metadata?: { Framecut?: { muted?: boolean; embedded?: string; ratio?: Project['ratio'] } }
+  metadata?: { Framecut?: { muted?: boolean; embedded?: string; ratio?: Project['ratio']; tracks?: Layout } }
 }
 function frame(t?: OTTime) {
   if (!t || t.rate !== 30 || !Number.isSafeInteger(t.value) || t.value < 0 || t.value > 30 * 86400)
@@ -177,15 +179,24 @@ function fromOtio(text: string, p: Project) {
   if (ratio && ['16:9', '9:16', '1:1'].includes(ratio)) p.ratio = ratio
   const markers = new Set<number>()
   for (const m of root.tracks.markers || []) markers.add(frame(m.marked_range.start_time))
-  const used = new Set<Lane>()
+  const used = new Set<Channel>()
   const pairs: { lane: Lane; audio: Clip[] }[] = []
   for (const t of root.tracks.children) {
     if (t.enabled === false) continue
     if (t.OTIO_SCHEMA !== 'Track.1' || !Array.isArray(t.children) || t.source_range || t.effects?.length)
       return invalid('OTIO 중첩 트랙')
     const embedded = t.metadata?.Framecut?.embedded
-    const lane = t.kind === 'Audio' ? 'A1' : t.name === 'V2' || used.has('V1') ? 'V2' : 'V1'
-    if (!['Audio', 'Video'].includes(t.kind || '') || (!embedded && used.has(lane)))
+    const audioTrack = t.kind === 'Audio'
+    const lane = audioTrack
+      ? embedded
+        ? 'A1'
+        : isAudio(t.name)
+          ? t.name
+          : audios.find((l) => !used.has(l))
+      : isVideo(t.name)
+        ? t.name
+        : videos.find((l) => !used.has(l))
+    if (!lane || !['Audio', 'Video'].includes(t.kind || '') || (!embedded && used.has(lane)))
       return invalid('추가 트랙')
     if (!embedded) used.add(lane)
     const audio: Clip[] = []
@@ -212,7 +223,7 @@ function fromOtio(text: string, p: Project) {
       start += len
     }
     if (embedded) {
-      if ((embedded !== 'V1' && embedded !== 'V2') || lane !== 'A1') return invalid('연결 오디오')
+      if (!isVideo(embedded) || !audioTrack) return invalid('연결 오디오')
       pairs.push({ lane: embedded, audio })
     }
     for (const m of t.markers || []) markers.add(frame(m.marked_range.start_time))
@@ -235,6 +246,11 @@ function fromOtio(text: string, p: Project) {
     }
     if (map.size) return invalid('잘린 연결 오디오')
   }
+  const video = [...used].filter(isVideo).reverse(),
+    audio = [...used].filter(isAudio)
+  if (!used.has('V1')) video.push('V1')
+  if (!used.has('A1')) audio.unshift('A1')
+  p.tracks = root.metadata?.Framecut?.tracks ?? { order: [...video, ...audio], names: {} }
   p.markers = [...markers].sort((a, b) => a - b)
 }
 export function importCuts(text: string, format: Format, source: Project) {

@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { SlidersVertical, RotateCcw, Play, Pause } from 'lucide-react'
-import { buses, flat, type Strip, type MixerEdit } from './mixer.ts'
+import { layout } from './tracks.ts'
+import { flat, type Strip, type MixerEdit } from './mixer.ts'
 import type { Monitor } from './playback.ts'
 import { Icon, Modal, NumberBox, fill } from './ui.tsx'
 import type { Project } from './model.ts'
@@ -122,13 +123,13 @@ export function MixerPanel({
           <span>밸런스　L / R</span>
           <span>음소거 · 솔로</span>
         </div>
-        {buses.map((bus) => {
+        {([...layout(p).order, 'master'] as const).map((bus) => {
           const x = p.mixer?.[bus] ?? flat
           const patch = (patch: Partial<Strip>) => act({ type: 'mixer', bus, patch })
           const name = bus === 'master' ? '마스터' : bus
           return (
             <fieldset key={bus} disabled={bus !== 'master' && p.locks[bus]}>
-              <strong>{name}</strong>
+              <strong title={bus === 'master' ? name : p.tracks?.names[bus] || name}>{name}</strong>
               <Fader
                 min={-60}
                 max={12}

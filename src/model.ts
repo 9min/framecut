@@ -10,8 +10,17 @@ import { axes, keyEdit, checkMotion, type MotionEdit, type Point } from './motio
 export const FPS = 30,
   SR = 48000,
   SPF = SR / FPS
-export const lanes = ['T1', 'V2', 'V1', 'A1'] as const
-export type Lane = (typeof lanes)[number]
+import {
+  type Lane,
+  type Layout,
+  type TrackEdit,
+  changeTracks,
+  validateTracks,
+  isAudio,
+  isVideo,
+  layout,
+} from './tracks.ts'
+export { lanes, type Lane } from './tracks.ts'
 export type Asset = {
   id: string
   name: string
@@ -62,6 +71,7 @@ export type Project = {
   title: string
   assets: Asset[]
   clips: Clip[]
+  tracks?: Layout
   looks?: Look[]
   mixer?: Mixer
   locks: Partial<Record<Lane, boolean>>
@@ -189,6 +199,7 @@ export function demo(peaks: number[]): Project {
   return p
 }
 export const actions = {
+  track: '트랙 관리',
   pasteAttributes: '속성 붙여넣기',
   grade: '영상 효과',
   importLook: 'LUT 가져오기',
@@ -228,6 +239,7 @@ export const actions = {
   take: '영상 테이크 교체',
 }
 export type Action =
+  | TrackEdit
   | PasteAttributes
   | GradeEdit
   | TitleEdit
@@ -258,6 +270,7 @@ function guard(ok: unknown, message: string): asserts ok {
 }
 export function validate(p: Project) {
   guard(p.version === 1 && p.id && p.title, '프로젝트 형식을 확인하세요.')
+  const available = validateTracks(p)
   checkMixer(p.mixer)
   const lookIds = checkLooks(p)
   const assets = new Map(p.assets.map((a) => [a.id, a]))
@@ -268,7 +281,7 @@ export function validate(p: Project) {
   const last: Partial<Record<Lane, number>> = {}
   for (const c of [...p.clips].sort((a, b) => a.start - b.start)) {
     guard(
-      lanes.includes(c.lane) &&
+      available.has(c.lane) &&
         [c.start, c.len, c.offset].every((n) => Number.isSafeInteger(n) && n >= 0) &&
         c.len > 0,
       '편집 구간을 확인하세요.',
@@ -305,7 +318,7 @@ export function validate(p: Project) {
         const replacement = assets.get(c.visual.id)
         const start = c.offset + c.visual.delta
         guard(
-          c.lane !== 'A1' &&
+          !isAudio(c.lane) &&
             replacement?.kind === 'video' &&
             Number.isSafeInteger(start) &&
             start >= 0 &&
@@ -313,7 +326,7 @@ export function validate(p: Project) {
           '교체 영상의 길이를 벗어납니다.',
         )
       }
-      guard((c.lane === 'A1') === (src.kind === 'audio'), '트랙이 미디어와 맞지 않습니다.')
+      guard(isAudio(c.lane) === (src.kind === 'audio'), '트랙이 미디어와 맞지 않습니다.')
     } else guard(c.asset === '' && typeof c.text === 'string', '자막 트랙을 확인하세요.')
     guard(
       [c.gain, c.x, c.y, c.angle, c.opacity, c.scale, c.contrast, c.saturation, c.brightness, c.size].every(
@@ -375,6 +388,8 @@ export function edit(p: Project, a: Action): Project {
     q.clips[q.clips.indexOf(c)] = { ...c, ...v }
   }
   switch (a.type) {
+    case 'track':
+      return validate(changeTracks(p, a))
     case 'pasteAttributes':
       q.clips = transfer(p, a)
       break
@@ -458,7 +473,14 @@ export function edit(p: Project, a: Action): Project {
     case 'change': {
       const c = find(a.id)
       guard(!c.motion?.length || !axes.some((k) => k in a.patch), '모션 키프레임으로 값을 지정하세요.')
-      if (a.patch.lane) writable(a.patch.lane)
+      if (a.patch.lane) {
+        writable(a.patch.lane)
+        guard(
+          a.patch.lane === c.lane ||
+            (c.lane !== 'T1' && a.patch.lane !== 'T1' && isAudio(c.lane) === isAudio(a.patch.lane)),
+          '같은 종류의 트랙으로 이동하세요.',
+        )
+      }
       guard(
         !('id' in a.patch || 'asset' in a.patch || 'clock' in a.patch || 'visual' in a.patch),
         '클립 ID와 원본은 변경할 수 없습니다.',
@@ -486,7 +508,7 @@ export function edit(p: Project, a: Action): Project {
     case 'take': {
       const c = find(a.id)
       guard(
-        (c.lane === 'V1' || c.lane === 'V2') && a.a >= c.start && a.b <= stop(c) && a.b > a.a,
+        isVideo(c.lane) && a.a >= c.start && a.b <= stop(c) && a.b > a.a,
         '한 영상 클립 안에서 비교할 구간을 선택하세요.',
       )
       const offset = c.offset + a.a - c.start
@@ -576,6 +598,15 @@ export function edit(p: Project, a: Action): Project {
       break
     }
   }
+  if (
+    q.tracks &&
+    !q.tracks.order.includes('V2') &&
+    (q.clips.some((c) => c.lane === 'V2') ||
+      q.mixer?.V2 ||
+      q.locks.V2 !== undefined ||
+      q.muted.V2 !== undefined)
+  )
+    q.tracks = { ...q.tracks, order: ['V2', ...q.tracks.order] }
   normalizeExits(q)
   validate(q)
   if (preservesPlayback(p, q, a)) {
@@ -594,7 +625,11 @@ export function fitAspect(ratio: Project['ratio'], size = 1080): [number, number
   return ratio === '16:9' ? [wide, size] : ratio === '9:16' ? [size, wide] : [size, size]
 }
 export function selectVideo(p: Project, f: number) {
-  return p.clips.find((c) => at(c, f) && !p.locks[c.lane] && (c.lane === 'V1' || c.lane === 'V2'))
+  for (const lane of layout(p).order) {
+    if (!isVideo(lane) || p.locks[lane] || p.muted[lane]) continue
+    const found = p.clips.find((c) => c.lane === lane && !c.disabled && at(c, f))
+    if (found) return found
+  }
 }
 
 export function rippleTrim(p: Project, selected: Clip | undefined, head: number, side: 'left' | 'right') {

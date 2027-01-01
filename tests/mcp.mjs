@@ -56,6 +56,19 @@ try {
   assert.ok(analysis.framesAfter < 600)
   assert.equal(analysis.operations[0].type, 'ripple')
   assert.equal((await invoke('editor_context')).frames, 600)
+  const rows = await invoke('edit_preview', {
+    ...scope,
+    operations: [
+      { type: 'track', lane: 'V3', action: 'add', name: '오버레이' },
+      { type: 'change', id: ctx.clips[0].id, patch: { lane: 'V3' } },
+      { type: 'track', lane: 'A2', action: 'add' },
+      { type: 'mixer', bus: 'A2', patch: { gain: -6 } },
+    ],
+  })
+  assert.equal(rows.result.tracks.names.V3, '오버레이')
+  assert.equal(rows.result.clips[0].lane, 'V3')
+  assert.equal(rows.result.mixer.A2.gain, -6)
+  assert.deepEqual((await invoke('editor_context')).tracks.order, ['V1', 'A1'])
   const batch = await invoke('edit_preview', {
     ...scope,
     operations: [
@@ -107,6 +120,7 @@ try {
   assert.equal(afterSource.revision, revision)
   for (const [name, label] of [
     ['mixer', '믹서 재생'],
+    ['tracks', '영상 트랙 추가'],
     ['exchange', 'OTIO 컷 목록 저장'],
   ]) {
     await command({ type: 'open_panel', name })

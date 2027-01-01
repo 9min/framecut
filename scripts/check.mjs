@@ -21,6 +21,7 @@ const jobs = group.length
       'captions',
       'gestures',
       'group',
+      'tracks',
       'attributes',
       'source',
       'retime',

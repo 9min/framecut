@@ -1,3 +1,4 @@
+import { isAudio, isVideo, layout } from './tracks.ts'
 import { ColorPipeline, clipShape } from './color-pipeline.ts'
 import { titlePaint } from './titles.ts'
 import { activeBus, channelGains } from './mixer.ts'
@@ -280,10 +281,10 @@ export async function* frames(
     }
   }
   const video = p.clips
-    .filter((c) => !c.disabled && c.lane !== 'A1' && !p.muted[c.lane] && stop(c) > first && c.start < end)
+    .filter((c) => !c.disabled && !isAudio(c.lane) && !p.muted[c.lane] && stop(c) > first && c.start < end)
     .sort((a, b) => a.start - b.start)
   let cursor = 0
-  const order = ['V1', 'V2', 'T1']
+  const order = [...layout(p).order.filter(isVideo).reverse(), 'T1']
   const visible = new Map<string, Clip>()
   const byId = new Map(p.assets.map((a) => [a.id, a]))
   async function sample(c: Clip, i: number, handle?: Clip): Promise<Layer> {

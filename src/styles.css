@@ -899,7 +899,7 @@ input[type='range']::-moz-range-thumb {
   background: #493863;
   color: #e0c8ff;
 }
-.A1 .clip {
+.sound-lane .clip {
   background: #233e62;
   color: #c5defe;
 }
@@ -3073,4 +3073,129 @@ dialog:has(.speech) {
 }
 .attr-paste button {
   height: 39px;
+}
+
+.ruler-row {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  background: #151619;
+}
+.clip-track {
+  max-width: 65px;
+  padding: 4px 1px;
+  background: #2c3037;
+  color: #d8e5ef;
+  border: 1px solid #40434d;
+  border-radius: 5px;
+  font-size: 11px;
+}
+.track-label b {
+  min-width: 0;
+}
+.track-label b small {
+  display: block;
+  font-size: 10px;
+  color: #aab2bd;
+  letter-spacing: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lane.drag-target .lane-area {
+  background-color: #55f8c709;
+}
+.drop-outline {
+  position: absolute;
+  inset-block: 4px;
+  border: 1px dashed var(--mint);
+  border-radius: 5px;
+  background: #72f5c327;
+  z-index: 3;
+}
+dialog:has(.track-panel) {
+  width: min(534px, 95vw);
+}
+.track-panel section {
+  padding: 8px 0 14px;
+}
+.track-panel p {
+  margin-bottom: 8px;
+}
+.track-kind,
+.track-entry,
+.source-target {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.track-kind {
+  margin-bottom: 6px;
+}
+.track-kind .secondary,
+.source-target select {
+  margin-left: auto;
+}
+.track-panel small,
+.source-target {
+  font-size: 12px;
+  color: #aab0ba;
+  line-height: 1.55;
+}
+.track-entry {
+  gap: 4px;
+  padding: 5px 0;
+  border-top: 1px solid #34363d;
+}
+.track-entry input {
+  flex: 1;
+  min-width: 0;
+  background: #17191d;
+  border: 1px solid #34373f;
+  border-radius: 6px;
+  color: inherit;
+  padding: 7px 9px;
+}
+.track-entry input:focus {
+  outline: 1px solid var(--mint);
+}
+.track-entry b {
+  font:
+    600 12px ui-monospace,
+    monospace;
+  width: 32px;
+  text-align: center;
+  background: #273952;
+  color: #b6d4ff;
+  padding: 5px 0;
+  border-radius: 4px;
+}
+.track-entry.audio b {
+  background: #203e39;
+  color: var(--mint);
+}
+.track-entry small {
+  width: 50px;
+  text-align: center;
+}
+.source-target {
+  padding: 9px 0 2px;
+}
+.source-target select {
+  padding: 5px 14px;
+  border-radius: 6px;
+  background: #2f3239;
+  color: white;
+  border: 1px solid #484c55;
+}
+@media (max-width: 520px) {
+  .track-entry small {
+    display: none;
+  }
+  .track-entry .icon {
+    width: 26px;
+  }
+  .track-label b small {
+    display: none;
+  }
 }

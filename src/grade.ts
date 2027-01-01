@@ -1,3 +1,4 @@
+import { isVideo } from './tracks.ts'
 import type { Project, Clip } from './model.ts'
 
 export type Look = { id: string; name: string; size: number; rgb: string }
@@ -69,7 +70,7 @@ export function checkGrade(c: Clip, ids: Set<string>) {
   const valid = (x: number) => Number.isFinite(x) && x >= 0 && x <= 100
   if (
     !g ||
-    !['V1', 'V2'].includes(c.lane) ||
+    !isVideo(c.lane) ||
     typeof g !== 'object' ||
     (g.look !== undefined && !ids.has(g.look)) ||
     (g.amount !== undefined && !valid(g.amount)) ||

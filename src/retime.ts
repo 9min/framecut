@@ -1,3 +1,4 @@
+import { isAudio as isAudioTrack } from './tracks.ts'
 import { pose, type Point } from './motion.ts'
 import type { Clip, Project, Range } from './model.ts'
 
@@ -45,7 +46,7 @@ export function checkClock(c: Clip, frames: number) {
     r.lo >= frames ||
     typeof r.reverse !== 'boolean' ||
     (r.from === 0
-      ? r.to !== 0 || r.hi !== r.lo || r.reverse || c.lane === 'A1'
+      ? r.to !== 0 || r.hi !== r.lo || r.reverse || isAudioTrack(c.lane)
       : !valid(r.from) ||
         !valid(r.to) ||
         r.hi <= r.lo ||

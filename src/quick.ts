@@ -1,3 +1,5 @@
+import { isAudio as isAudioTrack } from './tracks.ts'
+import { nextLane, type Channel } from './tracks.ts'
 import { themes } from './titles.ts'
 import { rippleTrim } from './model.ts'
 import { type Op, plan } from './commands.ts'
@@ -87,12 +89,35 @@ export function parseCommands(
       /^(?:크로스\s*)?(디졸브|검정 딥|흰색 딥|와이프)(?:\s*([\d.]+)\s*(초|프레임))?$/,
     )
     const bus = s.match(
-      /^(V1|V2|A1|마스터)\s*(게인|밸런스|솔로|음소거)\s*([+-]?[\d.]+|켜기|끄기)\s*(?:dB)?$/i,
+      /^([VA][1-8]|마스터)\s*(게인|밸런스|솔로|음소거)\s*([+-]?[\d.]+|켜기|끄기)\s*(?:dB)?$/i,
     )
     const theme = s.match(/^(모든\s*)?자막\s*스타일\s*(기본|인터뷰|강조|필름|라벨|기록)$/)
     const custom = s.match(/^LUT\s+(.+?)(?:\s+(\d+)\s*%)?$/i)
     const effects = s.match(/^([1-9]\d*)번\s*영상\s*(모션|색상|효과|음향)\s*붙여넣기$/)
-    if (effects) {
+    const addTrack = s.match(/^(영상|오디오|음향)\s*트랙\s*추가(?:\s+(.+))?$/)
+    const opTrack = s.match(/^([AV][1-8])\s*(?:트랙\s*)?(위로|아래로|삭제|이름\s+(.+))$/i)
+    const toLane = s.match(/^(?:선택한?\s*클립\s*)?([AV][1-8])(?:으)?로\s*이동$/i)
+    if (addTrack) {
+      const lane = nextLane(q, addTrack[1] === '영상' ? 'video' : 'audio')
+      if (!lane) throw Error('종류별로 트랙을 여덟 개까지 만들 수 있습니다.')
+      op = { type: 'track', lane, action: 'add', name: addTrack[2] }
+    } else if (opTrack) {
+      op = {
+        type: 'track',
+        lane: opTrack[1].toUpperCase() as Channel,
+        action: opTrack[3]
+          ? 'rename'
+          : opTrack[2] === '위로'
+            ? 'up'
+            : opTrack[2] === '아래로'
+              ? 'down'
+              : 'remove',
+        name: opTrack[3],
+      }
+    } else if (toLane) {
+      if (!selected || ids.length !== 1) throw Error('이동할 클립 하나를 선택하세요.')
+      op = { type: 'change', id: selected.id, patch: { lane: toLane[1].toUpperCase() as Channel } }
+    } else if (effects) {
       const source = q.clips.filter((c) => c.lane === 'V1').sort((a, b) => a.start - b.start)[
         Number(effects[1]) - 1
       ]
@@ -141,7 +166,7 @@ export function parseCommands(
       const field = fields[bus[2]]
       op = {
         type: 'mixer',
-        bus: bus[1] === '마스터' ? 'master' : (bus[1].toUpperCase() as 'A1' | 'V1' | 'V2'),
+        bus: bus[1] === '마스터' ? 'master' : (bus[1].toUpperCase() as Channel),
         patch: { [field]: /켜기|끄기/.test(bus[3]) ? bus[3] === '켜기' : Number(bus[3]) },
       }
     } else if (transition || s === '전환 해제') {
@@ -225,7 +250,7 @@ export function parseCommands(
       )[property[2]]
       if (key === 'gain' && !q.assets.find((x) => x.id === c.asset)?.hasSound)
         throw Error('소리가 있는 클립을 선택하세요.')
-      if (key !== 'gain' && c.lane === 'A1') throw Error('영상 클립을 선택하세요.')
+      if (key !== 'gain' && isAudioTrack(c.lane)) throw Error('영상 클립을 선택하세요.')
       op =
         c.motion?.length && ['scale', 'angle', 'opacity'].includes(key)
           ? { type: 'keyframe', id: c.id, frame: head, patch: { [key]: Number(property[3]) } }
