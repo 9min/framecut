@@ -428,13 +428,19 @@ try {
   await btn('줄바꿈 적용').waitFor()
   await dismiss()
   assert.equal((await invoke('editor_context')).revision, again.revision)
+  for (const control of [
+    { type: 'prepare_export', format: 'mp4', size: 1080, useRange: false, fps: 90 },
+    { type: 'prepare_export', format: 'wav', size: 1080, useRange: false, fps: 60 },
+  ])
+    await invoke('editor_transport', { projectId, revision: again.revision, control }, true)
   const bundle = await invoke('editor_transport', {
     projectId,
     revision: again.revision,
-    control: { type: 'prepare_export', size: 1080, useRange: false, editions: ['T1', 'clean'] },
+    control: { type: 'prepare_export', size: 1080, fps: 60, useRange: false, editions: ['T1', 'clean'] },
   })
   assert.equal(bundle.awaitingSave, true)
   await btn('ZIP으로 저장 · 영상 2개').waitFor()
+  assert.equal(await page.getByLabel('출력 프레임 속도').inputValue(), '60')
   assert.ok(await page.getByLabel('T1 출력').isChecked())
   assert.ok(await page.getByLabel('현재 자막 제외 · MP4').isChecked())
   await dismiss()

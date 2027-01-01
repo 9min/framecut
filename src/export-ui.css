@@ -1,3 +1,24 @@
+.check-export {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  padding: 12px 0 0;
+  cursor: pointer;
+  color: #e3e5eb;
+}
+.check-export input {
+  accent-color: var(--mint);
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+.check-export small {
+  margin-left: auto;
+  color: #aeb5c2;
+}
+
 .edition-list {
   margin: 16px 0 0;
   padding: 10px 12px;
@@ -92,4 +113,12 @@ dialog:has(.edition-list) {
   .save-actions button.wide {
     margin-top: 9px;
   }
+}
+
+.frame-rate-note {
+  font-size: 12px;
+  line-height: 1.55;
+  word-break: keep-all;
+  color: #aeb7c7;
+  margin: 10px 0 0;
 }

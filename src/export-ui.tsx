@@ -9,7 +9,14 @@ import { mediaIds } from './sequences.ts'
 import { layout } from './tracks.ts'
 import { type Format, formats } from './delivery.ts'
 import { download } from './archive.ts'
-import { editions, checkBundleSize, videoSize, type Edition } from './language-delivery.ts'
+import {
+  editions,
+  checkBundleSize,
+  videoSize,
+  videoBitrate,
+  type FrameRate,
+  type Edition,
+} from './language-delivery.ts'
 import './export-ui.css'
 
 type Props = {
@@ -41,6 +48,8 @@ export function ExportDialog({
 }: Props) {
   const [regionOnly, setRegionOnly] = useState(!!initial?.useRange)
   const [format, setFormat] = useState<Format>(initial?.format ?? 'mp4')
+  const [rate, setRate] = useState<FrameRate>(initial?.fps ?? 30)
+  const fps = format === 'mp4' ? rate : 30
   const [review, setReview] = useState(!!initial?.checkAudio)
   const [progress, update] = useState<number>()
   const [lane, setLane] = useState<Edition>()
@@ -65,11 +74,12 @@ export function ExportDialog({
   const exportName =
     project.title +
     (span ? '_' + span.a + (format === 'png' ? '' : '-' + span.b) : '') +
+    (fps === 60 ? '_60fps' : '') +
     (batch ? '_자막별' : '') +
     '.' +
     extension
   const exportFrames = b - a
-  const estimate = videoSize(exportFrames, size)
+  const estimate = videoSize(exportFrames, size, fps)
   const empty = batch && !selected.length
   function message(e: unknown) {
     setToast(e instanceof Error ? e.message : String(e))
@@ -175,6 +185,7 @@ export function ExportDialog({
         p: project,
         files,
         size,
+        fps,
         handle,
         span,
         format,
@@ -243,6 +254,23 @@ export function ExportDialog({
             </select>
           </label>
         )}
+        {format === 'mp4' && (
+          <label>
+            프레임 속도
+            <select
+              aria-label="출력 프레임 속도"
+              value={rate}
+              disabled={progress !== undefined}
+              onChange={(e) => {
+                setRate(Number(e.target.value) as FrameRate)
+                setToast('')
+              }}
+            >
+              <option value="30">30 fps · 기본</option>
+              <option value="60">60 fps</option>
+            </select>
+          </label>
+        )}
         {format === 'mp4' && (available.length > 0 || batch) && (
           <label>
             자막
@@ -266,7 +294,13 @@ export function ExportDialog({
           </div>
         ) : (
           <div>
-            재생 시간<span>{tc(exportFrames)} · 30 fps</span>
+            재생 시간
+            <span>
+              {tc(exportFrames).slice(0, 8) +
+                '.' +
+                String(Math.round(((exportFrames % 30) * 1000) / 30)).padStart(3, '0')}
+              {format === 'mp4' ? ' · ' + ((exportFrames * fps) / 30).toLocaleString('ko-KR') + '프레임' : ''}
+            </span>
           </div>
         )}
         {format === 'wav' ? (
@@ -282,7 +316,7 @@ export function ExportDialog({
           format === 'mp4' && (
             <>
               <div>
-                비디오<span>MP4 · H.264 · {size === 2160 ? '40' : size === 1080 ? '12' : '6'} Mbps</span>
+                비디오<span>MP4 · H.264 · {videoBitrate(size, fps) / 1e6} Mbps</span>
               </div>
               <div>
                 예상 용량
@@ -296,6 +330,12 @@ export function ExportDialog({
           )
         )}
       </div>
+      {fps === 60 && (
+        <p className="frame-rate-note">
+          편집은 30 fps 기준입니다. 60 fps로 출력해도 원본의 프레임 속도가 낮으면 같은 화면이 반복될 수
+          있습니다.
+        </p>
+      )}
       {batch && (
         <fieldset className="edition-list" disabled={progress !== undefined}>
           <legend>선택한 언어마다 MP4 · SRT · VTT</legend>

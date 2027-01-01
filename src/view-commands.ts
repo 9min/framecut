@@ -66,6 +66,18 @@ export function viewRequest(text: string): Transport | undefined {
       lane: review[1]?.toUpperCase() as import('./tracks.ts').TextLane | undefined,
       show: true,
     }
+  const movie = line.match(
+    /^(구간)?(?:(언어|자막트랙)별)?(30|60)(?:fps|프레임)(?:MP4)?(?:일괄)?내보내기(?:준비)?$/i,
+  )
+  if (movie)
+    return {
+      type: 'prepare_export',
+      size: 1080,
+      format: 'mp4',
+      useRange: !!movie[1],
+      fps: Number(movie[3]) as 30 | 60,
+      ...(movie[2] ? { editions: 'all' as const } : {}),
+    }
   const out = line.match(/^(구간)?(MP4|WAV|PNG)내보내기(?:준비)?$/i)
   if (out)
     return {
@@ -146,6 +158,7 @@ export function describeView(c: Transport, p: Project, head: number): string {
         '저장 창 열기',
         (c.format ?? 'mp4').toUpperCase(),
         c.format === 'wav' ? '오디오' : c.size + 'p',
+        ...(c.fps ? [c.fps + ' fps'] : []),
         c.useRange ? '선택 구간' : '전체',
         ...(c.editions
           ? [

@@ -1,4 +1,4 @@
-import type { Edition } from './language-delivery.ts'
+import { videoBitrate, type FrameRate, type Edition } from './language-delivery.ts'
 import {
   Output,
   StreamTarget,
@@ -26,6 +26,7 @@ self.onmessage = async ({
     p: Project
     files: Sources
     size: number
+    fps?: FrameRate
     handle?: FileSystemFileHandle
     span?: Range
   }
@@ -44,6 +45,8 @@ self.onmessage = async ({
       return
     }
 
+    const fps = data.fps ?? 30
+    if (fps !== 30 && fps !== 60) throw Error('지원하지 않는 출력 프레임 속도입니다.')
     const span = { a, b }
     const variants = data.editions
     if (variants) {
@@ -57,10 +60,11 @@ self.onmessage = async ({
           const progress = (fraction: number) =>
             self.postMessage({ progress: (i + fraction) / variants.length, lane })
           progress(0)
-          const { buffer } = await mp4(project, bank, size, span, progress)
+          const { buffer } = await mp4(project, bank, size, span, fps, progress)
           return buffer!
         },
         handle,
+        fps,
       )
       self.postMessage(result)
       return
@@ -70,6 +74,7 @@ self.onmessage = async ({
       bank,
       size,
       span,
+      fps,
       (progress) => self.postMessage({ progress }),
       handle,
       meter,
@@ -88,20 +93,29 @@ async function mp4(
   bank: Bank,
   size: number,
   { a, b }: Range,
+  fps: FrameRate,
   progress: (n: number) => void,
   handle?: FileSystemFileHandle,
   meter?: LoudnessMeter,
 ) {
   const [width, height] = fitAspect(p.ratio, size)
-  const count = b - a,
+  const samplesPerTick = fps / FPS
+  const count = (b - a) * samplesPerTick,
     plan = audioPlan(p, a, b),
     hasAudio = plan.count > 0
-  const bitrate = size >= 2160 ? 40000000 : size >= 1080 ? 12000000 : 6000000
-  if (
-    !(await canEncodeVideo('avc', { width, height, bitrate })) ||
-    (hasAudio && !(await canEncodeAudio('aac', { numberOfChannels: 2, sampleRate: SR, bitrate: 192000 })))
-  )
-    throw Error('H.264 또는 AAC 인코더가 없습니다. 최신 Chrome에서 다시 시도하세요.')
+  const bitrate = videoBitrate(size, fps)
+  if (!(await canEncodeVideo('avc', { width, height, bitrate, frameRate: fps })))
+    throw Error(
+      '이 브라우저는 ' +
+        width +
+        ' × ' +
+        height +
+        ' · ' +
+        fps +
+        ' fps H.264 출력을 지원하지 않습니다. 해상도나 프레임 속도를 낮춰 보세요.',
+    )
+  if (hasAudio && !(await canEncodeAudio('aac', { numberOfChannels: 2, sampleRate: SR, bitrate: 192000 })))
+    throw Error('이 브라우저에서 AAC 오디오를 인코딩할 수 없습니다.')
   const target = handle
     ? new StreamTarget(await handle.createWritable(), { chunked: true, chunkSize: 4194304 })
     : new BufferTarget()
@@ -112,26 +126,26 @@ async function mp4(
   const canvas = new OffscreenCanvas(width, height)
   const ctx = canvas.getContext('2d', { alpha: false })!
   const video = new CanvasSource(canvas, { codec: 'avc', bitrate, keyFrameInterval: 2 })
-  out.addVideoTrack(video, { frameRate: FPS })
+  out.addVideoTrack(video, { frameRate: fps })
   const audio = hasAudio ? new AudioSampleSource({ codec: 'aac', bitrate: 192000 }) : null
   if (audio) out.addAudioTrack(audio)
   await out.start()
   const sound = mix(p, bank, a, b, plan)
   try {
-    for await (const frame of frames(p, bank, a, b)) {
-      const outputFrame = frame.index - a
+    for await (const frame of frames(p, bank, a, b, false, fps === 60 ? 0.5 : 1)) {
+      const outputFrame = (frame.index - a) * samplesPerTick
       try {
         frame.draw(ctx)
       } finally {
         frame.close()
       }
-      await video.add(outputFrame / FPS, 1 / FPS)
-      if (audio && outputFrame % 6 === 0) {
+      await video.add(outputFrame / fps, 1 / fps)
+      if (audio && outputFrame % (6 * samplesPerTick) === 0) {
         const chunk = (await sound.next()).value
         if (!chunk) throw Error('오디오 구간이 비어 있습니다.')
         meter?.push(chunk.samples)
         const sample = new AudioSample({
-          timestamp: outputFrame / FPS,
+          timestamp: outputFrame / fps,
           format: 'f32',
           data: chunk.samples,
           sampleRate: SR,
@@ -143,7 +157,7 @@ async function mp4(
           sample.close()
         }
       }
-      if (outputFrame % 5 === 0) progress((outputFrame + 1) / count)
+      if (outputFrame % (5 * samplesPerTick) === 0) progress((outputFrame + 1) / count)
     }
   } finally {
     await sound.return()

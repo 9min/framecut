@@ -963,6 +963,8 @@ function App({ s }: { s: Session }) {
         return { awaitingSelection: true }
       case 'prepare_export':
         if (!total || (control.useRange && !region)) throw Error('내보내기 구간을 먼저 설정하세요.')
+        if (control.fps !== undefined && control.format && control.format !== 'mp4')
+          throw Error('프레임 속도는 MP4에서만 설정하세요.')
         if (control.format === 'png' && control.useRange)
           throw Error('PNG는 현재 프레임만 저장할 수 있습니다.')
         if (control.format === 'png' && control.checkAudio)

@@ -35,10 +35,10 @@ export function sourceTime(c: Clip, position: number) {
   const span = (r.hi - r.lo) * x
   return r.reverse ? r.hi - span : r.lo + span
 }
-export function pictureTime(c: Clip, position: number) {
+export function pictureTime(c: Clip, position: number, step = 1) {
   if (c.visual) return position + c.visual.delta
   const s = sourceTime(c, position)
-  return c.clock?.reverse ? Math.max(c.clock.lo, Math.ceil(s - 1e-8) - 1) : s
+  return c.clock?.reverse ? Math.max(c.clock.lo, (Math.ceil(s / step - 1e-8) - 1) * step) : s
 }
 const valid = (n: number) => Number.isInteger(n) && n >= 25 && n <= 400
 export function checkClock(c: Clip, frames: number) {

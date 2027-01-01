@@ -8,6 +8,7 @@ import {
   videoSize,
   zipLimit,
   type Edition,
+  type FrameRate,
 } from './language-delivery.ts'
 
 // Already compressed MP4 files go directly into the archive. Do not run one encoder per track in parallel.
@@ -18,9 +19,10 @@ export async function languageZip(
   tracks: Edition[],
   encode: (project: Project, lane: Edition, index: number) => Promise<ArrayBuffer>,
   handle?: FileSystemFileHandle,
+  fps: FrameRate = 30,
 ) {
   checkEditions(p, span, tracks)
-  checkBundleSize(videoSize(span.b - span.a, size), tracks.length, !!handle)
+  checkBundleSize(videoSize(span.b - span.a, size, fps), tracks.length, !!handle)
   const plans = tracks.map((lane) => edition(p, span, lane))
   const parts: Blob[] = []
   const target = await handle?.createWritable()

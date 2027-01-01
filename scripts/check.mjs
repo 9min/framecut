@@ -46,6 +46,7 @@ const jobs = group.length
       'patch',
       'match',
       'retime',
+      'rate-export',
       'pitch',
       'audio-plan',
       'loudness',

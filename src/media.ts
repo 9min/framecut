@@ -160,12 +160,12 @@ function paint(ctx: Context, c: Clip, bank: Bank, p: Project, sample?: Drawable 
   }
   ctx.restore()
 }
-function* stamps(c: Clip, first: number, end: number, origin: number, limit?: number) {
-  for (let f = first; f < Math.min(stop(c), end); f++) {
+function* stamps(c: Clip, first: number, end: number, origin: number, step: number, limit?: number) {
+  for (let f = first; f < Math.min(stop(c), end); f += step) {
     let pos = c.offset + f - c.start
-    if (limit !== undefined && c.clock && !c.visual) pos = clamp(pos, 0, c.clock.duration - 1)
-    const source = pictureTime(c, pos)
-    yield origin + (limit === undefined ? source : clamp(source, 0, limit - 1)) / FPS + 0.00001
+    if (limit !== undefined && c.clock && !c.visual) pos = clamp(pos, 0, c.clock.duration - step)
+    const source = pictureTime(c, pos, step)
+    yield origin + (limit === undefined ? source : clamp(source, 0, limit - step)) / FPS + 0.00001
   }
 }
 type VS = AsyncGenerator<VideoSample | null, void, unknown>
@@ -176,11 +176,14 @@ async function* reverseFrames(
   end: number,
   origin: number,
   asset: Asset,
+  step: number,
   limit?: number,
 ): VS {
   const batch = clamp(Math.floor(24_000_000 / (asset.width * asset.height)), 2, 16)
-  for (let start = first; start < Math.min(stop(c), end); start += batch) {
-    const times = Array.from(stamps(c, start, Math.min(end, start + batch), origin, limit)).reverse()
+  for (let start = first; start < Math.min(stop(c), end); start += batch * step) {
+    const times = Array.from(
+      stamps(c, start, Math.min(end, start + batch * step), origin, step, limit),
+    ).reverse()
     const chunk: (VideoSample | null)[] = []
     try {
       for await (const s of sink.samplesAtTimestamps(times)) chunk.push(s)
@@ -207,6 +210,9 @@ export async function* frames(
   first: number,
   end = duration(p),
   transparent = false,
+  // The edit clock stays at 30 fps. A 60p export also samples halfway
+  // between ticks, including inside nested timelines and transitions.
+  step: 1 | 0.5 = 1,
 ): AsyncGenerator<Frame> {
   type Child = { source: AsyncGenerator<Frame, void>; buffer?: OffscreenCanvas }
   const children = new Map<Clip, Child>()
@@ -220,13 +226,15 @@ export async function* frames(
     if (!reader) {
       const seq = p.sequences?.find((s) => s.id === c.sequence)
       if (!seq) throw Error('중첩 시퀀스를 찾지 못했습니다.')
-      reader = { source: frames(childProject(p, seq), bank, i + shift, Math.min(end, stop(c)) + shift, true) }
+      reader = {
+        source: frames(childProject(p, seq), bank, i + shift, Math.min(end, stop(c)) + shift, true, step),
+      }
       children.set(c, reader)
     }
-    const step = await reader.source.next()
-    if (step.done) throw Error('중첩 시퀀스의 프레임이 부족합니다.')
-    l.nested = { reader, frame: step.value }
-    if (i + 1 === stop(c)) {
+    const item = await reader.source.next()
+    if (item.done) throw Error('중첩 시퀀스의 프레임이 부족합니다.')
+    l.nested = { reader, frame: item.value }
+    if (i + step === stop(c)) {
       children.delete(c)
       await reader.source.return()
     }
@@ -267,11 +275,11 @@ export async function* frames(
         close: () => {},
       }
     }
-    paint(ctx, c.motion?.length ? { ...c, ...pose(c, f) } : c, bank, p, l.sample)
+    paint(ctx, c.motion?.length ? { ...c, ...pose(c, f, step) } : c, bank, p, l.sample)
   }
   function transition(ctx: Context, s: Seam, base: Layer, extra: Layer | undefined, f: number) {
     const { width: w, height: h } = ctx.canvas
-    const t = (f - s.start + 0.5) / (s.end - s.start)
+    const t = (f - s.start + step / 2) / (s.end - s.start)
     if (!extra) {
       draw(ctx, base, f)
       ctx.save()
@@ -283,7 +291,7 @@ export async function* frames(
     }
     const a = f < s.cut ? base : extra,
       b = f < s.cut ? extra : base
-    const fa = Math.min(f, s.cut - 1),
+    const fa = Math.min(f, s.cut - step),
       fb = Math.max(f, s.cut)
     if (s.kind === 'dissolve') {
       if (!buffer || buffer.width !== w || buffer.height !== h) buffer = new OffscreenCanvas(w, h)
@@ -334,13 +342,13 @@ export async function* frames(
       const limit = handle ? asset.frames : undefined
       read =
         c.clock?.reverse && !c.visual
-          ? reverseFrames(src.video!, c, i, end, src.origin, asset, limit)
-          : src.video!.samplesAtTimestamps(stamps(c, i, end, src.origin, limit))
+          ? reverseFrames(src.video!, c, i, end, src.origin, asset, step, limit)
+          : src.video!.samplesAtTimestamps(stamps(c, i, end, src.origin, step, limit))
       readers.set(c, read)
     }
     const value = (await read.next()).value
     if (!value) throw Error('프레임을 읽을 수 없습니다 · ' + asset.name + ' / ' + i)
-    if (i === stop(c) - 1) {
+    if (i === stop(c) - step) {
       readers.delete(c)
       try {
         await read.return()
@@ -352,7 +360,7 @@ export async function* frames(
     layer.sample = value
   }
   try {
-    for (let i = first; i < end; i++) {
+    for (let i = first; i < end; i += step) {
       const layers: (Layer & { seam?: Seam; extra?: Layer })[] = []
       const close = () =>
         layers.forEach((l) => {

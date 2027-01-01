@@ -33,8 +33,8 @@ export function checkMotion(c: Clip) {
 }
 
 // Keyframes follow source time. A cut or ripple keeps the interpolation on both sides intact.
-export function pose(c: Clip, timeline: number): Point {
-  const f = Math.max(c.offset, Math.min(c.offset + c.len - 1, timeline - c.start + c.offset))
+export function pose(c: Clip, timeline: number, step = 1): Point {
+  const f = Math.max(c.offset, Math.min(c.offset + c.len - step, timeline - c.start + c.offset))
   const keys = c.motion
   if (!keys?.length)
     return { frame: f, x: c.x, y: c.y, scale: c.scale, angle: c.angle, opacity: c.opacity, curve: 'smooth' }
