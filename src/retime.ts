@@ -14,6 +14,8 @@ export type Clock = {
   to: number
   // Distinguish editorial speed ramps from exact recorder and camera clocks.
   manualRate?: true
+  // Keep the master’s frame choices when resolving a calibrated video angle.
+  snapFrames?: true
   reverse: boolean
   preservePitch?: boolean
 }
@@ -59,6 +61,14 @@ export function sourceTime(c: Clip, position: number) {
 export const sampleMargin = 1e-6
 export function pictureTime(c: Clip, position: number, step = 1) {
   if (c.visual) return cameraFrame(c.visual, position)
+  if (c.clock?.snapFrames) {
+    // The continuous clock is also used for sample-accurate audio. Resolve
+    // ties towards the next video frame, then interpolate for fractional fps.
+    const n = Math.floor(position)
+    const at = (t: number) => Math.round(sourceTime(c, t) + 1e-8)
+    const left = at(n)
+    return n === position ? left : left + (at(n + 1) - left) * (position - n)
+  }
   const s = sourceTime(c, position)
   if (!c.clock?.reverse) return s
   // At a reverse cut use the frame immediately before the mapped source
@@ -83,7 +93,9 @@ export function speedForFrames(c: Clip, frames: number) {
 // Permit them only on a uniform clock that matches the source bounds exactly.
 function calibrated(c: Clip, r: Clock) {
   return (
-    (isAudioTrack(c.lane) || (isVideo(c.lane) && Number.isSafeInteger(r.lo) && Number.isSafeInteger(r.hi))) &&
+    (isAudioTrack(c.lane) ||
+      (isVideo(c.lane) &&
+        (r.snapFrames === true || (Number.isSafeInteger(r.lo) && Number.isSafeInteger(r.hi))))) &&
     Number.isFinite(r.from) &&
     !r.reverse &&
     r.from === r.to &&
@@ -106,6 +118,12 @@ export function checkClock(c: Clip, frames: number) {
     r.hi > frames ||
     r.lo >= frames ||
     typeof r.reverse !== 'boolean' ||
+    (r.snapFrames !== undefined &&
+      (r.snapFrames !== true ||
+        !calibrated(c, r) ||
+        !!c.visual ||
+        !!c.rig ||
+        Math.round(sourceTime(c, r.duration - 1) + 1e-8) >= frames)) ||
     (r.manualRate !== undefined && (r.manualRate !== true || r.from === 0)) ||
     (!r.manualRate && (!Number.isInteger(r.from) || !Number.isInteger(r.to)) && !calibrated(c, r)) ||
     (r.preservePitch !== undefined && (r.from === 0 || typeof r.preservePitch !== 'boolean')) ||

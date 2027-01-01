@@ -155,6 +155,9 @@ export function SpeedFields({
             >
               속도 적용
             </button>
+            {c.clock?.snapFrames && (
+              <small>두 지점 싱크 보정 중입니다. 속도와 방향을 바꾸면 새 배속으로 대체합니다.</small>
+            )}
             {sound && (
               <small>
                 {pitch

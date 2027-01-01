@@ -1,4 +1,5 @@
-import { ToneUI, VolumeUI, GradeUI, TransitionUI, SpeedUI } from './inspector-tools.tsx'
+import type { FlattenCamera } from './flatten-camera.ts'
+import { FlattenUI, ToneUI, VolumeUI, GradeUI, TransitionUI, SpeedUI } from './inspector-tools.tsx'
 import { isAudio as isAudioTrack, layout, isText as captionLane, textRows, type Lane } from './tracks.ts'
 import { AudioPairPanel } from './pair-ui.tsx'
 import type { DetachEdit, PairEdit } from './audio-edits.ts'
@@ -56,6 +57,7 @@ type Props = {
       | MotionEdit
       | VolumeEdit
       | FadeEdit
+      | FlattenCamera
       | DetachEdit
       | PairEdit
       | SpeedEdit
@@ -335,6 +337,7 @@ export function Inspector({
               멀티캠 오디오<kbd>⇧ U</kbd>
             </button>
           )}
+          {c.rig && <FlattenUI key={'flatten:' + c.id} p={p} item={c} apply={dispatch} />}
           {c.adjustment && (
             <section className="layer-control">
               <small>아래 영상 트랙에만 적용 · 자막 제외</small>

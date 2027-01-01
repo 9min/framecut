@@ -1,7 +1,7 @@
 import type { ComponentProps, ComponentType } from 'react'
 import './tone.css'
 import { hasTone } from './tone.ts'
-import { SlidersHorizontal, ChevronDown, Frame, Gauge, Palette, Blend } from 'lucide-react'
+import { UnfoldHorizontal, SlidersHorizontal, ChevronDown, Frame, Gauge, Palette, Blend } from 'lucide-react'
 import { rateLabel } from './retime.ts'
 import { tc } from './model.ts'
 import { transitionNames } from './transitions.ts'
@@ -23,6 +23,24 @@ function fields<P extends object>(load: () => Promise<ComponentType<P>>) {
       )
     return status === 'slow' ? <p role="status">속성을 불러오고 있습니다.</p> : null
   })
+}
+
+const FlattenFields = fields(() => import('./flatten-ui.tsx').then((m) => m.FlattenFields))
+export function FlattenUI(props: ComponentProps<typeof FlattenFields>) {
+  return (
+    <InspectorSection
+      className="edit-tool flatten-cameras"
+      heading={
+        <>
+          <UnfoldHorizontal size={15} />
+          일반 컷으로 변환<span>멀티캠</span>
+          <ChevronDown size={14} />
+        </>
+      }
+    >
+      {() => <FlattenFields {...props} />}
+    </InspectorSection>
+  )
 }
 
 const ToneFields = fields(() => import('./inspector-fields.ts').then((m) => m.ToneFields))

@@ -33,9 +33,10 @@ export async function project(name, test, files = ['A', 'B']) {
       .first()
       .waitFor()
   const shot = (suffix = '') => page.screenshot({ path: folder + '/' + name + suffix + '.png' })
-  async function render(tag = '') {
+  async function render(tag = '', fps) {
     const output = folder + '/' + name + tag + '.mp4'
     await click('내보내기')
+    if (fps) await page.getByLabel('출력 프레임 속도').selectOption(String(fps))
     const dl = page.waitForEvent('download', { timeout: 60000 })
     await click('MP4로 저장')
     await (await dl).saveAs(output)

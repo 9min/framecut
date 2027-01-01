@@ -122,6 +122,9 @@ export function parseCommands(
     const timing = s.match(
       /^(?:멀티캠|카메라)\s*([2-4])번\s*싱크\s*([+-]?\d+)\s*(?:프레임|f)?(?:\s*(?:에서|→|~)\s*([+-]?\d+)\s*(?:프레임|f)?)?$/,
     )
+    const flatten = s.match(
+      /^멀티캠\s*(현재\s*컷|선택\s*컷|연속\s*구간|구간)?\s*(?:일반\s*컷(?:으로)?\s*변환|확정)$/,
+    )
     const mics = s.match(
       /^멀티캠\s*(전체|[1-4](?:\s*[+·]\s*[1-4])*)\s*번?\s*(?:소리|오디오)\s*(가져오기|사용)$/,
     )
@@ -216,6 +219,9 @@ export function parseCommands(
         b = a + end - first.start - 1
       angles[i] = calibrate(angles[i], a, b, +timing[2], Number(timing[3] ?? timing[2]))
       op = { type: 'multicam', id: selected.id, angles, cuts }
+    } else if (flatten) {
+      if (!selected?.rig) throw Error('멀티캠 컷을 선택하세요.')
+      op = { type: 'flattenCamera', id: selected.id, scope: flatten[1]?.endsWith('컷') ? 'shot' : 'run' }
     } else if (mics) {
       if (!selected?.rig) throw Error('멀티캠 컷을 선택하세요.')
       const cameras =

@@ -29,6 +29,7 @@ const jobs = group.length
       'multicam-trim',
       'camera-time',
       'camera-audio',
+      'flatten-camera',
       'multicam-dense',
       'sync-audio',
       'sync-drift',

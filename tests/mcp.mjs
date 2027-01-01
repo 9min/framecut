@@ -130,6 +130,14 @@ try {
       { frame: 115, camera: 2 },
     ],
   }
+  const flat = await invoke('edit_preview', {
+    ...scope,
+    operations: [sequence, { type: 'flattenCamera', id: ctx.clips[0].id, scope: 'run' }],
+  })
+  assert.match(flat.changes[1], /2개 일반 컷/)
+  const angle = flat.result.clips.find((c) => c.start === 115)
+  assert.equal(angle.asset, ctx.clips[1].asset)
+  assert.ok(!angle.rig && !angle.visual)
   const drift = { a: 0, b: 299, change: -6 }
   const aligned = await invoke('edit_preview', {
     ...scope,

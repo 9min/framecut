@@ -449,6 +449,10 @@ function App({ s }: { s: Session }) {
       if (!keep) pause()
       setTemp(undefined)
       if ((keep && a.type === 'split') || a.type === 'detachAudio') sel = next.clips.at(-1)?.id
+      if (a.type === 'flattenCamera') {
+        const sound = next.clips[before.clips.length]
+        message('일반 컷으로 바꿨습니다.' + (sound ? ' 기준 음향은 ' + sound.lane + '에 있습니다.' : ''))
+      }
       if (a.type === 'cameraAudio') {
         const sounds = next.clips.slice(before.clips.length)
         const first = sounds.find((x) => !x.muted) ?? sounds[0]

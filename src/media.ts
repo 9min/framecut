@@ -242,7 +242,8 @@ function* stamps(c: Clip, first: number, end: number, origin: number, step: numb
   for (let t = Math.round(first * editTicks); t < until; t += stride) {
     const f = t / editTicks
     let pos = c.offset + f - c.start
-    if (limit !== undefined && c.clock && !c.visual) pos = clamp(pos, 0, c.clock.duration - step)
+    if (limit !== undefined && c.clock && !c.visual && !c.clock.snapFrames)
+      pos = clamp(pos, 0, c.clock.duration - step)
     const source = pictureTime(c, pos, step)
     yield (
       origin +
@@ -430,7 +431,7 @@ export async function* frames(
     let read = readers.get(c)
     if (!read) {
       const src = await bank.video(asset)
-      const limit = handle || c.visual?.drift ? asset.frames : undefined
+      const limit = handle || c.visual?.drift || c.clock?.snapFrames ? asset.frames : undefined
       read =
         c.clock?.reverse && !c.visual
           ? reverseFrames(src.video!, c, i, end, src.origin, asset, step, limit)
