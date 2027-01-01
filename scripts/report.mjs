@@ -21,6 +21,7 @@ const total = (key) => results.reduce((s, r) => s + r[key], 0)
 const pairs = proxy.before.samples.map((ms, i) => [ms, proxy.after.samples[i]])
 const max = Math.ceil(Math.max(...pairs.flat()) / 50) * 50
 const labels = {
+  'dense-timeline': '5트랙·9,000컷 확대와 다중 선택, 포커스 복원과 드래그 취소',
   'stretch-edge': '양쪽 끝 배속 조절 도구와 연결 트랙 경계, MP4 전체 600프레임 대조',
   'paired-rate': '두 트랙 동시 속도 조절과 잠금, 실행 취소 및 재결합 전후 WAV 대조',
   'fine-speed': '소수점 속도·목표 길이와 역방향·가속 램프 원본 번호 대조',

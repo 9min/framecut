@@ -100,6 +100,7 @@ const CompactClip = memo(function CompactClip({
   muted,
   moving,
   base,
+  surface,
   tiny,
   events,
 }: {
@@ -110,6 +111,7 @@ const CompactClip = memo(function CompactClip({
   moving: boolean
   base: number
   tiny: boolean
+  surface?: boolean
   events: React.RefObject<Handlers>
 }) {
   return (
@@ -138,7 +140,7 @@ const CompactClip = memo(function CompactClip({
       }
       style={{
         left: (c.start * 100) / base + '%',
-        width: 'max(2px,' + (c.len * 100) / base + '%)',
+        width: surface ? (c.len * 100) / base + '%' : 'max(2px,' + (c.len * 100) / base + '%)',
       }}
       onKeyDown={(e) => {
         if (e.key === 'Enter') {
@@ -153,6 +155,63 @@ const CompactClip = memo(function CompactClip({
     />
   )
 })
+type Bucket = { clips: readonly Clip[]; first: number; last: number }
+const nothing = new Set<string>()
+// Keep all keyboard and pointer targets in the overview. Rounding a viewport
+// to small groups avoids reconciling thousands of unmodified clip components.
+function denseRows(sorted: ReadonlyMap<Lane, readonly Clip[]>) {
+  const rows = new Map<Lane, { buckets: Bucket[]; max: number }>()
+  for (const [lane, list] of sorted) {
+    if (list.length < 512) continue
+    const buckets: Bucket[] = []
+    let max = 0
+    for (let i = 0; i < list.length; i += 64) {
+      const clips = list.slice(i, i + 64)
+      for (const c of clips) max = Math.max(max, c.len)
+      buckets.push({ clips, first: clips[0].start, last: stop(clips.at(-1)!) })
+    }
+    rows.set(lane, { buckets, max })
+  }
+  return rows
+}
+const CompactGroup = memo(function CompactGroup({
+  block,
+  picked,
+  muted,
+  base,
+  byAsset,
+  events,
+  moving,
+  delta,
+}: {
+  block: Bucket
+  picked: Set<string>
+  muted: boolean
+  base: number
+  byAsset: ReadonlyMap<string, Asset>
+  events: React.RefObject<Handlers>
+  moving: Set<string>
+  delta: number
+}) {
+  return block.clips.map((c) => {
+    const move = moving.has(c.id)
+    return (
+      <CompactClip
+        key={c.id}
+        c={move ? { ...c, start: c.start + delta } : c}
+        name={byAsset.get(c.visual?.id || c.asset)?.name || c.text}
+        picked={picked.has(c.id)}
+        muted={muted || !!c.disabled}
+        moving={move}
+        base={base}
+        tiny
+        surface
+        events={events}
+      />
+    )
+  })
+})
+
 function strip(a: Asset, c: Clip, width: number, low: number, high: number) {
   if (a.kind === 'image')
     return <i className="still-strip" style={{ backgroundImage: 'url("' + a.strip + '")', width: '100%' }} />
@@ -406,8 +465,27 @@ export function Timeline({
   toggleSnap,
 }: Props) {
   const [zoom, setZoom] = useState(1)
+  // A keyboard zoom can switch renderers while the selected clip has focus.
+  const resumeFocus = useRef<string | undefined>(undefined)
   useLayoutEffect(() => {
-    zoomControl.current = { value: zoom, set: setZoom }
+    zoomControl.current = {
+      value: zoom,
+      set: (n) => {
+        if (zoom === n) return
+        resumeFocus.current = document.activeElement?.closest<HTMLElement>('.clip[data-clip]')?.dataset.clip
+        setZoom(n)
+      },
+    }
+    const id = resumeFocus.current
+    if (!id) return
+    resumeFocus.current = undefined
+    const handle = requestAnimationFrame(() => {
+      if (document.activeElement === document.body)
+        scroll.current
+          ?.querySelector<HTMLElement>('[data-clip="' + CSS.escape(id) + '"]')
+          ?.focus({ preventScroll: true })
+    })
+    return () => cancelAnimationFrame(handle)
   }, [zoom, zoomControl])
   const activeIds = useMemo(() => new Set(picked), [picked])
   const [forward, setForward] = useState(false)
@@ -423,6 +501,10 @@ export function Timeline({
   const drag = useRef<Drag | null>(null),
     latest = useRef<Clip | undefined>(undefined)
   const { byLane: sorted, length } = useMemo(() => timelineIndex(p.clips), [p.clips])
+  const dense = useMemo(
+    () => (p.clips.length >= 2048 ? denseRows(sorted) : undefined),
+    [sorted, p.clips.length],
+  )
   const trackLayout = layout(p, sorted.has('V2')),
     showing = rows(trackLayout)
   const base = Math.max(length || 900, 60)
@@ -447,8 +529,11 @@ export function Timeline({
     if (x < node.scrollLeft || x > node.scrollLeft + viewport - column - 3)
       node.scrollLeft = Math.max(0, x - viewport * 0.25)
   }
-  const low = Math.max(0, scrollX - 150),
-    high = scrollX + viewport + 150
+  // The scroll event follows layout. Clamp the previous offset immediately so
+  // zooming back out cannot briefly unmount every visible keyboard target.
+  const visibleX = Math.min(scrollX, Math.max(0, full + column - viewport))
+  const low = Math.max(0, visibleX - 150),
+    high = visibleX + viewport + 150
   const reviewPins = useMemo(() => {
     const notes = p.notes ?? []
     const pins: { note: (typeof notes)[number]; count: number }[] = []
@@ -497,8 +582,14 @@ export function Timeline({
       setScrollX(node.scrollLeft)
       return
     }
-    if (!drag.current && zoom > 1 && (x < node.scrollLeft - 1 || x > node.scrollLeft + viewport - column - 3))
+    if (
+      !drag.current &&
+      zoom > 1 &&
+      (x < node.scrollLeft - 1 || x > node.scrollLeft + viewport - column - 3)
+    ) {
       node.scrollLeft = Math.max(0, x - viewport * 0.25)
+      setScrollX(node.scrollLeft)
+    }
   }, [zoom, head, scale, viewport, column])
   useEffect(() => {
     const node = scroll.current!
@@ -944,6 +1035,10 @@ export function Timeline({
           {showing.map((lane) => {
             const I = isText(lane) ? Type : isAudio(lane) ? Music2 : Film
             const name = trackLayout.names[lane]
+            const row = dense?.get(lane)
+            const small = row && row.max * scale < 4 ? row.buckets : undefined
+            // Scale a fixed-width strip while all clips are too small for borders or labels.
+            const natural = small && row ? Math.min(4096 / base, 4 / row.max) : scale
             return (
               <div
                 className={
@@ -996,62 +1091,96 @@ export function Timeline({
                     if (e.currentTarget.hasPointerCapture(e.pointerId)) seek(frame(e.clientX))
                   }}
                 >
-                  <div className="clip-layer" style={{ width: base * scale }}>
+                  <div
+                    className="clip-layer"
+                    style={{
+                      width: (small && ghost ? Math.max(base, stop(ghost)) : base) * scale,
+                      overflow: small ? 'clip' : undefined,
+                    }}
+                  >
                     {ghost?.lane === lane && drag.current?.clip.lane !== lane && (
                       <div
                         className="drop-outline"
                         style={{ left: ghost.start * scale, width: ghost.len * scale }}
                       />
                     )}
-                    {visible(lane).map((actual) => {
-                      const moving = ghost && drag.current?.mode === 'move' && drag.current.ids.has(actual.id)
-                      const c =
-                        ghost?.id === actual.id
-                          ? ghost
-                          : active?.shadow?.id === actual.id
-                            ? active.shadow
-                            : moving && ghost && drag.current
-                              ? { ...actual, start: actual.start + ghost.start - drag.current.clip.start }
-                              : actual
-                      if (actual.lane !== lane) return null
-                      const a = byAsset.get(c.visual?.id || c.asset),
-                        width = c.len * scale
-                      if (width < 28 && !(ghost?.id === actual.id && actual.len * scale >= 28))
+                    {small ? (
+                      <div
+                        className="compact-surface"
+                        style={{ width: base * natural, transform: `scaleX(${scale / natural})` }}
+                      >
+                        {small.map((block) => {
+                          const outside = block.last * scale < low || block.first * scale > high
+                          if (outside && !(active && block.clips.includes(active.clip))) return null
+                          const selected = block.clips.some((c) => activeIds.has(c.id)) ? activeIds : nothing
+                          const move = selected !== nothing && active?.mode === 'move' && ghost
+                          return (
+                            <CompactGroup
+                              key={block.first}
+                              block={block}
+                              picked={selected}
+                              muted={!!p.muted[lane]}
+                              base={base}
+                              byAsset={byAsset}
+                              events={events}
+                              moving={move ? active.ids : nothing}
+                              delta={move ? move.start - active.clip.start : 0}
+                            />
+                          )
+                        })}
+                      </div>
+                    ) : (
+                      visible(lane).map((actual) => {
+                        const moving =
+                          ghost && drag.current?.mode === 'move' && drag.current.ids.has(actual.id)
+                        const c =
+                          ghost?.id === actual.id
+                            ? ghost
+                            : active?.shadow?.id === actual.id
+                              ? active.shadow
+                              : moving && ghost && drag.current
+                                ? { ...actual, start: actual.start + ghost.start - drag.current.clip.start }
+                                : actual
+                        if (actual.lane !== lane) return null
+                        const a = byAsset.get(c.visual?.id || c.asset),
+                          width = c.len * scale
+                        if (width < 28 && !(ghost?.id === actual.id && actual.len * scale >= 28))
+                          return (
+                            <CompactClip
+                              key={c.id}
+                              c={c}
+                              name={a?.name || c.text}
+                              picked={activeIds.has(c.id)}
+                              muted={!!(p.muted[lane] || c.disabled)}
+                              moving={!!(moving || ghost?.id === c.id)}
+                              base={base}
+                              tiny={width < 4}
+                              events={events}
+                            />
+                          )
+                        const original = c.visual ? byAsset.get(c.asset) : a
+                        const peaks = original?.peaks || waveforms.get(c.asset)
                         return (
-                          <CompactClip
+                          <DetailedClip
                             key={c.id}
                             c={c}
-                            name={a?.name || c.text}
-                            picked={activeIds.has(c.id)}
-                            muted={!!(p.muted[lane] || c.disabled)}
-                            moving={!!(moving || ghost?.id === c.id)}
-                            base={base}
-                            tiny={width < 4}
+                            actual={actual}
+                            seq={c.sequence ? p.sequences?.find((s) => s.id === c.sequence) : undefined}
+                            a={a}
+                            original={original}
+                            peaks={peaks}
+                            scale={scale}
+                            low={low}
+                            high={high}
+                            isSelected={activeIds.has(c.id)}
+                            muted={!!p.muted[lane]}
+                            moving={!!moving}
+                            isGhost={ghost?.id === c.id || active?.shadow?.id === actual.id}
                             events={events}
                           />
                         )
-                      const original = c.visual ? byAsset.get(c.asset) : a
-                      const peaks = original?.peaks || waveforms.get(c.asset)
-                      return (
-                        <DetailedClip
-                          key={c.id}
-                          c={c}
-                          actual={actual}
-                          seq={c.sequence ? p.sequences?.find((s) => s.id === c.sequence) : undefined}
-                          a={a}
-                          original={original}
-                          peaks={peaks}
-                          scale={scale}
-                          low={low}
-                          high={high}
-                          isSelected={activeIds.has(c.id)}
-                          muted={!!p.muted[lane]}
-                          moving={!!moving}
-                          isGhost={ghost?.id === c.id || active?.shadow?.id === actual.id}
-                          events={events}
-                        />
-                      )
-                    })}
+                      })
+                    )}
                   </div>
                 </div>
               </div>

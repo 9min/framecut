@@ -94,6 +94,7 @@ const jobs = group.length
       'lifecycle',
       ...(process.env.FRAMECUT_TEST_WHISPER === '1' ? ['voice'] : []),
       'large',
+      'dense-timeline',
       'frame-index',
       'live',
       'live-cuts',
