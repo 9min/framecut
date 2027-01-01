@@ -20,6 +20,18 @@ try {
   await video.click()
   await caption.click({ modifiers: ['Shift'] })
   assert.deepEqual(await state(), [575, 736])
+  await press('c')
+  await p.locator('.tracks.razor').waitFor()
+  await press('v')
+  await p.locator('.tracks.razor').waitFor({ state: 'detached' })
+  await p.evaluate(() => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyC' }))
+    document.body.dispatchEvent(
+      new KeyboardEvent('keydown', { code: 'KeyC', bubbles: true, isComposing: true }),
+    )
+  })
+  assert.equal(await p.locator('.tracks.razor').count(), 0)
+  assert.deepEqual(await state(), [575, 736])
   await press('Control+g')
   await btn('주황 라벨').click()
   assert.equal(await p.locator('.clip[data-label="orange"]').count(), 2)

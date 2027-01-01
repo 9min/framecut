@@ -101,6 +101,7 @@ await project(
     await key('Shift+c')
     await waitForIndex(30)
     await click('스코프 닫기')
+    assert.equal(await page.locator('.tracks.razor').count(), 0)
     await btn('A.mp4 미리보기').waitFor()
     return { first, stats, stopped }
   },

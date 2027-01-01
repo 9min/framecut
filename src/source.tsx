@@ -180,13 +180,14 @@ export function AssetModal({
   useEffect(() => {
     function key(e: KeyboardEvent) {
       if (
+        !(e.target instanceof Element) ||
         e.ctrlKey ||
         e.altKey ||
         e.metaKey ||
         e.isComposing ||
-        (e.target as HTMLElement).matches('input[type=number],textarea') ||
-        (e.code === 'Space' && (e.target as HTMLElement).matches('input[type=checkbox]')) ||
-        ((e.target as HTMLElement).matches('select') && e.code !== 'Comma' && e.code !== 'Period')
+        e.target.matches('input[type=number],textarea') ||
+        (e.code === 'Space' && e.target.matches('input[type=checkbox]')) ||
+        (e.target.matches('select') && e.code !== 'Comma' && e.code !== 'Period')
       )
         return
       const actions: Record<string, () => void> = {

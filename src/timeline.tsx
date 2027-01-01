@@ -643,7 +643,9 @@ export function Timeline({
   useEffect(() => {
     const listener = (e: KeyboardEvent) => {
       if (
-        (e.target as HTMLElement)?.closest?.('input,textarea,select,[contenteditable]') ||
+        !(e.target instanceof Element) ||
+        e.isComposing ||
+        e.target.closest('input,textarea,select,[contenteditable]') ||
         document.querySelector('dialog[open]')
       )
         return
@@ -652,7 +654,7 @@ export function Timeline({
           setForward(true)
           setRazor(false)
         }
-        if (e.code === 'KeyC') {
+        if (e.code === 'KeyC' && !e.shiftKey) {
           setRazor(true)
           setForward(false)
         }

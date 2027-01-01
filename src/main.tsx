@@ -1105,8 +1105,9 @@ function App({ s }: { s: Session }) {
   const mark = () => act({ type: 'marker', frame: s.state.head })
   useEffect(() => {
     function keydown(e: KeyboardEvent) {
-      const target = e.target as HTMLElement
+      const target = e.target
       if (
+        !(target instanceof Element) ||
         modal ||
         sample ||
         take ||
@@ -1237,9 +1238,6 @@ function App({ s }: { s: Session }) {
           if (e.shiftKey) setZoom(1)
         },
         Slash: () => open('keys'),
-        KeyV: () => {
-          window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
-        },
       }
       if (ops[key]) {
         e.preventDefault()
