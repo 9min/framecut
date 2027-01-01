@@ -146,6 +146,8 @@ React와 TypeScript, Vite를 사용합니다. 미디어 입출력은 Mediabunny�
 
 [1080p 두 트랙 재생 기록](docs/PERFORMANCE.md#렌더-대기열-도입-후-60초-재생)에는 정적 빌드에서 60초씩 세 번 재생한 결과와 탐색 지연, 개발판의 재생 중 클립 선택 시간이 있습니다.
 
+[재생 중 소리 바꾸기](docs/PERFORMANCE.md#소리-준비가-늦을-때-전환하기)에서는 같은 장비에서 음소거를 여섯 번 전환하며 영상 디코더를 다시 여는 횟수, 소리 전환 시간과 가장 긴 화면 간격을 비교했습니다. [성능 보고서에 비교표를 넣는 방법](docs/TESTING.md#소리-전환-측정-비교하기)도 정리했습니다.
+
 전체 검사에는 Google Chrome, FFmpeg와 ffprobe가 필요합니다. [검증 절차](docs/TESTING.md)에 한국어 음성 시험과 ZIP 검수 방법을 정리했습니다. 정적 파일만 배포할 경우 음성 인식 서버와 AI 연결 프로세스는 별도로 실행해야 합니다.
 
 [검증된 범위](.loop/STATE.md) · [남은 작업](.loop/BACKLOG.md) · [개선 기록](.loop/LEARNINGS.md) · [제작자 검수지](docs/CREATOR_REVIEW.md) · [개발 시작 안내](START.md)

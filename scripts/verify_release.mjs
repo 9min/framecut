@@ -121,7 +121,15 @@ try {
     }
   }
 
-  for (const task of ['paused', 'stepping', 'dense-markers', 'startup']) {
+  for (const task of [
+    'paused',
+    'stepping',
+    'dense-markers',
+    'startup',
+    'live-mix',
+    'mic-pacing',
+    'audio-wait',
+  ]) {
     const measurement = join(root, task + '-paired.json')
     const hasComparison = existsSync(measurement)
     assert.equal(await page.locator('#' + task + '-result').count(), hasComparison ? 1 : 0)
@@ -132,8 +140,9 @@ try {
       const rows = page.locator('#' + task + '-result tbody tr')
       assert.equal(await rows.count(), 2)
       for (const [i, version] of ['baseline', 'current'].entries()) {
-        const keys =
-          task === 'dense-markers'
+        const keys = ['live-mix', 'mic-pacing', 'audio-wait'].includes(task)
+          ? ['opens', 'p50', 'p95', 'maxGap', 'missed', 'underruns']
+          : task === 'dense-markers'
             ? ['groups', 'loadMs', 'p50', 'p95']
             : task === 'startup'
               ? ['firstUI', 'firstFrame', 'js']
@@ -144,9 +153,11 @@ try {
             ? value + '개'
             : key === 'js'
               ? value + 'B'
-              : key === 'reads'
-                ? value + '회'
-                : value.toFixed(1) + 'ms'
+              : key === 'missed'
+                ? value + '장'
+                : ['reads', 'opens', 'underruns'].includes(key)
+                  ? value + '회'
+                  : value.toFixed(1) + 'ms'
         })
         assert.deepEqual(await rows.nth(i).locator('td').allTextContents(), [sha[i].slice(0, 7), ...values])
       }

@@ -262,7 +262,33 @@ function denseTable() {
   <div class="table-wrap"><table><thead><tr><th>동작</th><th>표본</th><th>중앙값</th><th>p95</th><th>최대</th></tr></thead><tbody>${rows}</tbody></table></div>
   <a href="dense-timeline.json">타임라인 입력 원자료</a></section>`
 }
+const faderColumns = [
+  ['opens', '디코더 설정', '회'],
+  ['p50', '전환 중앙값'],
+  ['p95', '최대 전환'],
+  ['maxGap', '최대 화면 간격'],
+  ['missed', '누락', '장'],
+  ['underruns', '오디오 부족', '회'],
+]
 const measurements = {
+  'audio-wait': {
+    title: '오디오 전환 준비 시간 줄이기',
+    description:
+      '준비가 늦어지면 이미 읽어 둔 소리를 다음 프레임으로 옮기는 변경 전후를 측정했습니다. 이 비교는 추가 지연을 넣지 않은 6회 음소거 시험입니다.',
+    columns: faderColumns,
+  },
+  'live-mix': {
+    title: '재생 중 음소거 여섯 번 전환',
+    description:
+      '영상 디코더를 설정한 횟수에는 첫 재생을 포함합니다. 전환 시간은 편집 요청부터 새 오디오로 넘어간 것을 확인한 화면 갱신까지 측정했습니다. 각 실행에서 여섯 번 전환한 시간의 중앙값과 가장 긴 시간, 재생 중 최대 화면 간격을 기록했습니다.',
+    columns: faderColumns,
+  },
+  'mic-pacing': {
+    title: '음향 전환 중 화면 갱신 간격 보정',
+    description:
+      '같은 재생 검사에서 영상 디코더를 유지한 채 화면 갱신 보정을 활성화하기 전과 후를 비교했습니다. 세 번의 측정만으로 장치 간 차이를 판단하기 어렵습니다.',
+    columns: faderColumns,
+  },
   'dense-markers': {
     title: '마커 12,000개가 있는 타임라인 확대',
     description:
@@ -377,6 +403,9 @@ const productionSection =
     '두 영상 위에 V3 조정 레이어를 올려 색온도와 색조, 노출, 명암을 조절하고 17³ LUT를 적용했습니다.',
   ) +
   denseTable() +
+  navigationTable('live-mix') +
+  navigationTable('mic-pacing') +
+  navigationTable('audio-wait') +
   navigationTable('dense-markers') +
   navigationTable('startup') +
   navigationTable('stepping') +
