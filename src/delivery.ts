@@ -33,6 +33,7 @@ export async function deliver(
   h: number,
   handle?: FileSystemFileHandle,
   meter?: LoudnessMeter,
+  preview?: () => Promise<void> | undefined,
 ) {
   const target = await handle?.createWritable()
   try {
@@ -41,6 +42,8 @@ export async function deliver(
       const canvas = new OffscreenCanvas(w, h)
       for await (const frame of frames(p, bank, a, a + 1)) {
         try {
+          const held = preview?.()
+          if (held) await held
           frame.draw(canvas.getContext('2d', { alpha: false })!)
         } finally {
           frame.close()
@@ -59,7 +62,10 @@ export async function deliver(
       if (target) await target.write(header)
       else out!.set(header)
       let pos = 44
+      let last = 0
       for await (const { samples } of mix(p, bank, a, b)) {
+        const held = preview?.()
+        if (held) await held
         meter?.push(samples)
         const pcm = new Uint8Array(samples.length * 3)
         for (let i = 0; i < samples.length; i++) {
@@ -71,7 +77,11 @@ export async function deliver(
         if (target) await target.write(pcm)
         else out!.set(pcm, pos)
         pos += pcm.length
-        self.postMessage({ progress: pos / bytes })
+        const now = performance.now()
+        if (now - last > 100 || pos === bytes) {
+          self.postMessage({ progress: pos / bytes })
+          last = now
+        }
       }
       if (pos !== bytes) throw Error('오디오 샘플 수가 일치하지 않습니다.')
       buffer = out?.buffer

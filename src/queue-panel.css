@@ -8,6 +8,23 @@ dialog:has(.queue-panel) > section {
   display: flex;
   flex-direction: column;
 }
+.queue-priority {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  flex-wrap: wrap;
+}
+.queue-priority input {
+  accent-color: var(--mint);
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+.queue-priority small {
+  color: #aeb8c6;
+  font-size: 12px;
+}
 .queue-panel {
   display: flex;
   flex-direction: column;

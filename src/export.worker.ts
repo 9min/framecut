@@ -17,22 +17,40 @@ import { LoudnessMeter } from './loudness.ts'
 import { audioPlan } from './audio-plan.ts'
 import { Bank, frames, mix, type Sources } from './media.ts'
 
+// Keep one encoder open across preview play/pause. Resume at the next edit sample
+// instead of restarting the job or changing the encoded presentation timestamps.
+let hold: Promise<void> | undefined
+let release: (() => void) | undefined
 self.onmessage = async ({
   data,
 }: {
-  data: {
-    format?: Format
-    checkAudio?: boolean
-    editions?: Edition[]
-    p: Project
-    files: Sources
-    size: number
-    fps?: FrameRate
-    bitrateMbps?: number
-    handle?: FileSystemFileHandle
-    span?: Range
-  }
+  data:
+    | { previewHold: boolean }
+    | {
+        format?: Format
+        checkAudio?: boolean
+        editions?: Edition[]
+        p: Project
+        files: Sources
+        size: number
+        fps?: FrameRate
+        bitrateMbps?: number
+        handle?: FileSystemFileHandle
+        span?: Range
+      }
 }) => {
+  if ('previewHold' in data) {
+    if (data.previewHold)
+      hold ??= new Promise<void>((resolve) => {
+        release = resolve
+      })
+    else {
+      release?.()
+      release = undefined
+      hold = undefined
+    }
+    return
+  }
   const { p, files, size, handle } = data
   const bank = new Bank()
   bank.files = files
@@ -43,7 +61,7 @@ self.onmessage = async ({
       throw Error('내보낼 구간을 확인하세요.')
     const meter = data.checkAudio && data.format !== 'png' ? new LoudnessMeter() : undefined
     if (data.format === 'wav' || data.format === 'png') {
-      await deliver(data.format, p, bank, a, b, width, height, handle, meter)
+      await deliver(data.format, p, bank, a, b, width, height, handle, meter, () => hold)
       return
     }
 
@@ -141,6 +159,7 @@ async function mp4(
     const interval = Math.round(rate / 6)
     for await (const frame of frames(p, bank, a, b, false, step)) {
       try {
+        if (hold) await hold
         frame.draw(ctx)
       } finally {
         frame.close()

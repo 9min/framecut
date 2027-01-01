@@ -21,7 +21,11 @@ export function QueueButton({ open }: { open: () => void }) {
   }, [protect])
   const label = [
     '렌더 대기열 (Shift+E)',
-    current ? '출력 중 ' + Math.round(current.progress * 100) + '%' : '',
+    current?.previewHold
+      ? '미리보기 우선 · 출력 대기'
+      : current
+        ? '출력 중 ' + Math.round(current.progress * 100) + '%'
+        : '',
     paused ? '대기 정지' : '',
     ready ? '저장 가능 ' + ready + '개' : '',
     failed ? '실패한 작업 있음' : '',
@@ -32,11 +36,17 @@ export function QueueButton({ open }: { open: () => void }) {
     <button type="button" title={label} aria-label="렌더 대기열" className="icon queue-button" onClick={open}>
       <ListVideo size={18} />
       {pending || ready || failed ? (
-        <span className={failed ? 'fail' : paused && pending ? 'halt' : ''}>
+        <span className={failed ? 'fail' : (paused || current?.previewHold) && pending ? 'halt' : ''}>
           {failed ? '!' : pending || ready}
         </span>
       ) : null}
-      {current && <b style={{ transform: 'scaleX(' + current.progress + ')' }} />}
+      {current && (
+        <b
+          data-held={!!current.previewHold}
+          data-progress={current.progress}
+          style={{ transform: 'scaleX(' + current.progress + ')' }}
+        />
+      )}
     </button>
   )
 }

@@ -301,7 +301,10 @@ function App({ s }: { s: Session }) {
     follow.current(f)
   }
   engine.onError = message
-  engine.onEnd = () => setPlaying(false)
+  engine.onEnd = () => {
+    renders.preview(false)
+    setPlaying(false)
+  }
   useEffect(() => {
     if (engine.running) startPlayback(s.state.project)
   }, [repeat, repeat ? range.a : undefined, repeat ? range.b : undefined])
@@ -329,6 +332,7 @@ function App({ s }: { s: Session }) {
   }, [])
   function pause() {
     engine.pause(s.state.project, s.state.head)
+    renders.preview(false)
     setPlaying(false)
   }
   function seek(f: number) {
@@ -357,6 +361,7 @@ function App({ s }: { s: Session }) {
     if (engine.running && engine.revise(doc, repeat ? { a: start, b: end } : undefined)) return
     const current = s.state.head
     const f = current >= end || current < start ? start : current
+    renders.preview(true)
     setPlaying(true)
     void engine.play(doc, f, end, repeat ? start : undefined)
   }

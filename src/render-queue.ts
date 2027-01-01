@@ -31,6 +31,7 @@ type Job = Info & {
   progress: number
   lane?: Edition
   file?: Blob
+  previewHold?: boolean
   receipt?: Receipt
   downloaded?: boolean
   error?: string
@@ -58,6 +59,29 @@ export class RenderQueue {
   private inputs = new Map<number, RenderInput>()
   private listeners = new Set<() => void>()
   private worker?: Worker
+  private playing = false
+  private playbackFirst = true
+  get prioritizePlayback() {
+    return this.playbackFirst
+  }
+  setPriority(prefer: boolean) {
+    if (this.playbackFirst === prefer) return
+    this.playbackFirst = prefer
+    this.syncPlayback()
+  }
+  preview(playing: boolean) {
+    if (playing === this.playing) return
+    this.playing = playing
+    if (this.playbackFirst) this.syncPlayback()
+  }
+  private syncPlayback() {
+    const hold = this.playing && this.playbackFirst
+    if (this.worker) {
+      this.worker.postMessage({ previewHold: hold })
+      const current = this.state.jobs.find((j) => j.status === 'rendering')!
+      if (!!current.previewHold !== hold) this.update(current.id, { previewHold: hold || undefined })
+    } else if (!hold && this.state.jobs.length) this.next()
+  }
   private launch: () => Worker
   constructor(launch = createRenderer) {
     this.launch = launch
@@ -75,12 +99,13 @@ export class RenderQueue {
     return jobs.length
       ? {
           paused: this.state.paused,
-          jobs: jobs.map(({ id, status, progress, revision, downloaded }) => ({
+          jobs: jobs.map(({ id, status, progress, revision, downloaded, previewHold }) => ({
             id,
             status,
             progress,
             revision,
             downloaded,
+            previewHold,
           })),
         }
       : undefined
@@ -117,7 +142,7 @@ export class RenderQueue {
     const job = this.state.jobs.find((j) => j.id === id)
     if (!job || (job.status !== 'waiting' && job.status !== 'rendering')) return
     if (job.status === 'rendering') this.stop()
-    this.update(id, { status: 'canceled', lane: undefined, progress: 0 })
+    this.update(id, { status: 'canceled', previewHold: undefined, lane: undefined, progress: 0 })
     this.next()
   }
   retry(id: number) {
@@ -156,14 +181,14 @@ export class RenderQueue {
     worker?.terminate()
   }
   private next() {
-    if (this.worker || this.state.paused) return
+    if (this.worker || this.state.paused || (this.playing && this.playbackFirst)) return
     const job = this.state.jobs.find((j) => j.status === 'waiting')
     if (!job) return
     const { id } = job
     const request = this.inputs.get(id)!
     const fail = (error: string) => {
       this.stop()
-      this.update(id, { status: 'failed', error, lane: undefined })
+      this.update(id, { status: 'failed', error, previewHold: undefined, lane: undefined })
       this.next()
     }
     try {
@@ -198,7 +223,14 @@ export class RenderQueue {
               : undefined
           this.stop()
           this.inputs.delete(id)
-          this.update(id, { status: 'ready', progress: 1, file, receipt, lane: undefined })
+          this.update(id, {
+            status: 'ready',
+            progress: 1,
+            file,
+            receipt,
+            previewHold: undefined,
+            lane: undefined,
+          })
           this.next()
         } else if (Number.isFinite(data.progress)) {
           const value = Math.min(99, Math.max(0, Math.floor(data.progress * 100)))

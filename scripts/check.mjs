@@ -59,6 +59,7 @@ const jobs = group.length
       'loudness',
       'postflight',
       'queue',
+      'render-playback',
       'transition',
       'analysis',
       'mixer',

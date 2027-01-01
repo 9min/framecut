@@ -77,6 +77,8 @@ node scripts/verify_release.mjs local
 | 타임라인과 원본 프레임 양방향 검사, 속도 램프와 MCP | `RUN=sources npm run test:browser -- source match retime mcp` |
 | 트랙별 구간 편집과 두 MP4의 프레임 번호, 독립 오디오 비교 | `RUN=zone npm run test:browser -- zone` |
 | 8초 실사 영상의 비트레이트와 MP4·ZIP의 차이, 작은 저장 창에서의 조작 | `RUN=size npm run test:browser -- bitrate editions` |
+| 재생 우선으로 시작·정지한 1080p 60fps 출력 1,200장 확인 | `RUN=render npm run test:browser -- render-playback` |
+| 재생 중 출력도 계속하는 설정 비교 | `FRAMECUT_RENDER_CONCURRENT=1 RUN=parallel npm run test:browser -- render-playback` |
 | 렌더 대기열에서 순서 변경·정지·재시도, 출력 중 컷 삭제와 MP4·PNG·WAV·ZIP 확인 | `RUN=queue npm run test:browser -- queue mcp postflight bitrate` |
 | MP4 프레임 속도 8종, 60fps 원본의 화면 번호, 역재생, AAC, 자막 ZIP | `RUN=rates npm run test:browser -- rate-export view-commands mcp` |
 | 9,000클립에서 480회 탐색과 MP4 두 편의 전환 전후 픽셀 비교 | `RUN=seek npm run test:browser -- frame-index large sequence-layers transition` |

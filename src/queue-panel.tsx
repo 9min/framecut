@@ -33,6 +33,7 @@ export function QueuePanel({
   close: () => void
 }) {
   const { jobs, paused } = useSyncExternalStore(renders.subscribe, renders.get)
+  const [prefer, setPrefer] = useState(renders.prioritizePlayback)
   const [deleting, setDeleting] = useState<number>()
   const active = jobs.find((j) => j.status === 'rendering')
   const waiting = jobs.filter((j) => j.status === 'waiting')
@@ -198,6 +199,17 @@ export function QueuePanel({
             })}
           </ol>
         )}
+        <label className="queue-priority">
+          <input
+            type="checkbox"
+            checked={prefer}
+            onChange={(e) => {
+              setPrefer(e.target.checked)
+              renders.setPriority(e.target.checked)
+            }}
+          />
+          미리보기 우선 <small>재생 중에는 출력을 잠시 멈춥니다.</small>
+        </label>
         <div className="queue-footer">
           <span>이 탭을 닫거나 새로고침하면 대기열과 결과가 사라집니다.</span>
           <span title="완료 파일과 예약한 예상 용량의 합계">
