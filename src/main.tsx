@@ -387,12 +387,12 @@ function App({ s }: { s: Session }) {
     renders.preview(false)
     setSpeed(0)
   }
-  function seek(f: number) {
+  function seek(f: number, step: 1 | -1 | 0 = 0) {
     pause()
     const n = clamp(Math.round(f), 0, duration(s.state.project))
     s.setView(n)
     refresh()
-    engine.seek(s.state.project, n)
+    engine.seek(s.state.project, n, step)
   }
   function play() {
     if (playing || !total) {
@@ -1241,9 +1241,13 @@ function App({ s }: { s: Session }) {
           else if (!e.repeat) scan(-1)
         },
         ArrowLeft: () =>
-          e.altKey ? nudge(e.shiftKey ? -10 : -1) : seek(s.state.head - (e.shiftKey ? 10 : 1)),
+          e.altKey
+            ? nudge(e.shiftKey ? -10 : -1)
+            : seek(s.state.head - (e.shiftKey ? 10 : 1), e.shiftKey ? 0 : -1),
         ArrowRight: () =>
-          e.altKey ? nudge(e.shiftKey ? 10 : 1) : seek(s.state.head + (e.shiftKey ? 10 : 1)),
+          e.altKey
+            ? nudge(e.shiftKey ? 10 : 1)
+            : seek(s.state.head + (e.shiftKey ? 10 : 1), e.shiftKey ? 0 : 1),
         ArrowUp: () => (e.altKey ? nudge(0, -1) : stepCut(-1, e.shiftKey)),
         ArrowDown: () => (e.altKey ? nudge(0, 1) : stepCut(1, e.shiftKey)),
         Home: () => seek(0),
@@ -1678,7 +1682,7 @@ function App({ s }: { s: Session }) {
             </div>
             <div className="player-buttons">
               <Icon icon={SkipBack} label="이전 컷" onClick={() => stepCut(-1)} />
-              <Icon label="이전 프레임" icon={ChevronLeft} onClick={() => seek(s.state.head - 1)} />
+              <Icon label="이전 프레임" icon={ChevronLeft} onClick={() => seek(s.state.head - 1, -1)} />
               <Icon
                 label={playing ? '일시 정지' : '재생'}
                 icon={playing ? Pause : Play}
@@ -1687,7 +1691,7 @@ function App({ s }: { s: Session }) {
                 disabled={!total}
                 onClick={play}
               />
-              <Icon label="다음 프레임" icon={ChevronRight} onClick={() => seek(s.state.head + 1)} />
+              <Icon label="다음 프레임" icon={ChevronRight} onClick={() => seek(s.state.head + 1, 1)} />
               <Icon icon={SkipForward} label="다음 컷" onClick={() => stepCut(1)} />
             </div>
             <Icon

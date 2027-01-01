@@ -130,6 +130,7 @@ node scripts/verify_release.mjs local
 | 멀티캠 음원 두 개, 싱크가 변하는 240프레임과 WAV·AAC 신호 시점 검증 | `RUN=mics npm run test:browser -- camera-audio camera-time mcp` |
 | 멀티캠 컷 드래그와 교체, 매 프레임 전환하는 240컷 | `RUN=cam npm run test:browser -- multicam-trim multicam-dense` |
 | 멀티캠 재생 중 두 번째 프록시 완료, UHD 두 트랙 편집 중 영상·음향 동기 | `RUN=multi npm run test:browser -- proxy-multicam live-uhd` |
+| 두 트랙의 컷을 한 장씩 왕복하며 프레임 번호, 연속 읽기, 방향 전환과 연속 입력 확인 | `RUN=step npm run test:browser -- stepping inspector-bundle` |
 | 셔틀 재생의 앞뒤 프레임 순서와 배속, 음향 전환과 반복, 모듈 로드 실패 복구 | `RUN=review npm run test:browser -- shuttle inspector-bundle mcp` |
 | 구간 반복, 실시간 트림과 실제 출력 직전 음향 | `RUN=continuous npm run test:browser -- loop live-edit` |
 | 분리 음원 싱크·재결합, 리플·삽입 동기화 | `RUN=sync npm run test:browser -- pair sync` |
@@ -154,6 +155,7 @@ OpenTimelineIO와 CMX 3600 어댑터가 설치된 Python 환경에서는 `python
 두 버전의 4K 6초 원본, 프록시, 네 영상 탐색과 시작 시간을 번갈아 비교하는 명령입니다. 먼저 전체 검사를 마쳐 `.loop/media/long-gop.mp4`와 A·B를 만들어 둡니다. 개발 서버의 탐색 검사는 같은 테스트 코드를 두 소스에서 실행합니다. 시작 시간은 두 소스를 각각 빌드한 뒤 회차마다 새 창을 다섯 번 엽니다.
 
 ```sh
+BASE_REF=e6c9ddd RUN=paired npm run bench:recheck -- stepping
 BASE_REF=8dc9901 RUN=paired npm run bench:recheck -- live
 BASE_REF=1f6f66b RUN=paired npm run bench:recheck -- multicam-dense
 BASE_REF=19d2547 RUN=paired npm run bench:recheck -- large

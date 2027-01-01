@@ -7,6 +7,7 @@ if (
     'multicam-dense',
     'retained',
     'paused',
+    'stepping',
     'live',
     'live-cuts',
     'many-captions',

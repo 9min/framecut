@@ -113,14 +113,27 @@ try {
   await page.keyboard.press('k')
   await page.getByRole('button', { name: '재생', exact: true }).waitFor()
   assert.equal(reviewRequests, 2)
+  let stepRequests = 0
+  await page.route(/\/assets\/stepping-[^/]+\.js(\?.*)?$/, (route) => {
+    stepRequests++
+    return stepRequests === 1 ? route.abort('internetdisconnected') : route.continue()
+  })
+  await page.keyboard.press('Home')
+  await page.locator('.stage canvas[data-frame="0"]').waitFor()
+  for (const f of [1, 2, 3]) {
+    await page.keyboard.press('ArrowRight')
+    await page.locator('.stage canvas[data-frame="' + f + '"]').waitFor()
+  }
+  assert.equal(stepRequests, 2)
   assert.equal(await clips.count(), count + 1)
   assert.deepEqual(errors, [])
   const metrics = {
     fields,
     reviewRequests,
+    stepRequests,
     startupRequests: 0,
     requests,
-    failures: 4,
+    failures: 5,
     sections: 5,
     clips: count,
     draft: true,

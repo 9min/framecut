@@ -14,6 +14,12 @@
 
 [Premiere의 재생 조작](https://helpx.adobe.com/premiere/desktop/render-and-export/render-sequences-for-playback/play-active-sequence-in-program-monitor.html)과 [Kdenlive 단축키](https://docs.kdenlive.org/en/user_interface/shortcuts.html)를 참고했습니다.
 
+### 컷 경계에서 한 장씩 확인하기
+
+미리보기 아래의 **이전 프레임**과 **다음 프레임** 또는 좌우 방향키로 한 장씩 이동합니다. **Shift**를 누른 채 방향키를 누르면 10프레임씩 이동합니다. 방향키를 빠르게 여러 번 눌러도 최종 위치의 프레임을 확인할 수 있습니다.
+
+한 장씩 이동할 때는 가까운 위치의 원본을 함께 읽습니다. 방향이나 원본이 바뀌면 다시 읽고, 재생을 시작하거나 0.55초 동안 입력을 쉬면 대기 중인 화면을 해제합니다. 중첩된 영상이나 고해상도 원본이 여러 개 겹친 구간에서는 필요한 한 장만 요청합니다.
+
 ## 편집점과 마커로 이동하기
 
 | 키 | 결과 |

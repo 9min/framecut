@@ -23,10 +23,20 @@ export class Monitor {
   private change?: (p: Project, end: number, span?: Range) => boolean
   private clean?: () => void
   private paused = new PausedPosition()
-  private pending?: { p: Project; f: number; seq: number; at: number; cache?: PausedFrames }
+  private steps?: import('./stepping.ts').FrameSteps
+  private pending?: {
+    p: Project
+    f: number
+    seq: number
+    at: number
+    cache?: PausedFrames
+    step: 0 | 1 | -1
+    total: number
+  }
   private seeking = false
   private needsRefresh?: () => boolean
   releasePaused() {
+    this.steps?.reset()
     this.paused.reset()
   }
   pause(project: Project, head: number) {
@@ -71,7 +81,7 @@ export class Monitor {
     }
   }
   halt() {
-    this.paused.reset()
+    this.releasePaused()
     this.interrupt()
   }
   private interrupt() {
@@ -85,35 +95,58 @@ export class Monitor {
     this.clean?.()
     this.clean = undefined
   }
-  seek(p: Project, f: number) {
+  seek(p: Project, f: number, step: 0 | 1 | -1 = 0) {
+    if (!step) this.steps?.reset()
     this.interrupt()
     // A previously displayed frame number cannot attest to a new project's first frame.
     if (this.canvas) delete this.canvas.dataset.frame
     const total = p.clips.length >= indexSize ? timelineIndex(p.clips).length : duration(p)
     if (!total) {
-      this.paused.reset()
+      this.releasePaused()
       const ctx = this.canvas?.getContext('2d')
       if (ctx) ctx.clearRect(0, 0, ctx.canvas!.width, ctx.canvas!.height)
       return
     }
     f = Math.min(f, total - 1)
-    this.pending = { p, f, seq: this.seq, at: performance.now(), cache: this.paused.request(p.id, f) }
+    this.pending = {
+      p,
+      f,
+      step,
+      total,
+      seq: this.seq,
+      at: performance.now(),
+      cache: this.paused.request(p.id, f),
+    }
     if (!this.seeking) void this.pull()
   }
   private async pull() {
     this.seeking = true
     while (this.pending) {
-      const { p, f, seq, at, cache } = this.pending
+      const { p, f, seq, at, cache, step, total } = this.pending
       this.pending = undefined
       const release = this.bank.holdPreview()
       try {
-        for await (const picture of frames(p, this.bank, f, f + 1, false, 1, cache)) {
+        const show = (picture: Frame) => {
           if (seq === this.seq) {
             this.draw(picture)
             this.stats.seekMs.push(performance.now() - at)
             if (this.stats.seekMs.length > 300) this.stats.seekMs.shift()
           } else picture.close()
         }
+        if (step) {
+          if (!this.steps) {
+            const module = await import('./stepping.ts').catch(() => undefined)
+            if (seq !== this.seq) continue
+            if (module) this.steps = new module.FrameSteps()
+          }
+          const frame = await this.steps?.take(p, this.bank, f, step, total)
+          if (frame) {
+            show(frame)
+            continue
+          }
+          if (seq !== this.seq) continue
+        }
+        for await (const picture of frames(p, this.bank, f, f + 1, false, 1, cache)) show(picture)
       } catch (e) {
         if (seq === this.seq) this.onError(String(e))
       } finally {

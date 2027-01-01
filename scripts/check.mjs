@@ -85,6 +85,7 @@ const jobs = group.length
       'source-color',
       'source-monitor-color',
       'paused',
+      'stepping',
       'navigation',
       'gaps',
       'grade',
