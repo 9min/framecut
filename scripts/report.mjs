@@ -21,6 +21,7 @@ const total = (key) => results.reduce((s, r) => s + r[key], 0)
 const pairs = proxy.before.samples.map((ms, i) => [ms, proxy.after.samples[i]])
 const max = Math.ceil(Math.max(...pairs.flat()) / 50) * 50
 const labels = {
+  'camera-time': '멀티캠 두 지점 보정과 기준 오디오·출력 프레임 대조',
   'frame-index': '1시간 9,000클립에서 탐색과 전환·중첩 프레임 대조',
   notes: '검토 메모의 시점 고정·해결·CSV·복원과 좁은 화면',
   unpack: '중첩 시퀀스를 원래 트랙으로 펼치고 MP4·공유 사본 대조',

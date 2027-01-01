@@ -1,4 +1,5 @@
 import { recordingPair } from './recording.ts'
+import { cameraFrame } from './camera-time.ts'
 import { cameraRun } from './multicam.ts'
 import { syncWindow, type Alignment, type SyncRequest } from './sync-audio.ts'
 import { mediaIds } from './sequences.ts'
@@ -138,7 +139,7 @@ export function analyze(
       files,
       first.asset,
       angle.id,
-      angle.delta,
+      cameraFrame(angle, first.offset + anchor - first.start) - (first.offset + anchor - first.start),
       { a: first.offset, b: first.offset + end - first.start },
       first.offset + anchor - first.start,
       signal,
@@ -150,7 +151,7 @@ export function analyze(
           type: 'multicam',
           id: first.id,
           cuts,
-          angles: angles.map((x) => (x === angle ? { ...angle, delta: alignment.delta } : x)),
+          angles: angles.map((x) => (x === angle ? { id: angle.id, delta: alignment.delta } : x)),
         },
       ],
     }))

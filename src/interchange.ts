@@ -26,6 +26,8 @@ const invalid = (what: string): never => {
 function original(p: Project, c: Clip, audio = false) {
   const a = p.assets.find((x) => x.id === (audio ? c.asset : c.visual?.id || c.asset))
   if (!a) throw Error('원본 연결을 확인하세요.')
+  if (!audio && c.visual?.drift)
+    throw Error('두 지점 싱크 보정은 컷 목록에 담을 수 없습니다. MP4로 출력하거나 보정을 해제하세요.')
   if (c.clock && (audio || !c.visual))
     throw Error('속도 변경이나 정지 화면은 원래 속도로 복귀하거나 MP4로 출력한 뒤 가져오세요.')
   return { a, offset: c.offset + (audio ? 0 : (c.visual?.delta ?? 0)) }

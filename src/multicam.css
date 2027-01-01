@@ -364,3 +364,103 @@ dialog:has(.camera-room) {
     margin-top: 12px;
   }
 }
+
+.cam-settings .sync-drift {
+  min-height: 27px;
+  white-space: nowrap;
+  font-size: 12px;
+  padding: 4px 7px;
+  color: #b5c5d7;
+  background: #272e36;
+  border-radius: 5px;
+}
+.cam-settings .sync-drift[data-on='true'],
+.cam-settings .sync-drift[aria-pressed='true'] {
+  color: var(--mint);
+  background: #253831;
+}
+.cam-settings .sync-drift[aria-pressed='true'] {
+  box-shadow: 0 0 0 1px #66e5be75 inset;
+}
+.sync-ends,
+.sync-ends > div {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+.sync-ends {
+  flex-wrap: wrap;
+  margin-top: 8px;
+  padding: 9px 12px;
+  gap: 10px 18px;
+  border-radius: 6px;
+  background: #12161b;
+  border: 1px solid #343e45;
+  font-size: 12px;
+}
+.sync-ends > div:first-child {
+  display: grid;
+  gap: 3px;
+  margin-right: auto;
+}
+.sync-ends span {
+  color: #9eafbd;
+  font-variant-numeric: tabular-nums;
+}
+.sync-ends b,
+.sync-ends time {
+  color: var(--mint);
+}
+.sync-ends .number {
+  gap: 3px;
+  width: auto;
+}
+.sync-ends .number input {
+  width: 54px;
+}
+.sync-ends button:not(.secondary) {
+  flex-direction: column;
+  align-items: flex-start;
+  font-size: 11px;
+  gap: 2px;
+}
+.sync-ends time {
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+}
+.sync-ends .secondary {
+  height: 30px;
+  font-size: 12px;
+  padding: 0 9px;
+}
+@media (max-width: 1050px) {
+  .cam-settings .number input {
+    width: 47px;
+  }
+  .cam-settings .number {
+    gap: 2px;
+  }
+  .cam-settings > div {
+    padding: 5px 8px;
+    gap: 5px;
+  }
+  .cam-settings .sync-auto {
+    padding-inline: 6px;
+  }
+  .cam-settings .sync-drift {
+    padding-inline: 5px;
+  }
+}
+@media (max-width: 480px) {
+  .cam-settings > div {
+    flex-wrap: wrap;
+    height: auto;
+  }
+  .cam-settings select {
+    min-width: 70px;
+  }
+  .sync-ends > div {
+    justify-content: space-between;
+    flex: 1 0 100%;
+  }
+}

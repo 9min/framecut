@@ -1,3 +1,4 @@
+import { cameraFrame } from './camera-time.ts'
 import { FPS } from './primitives.ts'
 import { scaleVolume } from './volume.ts'
 import { isAudio as isAudioTrack } from './tracks.ts'
@@ -39,7 +40,7 @@ export function sourceTime(c: Clip, position: number) {
 // Resolve boundary ties at microsecond precision, below the smallest video tick.
 export const sampleMargin = 1e-6
 export function pictureTime(c: Clip, position: number, step = 1) {
-  if (c.visual) return position + c.visual.delta
+  if (c.visual) return cameraFrame(c.visual, position)
   const s = sourceTime(c, position)
   if (!c.clock?.reverse) return s
   // At a reverse cut use the frame immediately before the mapped source

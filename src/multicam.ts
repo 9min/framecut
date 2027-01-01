@@ -1,7 +1,8 @@
 import { blank, clip, id, stop, type Asset, type Clip, type Project } from './model.ts'
 import { isVideo, videos } from './tracks.ts'
 
-export type Angle = { id: string; delta: number }
+import { cameraSpan, sameAngle, validAngle, validSpan, type Angle } from './camera-time.ts'
+export type { Angle } from './camera-time.ts'
 export type Switch = { frame: number; camera: number }
 export type CameraEdit = { type: 'multicam'; id: string; angles: Angle[]; cuts: Switch[] }
 export type CameraRefine =
@@ -16,10 +17,10 @@ export function checkAngles(c: Clip, assets: Map<string, Asset>, angles: Angle[]
     angles.length > 4 ||
     angles[0]?.id !== c.asset ||
     angles[0]?.delta !== 0 ||
-    new Set(angles.map((a) => a.id)).size !== angles.length ||
+    angles[0]?.drift !== undefined ||
+    new Set(angles.map((a) => a?.id)).size !== angles.length ||
     angles.some(
-      (a) =>
-        assets.get(a.id)?.kind !== 'video' || !Number.isSafeInteger(a.delta) || Math.abs(a.delta) > 2592000,
+      (a) => !a || assets.get(a.id)?.kind !== 'video' || !validAngle(a, assets.get(c.asset)?.frames ?? 0),
     )
   )
     throw Error('기준 영상을 1번으로 지정하고 서로 다른 동영상 2~4개와 싱크를 확인하세요.')
@@ -59,7 +60,7 @@ export function cameraRun(p: Project, c: Clip) {
   }
   const cuts = run.map((x) => ({
     frame: x.start,
-    camera: x.visual ? angles.findIndex((a) => a.id === x.visual!.id && a.delta === x.visual!.delta) + 1 : 1,
+    camera: x.visual ? angles.findIndex((a) => sameAngle(a, x.visual!)) + 1 : 1,
   }))
   if (cuts.some((cut) => !cut.camera))
     throw Error('기준 영상과 동일한 원본의 다른 시간대는 멀티캠으로 사용할 수 없습니다.')
@@ -102,10 +103,13 @@ export function switchBounds(
   const left = angles[prev.camera - 1],
     right = angles[next.camera - 1]
   const start = first.start - first.offset
-  const min = Math.max(prev.frame + 1, start - right.delta, first.start + (index === 1 ? incoming : 0))
+  const hi = end - start
+  const nextSource = cameraSpan(right, first.offset, hi, assets.get(right.id)!.frames)
+  const prevSource = cameraSpan(left, first.offset, hi, assets.get(left.id)!.frames)
+  const min = Math.max(prev.frame + 1, start + nextSource.a, first.start + (index === 1 ? incoming : 0))
   const max = Math.min(
     (cuts[index + 1]?.frame ?? end) - 1,
-    start - left.delta + assets.get(left.id)!.frames,
+    start + prevSource.b,
     end - (index === cuts.length - 1 ? outgoing : 0),
   )
   return max >= min ? { min, max } : null
@@ -159,7 +163,7 @@ export function cutCameras(p: Project, c: Clip, action: CameraEdit | CameraRefin
       throw Error('전환 순서와 카메라 번호를 확인하세요.')
     const offset = first.offset + frame - first.start
     const source = assets.get(angle.id)!
-    if (offset + angle.delta < 0 || offset + angle.delta + len > source.frames)
+    if (!validSpan(angle, offset, len, source.frames))
       throw Error(camera + '번 카메라의 원본 구간을 벗어납니다. 전환점이나 싱크를 조정하세요.')
     return {
       ...first,
@@ -185,17 +189,19 @@ export function cameraGrid(p: Project, first: Clip, end: number, angles: Angle[]
   const grid = blank()
   grid.assets = p.assets
   grid.tracks = { order: ['V4', 'V3', 'V2', 'V1', 'A1'], names: {} }
-  grid.clips = angles.flatMap(({ id, delta }, i) => {
-    const a = p.assets.find((x) => x.id === id)!
-    const offset = first.offset + delta
-    const skip = Math.max(0, -offset)
-    const len = Math.min(end - first.start, a.frames - offset) - skip
+  grid.clips = angles.flatMap((angle, i) => {
+    const a = p.assets.find((x) => x.id === angle.id)!
+    const range = cameraSpan(angle, first.offset, first.offset + end - first.start, a.frames)
+    const skip = range.a - first.offset
+    const len = range.b - range.a
+    const ref = angle.drift ? p.assets.find((x) => x.id === first.asset)! : a
     if (len < 1) return []
     return [
       {
-        ...clip(a, first.start + skip, videos[i]),
+        ...clip(ref, first.start + skip, videos[i]),
         len,
-        offset: offset + skip,
+        offset: angle.drift ? range.a : range.a + angle.delta,
+        ...(angle.drift ? { visual: angle } : {}),
         scale: 50,
         x: !stacked && i % 2 ? 25 : -25,
         y: i < (stacked ? 1 : 2) ? -25 : 25,

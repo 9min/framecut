@@ -365,9 +365,20 @@
 
 보조 카메라의 **자동**을 누릅니다. 공통 대사나 박수 소리가 들어 있는 지점으로 이동해 시도하세요. 현재 싱크를 중심으로 앞뒤 20초를 탐색합니다. 한 번에 기준 원본의 최대 30초를 비교하며, 녹음의 음량 변화가 얼마나 비슷한지 표시합니다. 결과는 **싱크 반영**을 누른 다음에만 전환 창에 들어갑니다. 타임라인에 적용하기 전에 두 화면의 입 모양과 손동작을 확인하세요.
 
-두 원본 모두 소리가 있어야 하며 적어도 2초의 겹침이 필요합니다. 소리가 일정하거나 반복되어 여러 위치가 비슷하면 결과를 보류합니다. 프레임 단위로 고정된 차이를 보정하며, 장시간 녹음의 시계 오차를 늘이거나 줄이지는 않습니다. [Kdenlive의 기준 음향 정렬](https://docs.kdenlive.org/en/cutting_and_assembling/right_click_menu.html)을 참고했습니다.
+두 원본 모두 소리가 있어야 하며 적어도 2초의 겹침이 필요합니다. 소리가 일정하거나 반복되어 여러 위치가 비슷하면 결과를 보류합니다. **자동**은 전체 구간에 같은 프레임 차이를 적용합니다. 두 지점 보정을 해 둔 상태에서는 **고정 싱크로 변경**을 눌러야 이 값으로 바뀝니다. [Kdenlive의 기준 음향 정렬](https://docs.kdenlive.org/en/cutting_and_assembling/right_click_menu.html)을 참고했습니다.
 
 전환 창은 동기화할 원본을 보여 줍니다. 색 보정과 다른 트랙을 포함한 결과는 적용 후 미리보기에서 확인하세요. 배속을 적용한 클립은 지원하지 않습니다. [Kdenlive의 멀티캠 편집](https://docs.kdenlive.org/en/cutting_and_assembling/editing.html)과 [Premiere의 카메라 선택 단축키](https://helpx.adobe.com/premiere/desktop/edit-projects/set-up-multi-camera-sequences-for-editing/manage-multi-camera-thumbnails-in-the-project-panel.html)를 참고했습니다.
+
+#### 멀티캠의 처음과 끝에서 싱크 맞추기
+
+긴 인터뷰에서 처음 박수는 맞는데 끝으로 갈수록 입 모양이 어긋나는 경우 사용합니다.
+
+1. **Shift+M**으로 멀티캠을 열고 보조 카메라의 **두 지점**을 누릅니다.
+2. **시작**과 **끝**의 타임코드를 클릭해 양쪽 화면을 확인합니다. 기준보다 보조 원본에서 같은 동작이 3프레임 늦게 나오면 시작에 3을 입력합니다. 끝에서 13프레임 차이가 나면 끝에 13을 입력합니다.
+3. 재생하면서 **현재**의 보정량을 확인합니다. 중간 프레임들은 두 기준점 사이의 시간차를 선형으로 계산해 필요한 영상을 건너뛰거나 반복합니다. **차이 초기화**는 시작값을 구간 전체에 고정합니다.
+4. **타임라인에 적용**을 누릅니다. 1번 원본의 소리와 시퀀스 길이는 그대로입니다. 기준 시점은 1번 원본 안의 위치로 저장해 분할과 트림 뒤에도 유지합니다. 처음과 끝의 보조 원본 길이가 부족하면 해당 컷이나 전환점을 조정하세요.
+
+시간에 따라 싱크가 달라지는 보조 카메라 컷은 MP4로 출력하거나 Framecut 백업으로 전달하세요. OTIO·EDL 컷 목록에서는 이런 보정을 그대로 재현할 수 없어 안내를 표시합니다. [Premiere의 동기화 지점](https://helpx.adobe.com/premiere/desktop/edit-projects/set-up-multi-camera-sequences-for-editing/mark-clips-for-synchronization.html)과 [Kdenlive의 기준 소리 정렬](https://docs.kdenlive.org/en/cutting_and_assembling/right_click_menu.html)을 참고했습니다.
 
 ## 6. 인터뷰 또는 완성본을 다시 자르기
 

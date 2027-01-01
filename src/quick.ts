@@ -1,3 +1,4 @@
+import { calibrate } from './camera-time.ts'
 import { cameraRun, switchAt } from './multicam.ts'
 import { isAudio as isAudioTrack } from './tracks.ts'
 import { nextLane, nextText, type TextLane, type Channel, type Lane } from './tracks.ts'
@@ -113,6 +114,9 @@ export function parseCommands(
     const detach = s.match(/^(?:오디오|음향|소리)\s*분리(?:\s+(A[1-8]))?$/i)
     const sync = s.match(/^([AVT][1-8])\s*(리플|삽입)\s*동기화\s*(켜기|끄기)$/i)
     const pair = s.match(/^(?:영상과\s*)?(?:오디오|소리)\s*(싱크\s*맞추기|동기화|연결|(?:다시\s*)?합치기)$/)
+    const timing = s.match(
+      /^(?:멀티캠|카메라)\s*([2-4])번\s*싱크\s*([+-]?\d+)\s*(?:프레임|f)?(?:\s*(?:에서|→|~)\s*([+-]?\d+)\s*(?:프레임|f)?)?$/,
+    )
     const rollCam = s.match(
       /^(?:([\d.]+)\s*초(?:에|에서)?\s*)?멀티캠\s*전환점\s*([+-]?\d+)\s*프레임(?:\s*이동)?$/,
     )
@@ -162,7 +166,16 @@ export function parseCommands(
       }
     } else if (independent) op = { type: 'independentSequence', id: selection, name: independent[1] }
     else if (nest) op = { type: 'nest', ids, name: nest[1] }
-    else if (rollCam || replaceCam) {
+    else if (timing) {
+      if (!selected) throw Error('멀티캠의 기준 영상을 선택하세요.')
+      const { angles, cuts, first, end } = cameraRun(q, selected)
+      const i = +timing[1] - 1
+      if (!angles[i]) throw Error('보조 카메라 번호를 확인하세요.')
+      const a = first.offset,
+        b = a + end - first.start - 1
+      angles[i] = calibrate(angles[i], a, b, +timing[2], Number(timing[3] ?? timing[2]))
+      op = { type: 'multicam', id: selected.id, angles, cuts }
+    } else if (rollCam || replaceCam) {
       if (!selected) throw Error('멀티캠 컷을 선택하세요.')
       const at = (rollCam || replaceCam)![1]
       const f = at ? frame(at) : head

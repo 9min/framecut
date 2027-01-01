@@ -13,6 +13,7 @@ import {
   SkipBack,
   SkipForward,
 } from 'lucide-react'
+import { cameraFrame, calibrate, type Angle } from './camera-time.ts'
 import { alignSources } from './analyze.ts'
 import type { Alignment } from './sync-audio.ts'
 import { Modal, Icon, NumberBox, fill } from './ui.tsx'
@@ -63,6 +64,7 @@ export function Multicam({
   const session = useMemo(() => cameraRun(p, c), [p, c])
   const { first, end } = session
   const [angles, setAngles] = useState(session.angles)
+  const [adjust, selectAdjust] = useState<number>()
   const [cuts, setCuts] = useState(session.cuts)
   const job = useRef<AbortController | null>(null)
   const [sync, setSync] = useState<{ i: number; progress?: number; result?: Alignment; error?: string }>()
@@ -160,7 +162,8 @@ export function Multicam({
         bank.files,
         first.asset,
         angles[i].id,
-        angles[i].delta,
+        cameraFrame(angles[i], first.offset + position - first.start) -
+          (first.offset + position - first.start),
         { a: first.offset, b: first.offset + end - first.start },
         first.offset + position - first.start,
         controller.signal,
@@ -196,7 +199,7 @@ export function Multicam({
     const angle = angles[i]
     if (!angle) return
     const at = playing ? Number(monitor.canvas?.dataset.frame ?? position) : position
-    const pos = first.offset + at - first.start + angle.delta
+    const pos = cameraFrame(angle, first.offset + at - first.start)
     if (pos < 0 || pos >= assets.get(angle.id)!.frames) return
     const frame = whole || replace ? cuts[cutIndex(cuts, at)].frame : at
     write(switchAt(cuts, frame, i + 1))
@@ -363,7 +366,7 @@ export function Multicam({
               <div>
                 {(stacked ? [0, 1] : [0, 1, 2, 3]).map((i) => {
                   const a = angles[i]
-                  const pos = first.offset + position - first.start + (a?.delta ?? 0)
+                  const pos = a ? cameraFrame(a, first.offset + position - first.start) : 0
                   const absent = a && (pos < 0 || pos >= assets.get(a.id)!.frames)
                   return a ? (
                     <button
@@ -539,18 +542,35 @@ export function Multicam({
                       </option>
                     ))}
                   </select>
-                  <NumberBox
-                    label={i + 1 + '번 싱크'}
-                    prefix="싱크"
-                    value={a.delta}
-                    min={first.start - end - first.offset + 1}
-                    max={assets.get(a.id)!.frames - first.offset - 1}
-                    unit="f"
-                    change={(delta) => {
+                  {!a.drift && (
+                    <NumberBox
+                      label={i + 1 + '번 싱크'}
+                      prefix="싱크"
+                      value={a.delta}
+                      min={first.start - end - first.offset + 1}
+                      max={assets.get(a.id)!.frames - first.offset - 1}
+                      unit="f"
+                      change={(delta) => {
+                        setPlaying(false)
+                        setAngles(angles.map((x, j) => (j === i ? { ...x, delta: Math.round(delta) } : x)))
+                      }}
+                    />
+                  )}
+                  <button
+                    type="button"
+                    className="sync-drift"
+                    aria-label={i + 1 + '번 두 지점 싱크'}
+                    aria-pressed={adjust === i}
+                    disabled={end - first.start < 2}
+                    data-on={!!a.drift}
+                    title="첫 장면과 마지막 장면의 싱크를 따로 맞춥니다"
+                    onClick={() => {
                       setPlaying(false)
-                      setAngles(angles.map((x, j) => (j === i ? { ...x, delta: Math.round(delta) } : x)))
+                      selectAdjust(adjust === i ? undefined : i)
                     }}
-                  />
+                  >
+                    {a.drift ? a.delta + ' → ' + (a.delta + a.drift.change) + 'f' : '두 지점'}
+                  </button>
                   <button
                     className="sync-auto"
                     disabled={!canAlign(i)}
@@ -574,6 +594,7 @@ export function Multicam({
                         setPlaying(false)
                         undo.current = []
                         redo.current = []
+                        if (adjust === i) selectAdjust(undefined)
                         setAngles(angles.slice(0, i))
                       }}
                     />
@@ -583,6 +604,20 @@ export function Multicam({
             </div>
           ))}
         </div>
+        {adjust !== undefined && angles[adjust] && (
+          <SyncEnds
+            i={adjust}
+            angle={angles[adjust]}
+            first={first}
+            end={end}
+            seek={seek}
+            position={position}
+            update={(next) => {
+              setPlaying(false)
+              setAngles(angles.with(adjust, next))
+            }}
+          />
+        )}
         {sync && (
           <div role="status" className="sync-suggestion">
             <b>{sync.i + 1}번 싱크</b>
@@ -597,10 +632,12 @@ export function Multicam({
                   className="secondary"
                   onClick={() => {
                     setPlaying(false)
-                    setAngles(angles.map((x, i) => (i === sync.i ? { ...x, delta: sync.result!.delta } : x)))
+                    setAngles(
+                      angles.map((x, i) => (i === sync.i ? { id: x.id, delta: sync.result!.delta } : x)),
+                    )
                   }}
                 >
-                  싱크 반영
+                  {angles[sync.i]?.drift ? '고정 싱크로 변경' : '싱크 반영'}
                 </button>
               </>
             ) : sync.error ? (
@@ -638,5 +675,78 @@ export function Multicam({
         </div>
       </div>
     </Modal>
+  )
+}
+
+function SyncEnds({
+  i,
+  angle,
+  first,
+  end,
+  position,
+  seek,
+  update,
+}: {
+  i: number
+  angle: Angle
+  first: Clip
+  end: number
+  position: number
+  seek: (n: number) => void
+  update: (x: Angle) => void
+}) {
+  const a = first.offset,
+    b = a + end - first.start - 1
+  const initial = cameraFrame(angle, a) - a
+  const last = cameraFrame(angle, b) - b
+  const f = a + position - first.start
+  const offset = cameraFrame(angle, f) - f
+  const sign = (n: number) => (n > 0 ? '+' : '') + n + 'f'
+  const delta = last - initial
+  return (
+    <div className="sync-ends" role="group" aria-label={i + 1 + '번 싱크 보정'}>
+      <div>
+        <b>{i + 1}번 · 두 지점 싱크</b>
+        <span>
+          차이 {sign(delta)} · 현재 {sign(offset)}
+        </span>
+      </div>
+      {[false, true].map((tail) => {
+        const where = tail ? end - 1 : first.start
+        const name = tail ? '끝' : '시작'
+        const other = tail ? initial : last
+        return (
+          <div key={name}>
+            <button
+              type="button"
+              aria-label={i + 1 + '번 싱크 ' + name + ' 위치 보기'}
+              onClick={() => seek(where)}
+            >
+              {name} <time>{tc(where)}</time>
+            </button>
+            <NumberBox
+              label={i + 1 + '번 ' + name + ' 싱크'}
+              unit="f"
+              min={Math.max(-2592000, other - (b - a) + 1)}
+              max={Math.min(2592000, other + (b - a) - 1)}
+              value={tail ? last : initial}
+              change={(v) => {
+                const n = Math.round(v)
+                update(calibrate(angle, a, b, tail ? initial : n, tail ? n : last))
+              }}
+            />
+          </div>
+        )
+      })}
+      <button
+        type="button"
+        className="secondary"
+        disabled={!angle.drift}
+        title="시작 싱크를 전체 구간에 고정합니다."
+        onClick={() => update({ id: angle.id, delta: initial })}
+      >
+        차이 초기화
+      </button>
+    </div>
   )
 }

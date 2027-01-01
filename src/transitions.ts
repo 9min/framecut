@@ -1,3 +1,4 @@
+import { cameraSpan } from './camera-time.ts'
 import { isVideo } from './tracks.ts'
 import type { Clip, Project } from './model.ts'
 export const transitionKinds = ['dissolve', 'black', 'white', 'wipe', 'wipeRight'] as const
@@ -112,6 +113,10 @@ export function repeats(p: Project, left: Clip, right: Clip, frames: number) {
   function available(c: Clip, before: boolean) {
     const a = p.assets.find((a) => a.id === (c.visual?.id || c.asset))!
     if (a.kind === 'image') return Infinity
+    if (c.visual?.drift) {
+      const limit = cameraSpan(c.visual, c.offset - frames, c.offset + c.len + frames, a.frames)
+      return before ? c.offset - limit.a : limit.b - c.offset - c.len
+    }
     const offset = c.offset + (c.visual?.delta || 0)
     return before ? offset : (!c.visual && c.clock ? c.clock.duration : a.frames) - offset - c.len
   }

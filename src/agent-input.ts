@@ -1,6 +1,11 @@
 import { z } from 'zod'
 import { noteKinds, noteLimit, noteCount } from './notes.ts'
 const scalar = z.number()
+const angle = z.object({
+  id: z.string(),
+  delta: scalar,
+  drift: z.object({ a: scalar, b: scalar, change: scalar }).optional(),
+})
 const turn = z.strictObject({
   prompt: z.string().trim().min(1).max(3000),
   answer: z.string().max(1600),
@@ -117,11 +122,8 @@ export const agentInput = z.strictObject({
             }),
           )
           .optional(),
-        rig: z
-          .array(z.object({ id: z.string(), delta: scalar }))
-          .max(4)
-          .optional(),
-        visual: z.object({ id: z.string(), delta: scalar }).optional(),
+        rig: z.array(angle).max(4).optional(),
+        visual: angle.optional(),
       }),
     ),
     mixer: z

@@ -369,7 +369,7 @@ export async function* frames(
     let read = readers.get(c)
     if (!read) {
       const src = await bank.video(asset)
-      const limit = handle ? asset.frames : undefined
+      const limit = handle || c.visual?.drift ? asset.frames : undefined
       read =
         c.clock?.reverse && !c.visual
           ? reverseFrames(src.video!, c, i, end, src.origin, asset, step, limit)

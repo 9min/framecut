@@ -111,6 +111,13 @@ try {
       { frame: 115, camera: 2 },
     ],
   }
+  const drift = { a: 0, b: 299, change: -6 }
+  const aligned = await invoke('edit_preview', {
+    ...scope,
+    operations: [{ ...sequence, angles: [sequence.angles[0], { ...sequence.angles[1], delta: 2, drift }] }],
+  })
+  assert.deepEqual(aligned.result.clips.find((c) => c.visual).visual.drift, drift)
+  assert.match(aligned.changes[0], /00:00:00:00 2f → 00:00:09:29 -4f/)
   const cameras = await invoke('edit_preview', {
     ...scope,
     operations: [

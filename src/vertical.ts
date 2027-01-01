@@ -1,3 +1,4 @@
+import { cameraFrame } from './camera-time.ts'
 import { FPS, edit, id, validate, type Asset, type Project } from './model.ts'
 export type Candidate = { asset: Asset; offset: number }
 export function openings(p: Project) {
@@ -6,7 +7,9 @@ export function openings(p: Project) {
   if (!first || firstAsset?.kind !== 'video') throw Error('V1의 시작에 동영상 클립이 필요합니다.')
   if (p.locks.V1 || p.muted.V1) throw Error('V1을 표시하고 잠금을 해제하세요.')
   const len = Math.min(FPS * 3, first.len)
-  const list: Candidate[] = [{ asset: firstAsset, offset: first.offset + (first.visual?.delta || 0) }]
+  const list: Candidate[] = [
+    { asset: firstAsset, offset: first.visual ? cameraFrame(first.visual, first.offset) : first.offset },
+  ]
   for (const asset of p.assets) {
     if (asset.kind === 'video' && asset !== firstAsset && asset.frames >= len) list.push({ asset, offset: 0 })
   }

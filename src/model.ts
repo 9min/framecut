@@ -10,6 +10,7 @@ import {
 import { expandSequence } from './expand-sequence.ts'
 import { alignRecording, type RecordingEdit } from './recording.ts'
 import { addAdjustment, checkLayer, type AdjustmentEdit } from './adjustment.ts'
+import { validAngle, validSpan, sameAngle } from './camera-time.ts'
 import { checkAngles, cutCameras, type CameraEdit, type CameraRefine, type Angle } from './multicam.ts'
 import { checkVolume, volumeEdit, type VolumePoint, type VolumeEdit } from './volume.ts'
 import { audioTarget, joinAudio, type DetachEdit, type PairEdit } from './audio-edits.ts'
@@ -373,10 +374,7 @@ function validateTimeline(p: Project) {
     }
     if (c.rig !== undefined) {
       checkAngles(c, assets, c.rig)
-      guard(
-        !c.visual || c.rig.some((a) => a.id === c.visual?.id && a.delta === c.visual.delta),
-        '멀티캠 원본을 확인하세요.',
-      )
+      guard(!c.visual || c.rig.some((a) => sameAngle(a, c.visual!)), '멀티캠 원본을 확인하세요.')
     }
     checkGrade(c, lookIds)
     checkStyle(c)
@@ -405,13 +403,11 @@ function validateTimeline(p: Project) {
       )
       if (c.visual) {
         const replacement = assets.get(c.visual.id)
-        const start = c.offset + c.visual.delta
         guard(
           !isAudio(c.lane) &&
             replacement?.kind === 'video' &&
-            Number.isSafeInteger(start) &&
-            start >= 0 &&
-            start + c.len <= replacement.frames,
+            validAngle(c.visual, src.frames) &&
+            validSpan(c.visual, c.offset, c.len, replacement.frames),
           '교체 영상의 길이를 벗어납니다.',
         )
       }
