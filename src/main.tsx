@@ -48,6 +48,7 @@ import { SelectionPanel } from './selection-ui.tsx'
 import type { Transport } from './commands.ts'
 import { axes, pose } from './motion.ts'
 import { preloadProxies, useProxies } from './proxy.tsx'
+import type { Placement } from './fit-source.ts'
 import type { SourceSound } from './model.ts'
 import type { Span } from './source.tsx'
 import { rippleTrim } from './model.ts'
@@ -514,7 +515,15 @@ function App({ s }: { s: Session }) {
     const keep = continuePlayback(s.state.project, target.project)
     if (!keep) {
       pause()
-      setRange({})
+      // Keep usable timeline marks while auditioning a different take.
+      // Switching a project or nested sequence always clears its local range.
+      if (
+        !region ||
+        target.project.id !== project.id ||
+        target.project.focus?.path.at(-1)?.seq !== currentSequence ||
+        region.b > duration(target.project)
+      )
+        setRange({})
     }
     setTemp(undefined)
     void s.history(back, keep).catch(message)
@@ -669,12 +678,13 @@ function App({ s }: { s: Session }) {
     lane: Lane,
     audio?: SourceSound,
     atHead = false,
+    fitted?: Placement,
   ) {
     const target =
       mode === 'add' && !atHead
         ? Math.max(endOfLane(project, lane), isAudio(audio) ? endOfLane(project, audio) : 0)
         : s.state.head
-    const c = { ...clip(asset, target, lane), offset: span.a, len: span.b - span.a }
+    const c = { ...clip(asset, target, lane), offset: span.a, len: span.b - span.a, ...fitted }
     if (act({ type: 'place', clip: c, mode, audio }, c.id, c.start)) setSample(undefined)
   }
   function insert(asset: Asset, lane: Lane = asset.kind === 'audio' ? 'A1' : 'V1', f?: number) {
@@ -2003,7 +2013,8 @@ function App({ s }: { s: Session }) {
                 }
               : undefined
           }
-          place={(m, span, lane, audio) => place(sample, m, span, lane, audio)}
+          region={region}
+          place={(m, span, lane, audio, fitted) => place(sample, m, span, lane, audio, false, fitted)}
           asset={sample}
           files={s.files}
           close={() => setSample(undefined)}

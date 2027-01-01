@@ -21,6 +21,7 @@ const total = (key) => results.reduce((s, r) => s + r[key], 0)
 const pairs = proxy.before.samples.map((ms, i) => [ms, proxy.after.samples[i]])
 const max = Math.ceil(Math.max(...pairs.flat()) / 50) * 50
 const labels = {
+  'fit-source': '3점·4점 구간 편집 · 120프레임을 90프레임으로 맞추고 분리 음향과 동기 확인',
   balance: '화이트 밸런스 표본, 비교, 레이어, 채팅과 좁은 화면',
   tone: '색온도·노출·명암과 중첩·조정 레이어 및 MP4 150장 대조',
   'preview-color': '색 보정만 우회한 중첩·조정 레이어와 MP4 원본 보정 대조',

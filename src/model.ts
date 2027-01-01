@@ -738,7 +738,10 @@ export function edit(p: Project, a: Action): Project {
           asset?.kind === 'video' &&
             asset.hasSound &&
             isVideo(incoming.lane) &&
-            !incoming.clock &&
+            (!incoming.clock ||
+              (incoming.clock.from > 0 &&
+                incoming.clock.from === incoming.clock.to &&
+                !incoming.clock.reverse)) &&
             !incoming.group,
           '소리가 있는 원본 영상을 영상 트랙에 배치하세요.',
         )
@@ -757,6 +760,7 @@ export function edit(p: Project, a: Action): Project {
             group,
             offset: incoming.offset,
             len: incoming.len,
+            ...(incoming.clock ? { clock: incoming.clock } : {}),
           })
         }
       }

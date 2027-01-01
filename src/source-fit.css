@@ -1,0 +1,124 @@
+.source-fit {
+  border: 1px solid #3a3e46;
+  border-radius: 8px;
+  margin: 10px 0 0;
+  padding: 9px 11px;
+  background: #191b20;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.source-fit label,
+.fit-span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+}
+.source-fit select {
+  height: 30px;
+  max-width: 70%;
+  border: 1px solid #484c55;
+  border-radius: 6px;
+  padding: 2px 8px;
+  background: #2f3239;
+  color: white;
+}
+.source-view .place.fitting .secondary {
+  color: var(--mint);
+  border-color: #3c7269;
+  background: #203d36;
+}
+.source-view .place.fitting .secondary:hover:not(:disabled) {
+  background: #29554b;
+}
+.source-view .append-raw {
+  margin-top: 12px;
+}
+.source-media,
+.source-placement {
+  min-width: 0;
+}
+@media (min-width: 900px) {
+  dialog:has(.source-range) {
+    width: min(1080px, 96vw);
+  }
+  .source-range {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(342px, 1fr);
+    gap: 24px;
+  }
+  .source-range video {
+    max-height: min(45dvh, 362px);
+  }
+  .source-range .source-placement {
+    border-left: 1px solid var(--line);
+    padding-left: 20px;
+  }
+  .source-range .source-target {
+    flex-basis: 155px;
+  }
+  .source-range .source-target select {
+    padding-inline: 7px;
+  }
+  .source-range .place > * {
+    min-width: 130px;
+  }
+}
+@media (max-width: 500px) {
+  dialog:has(.source-range) > section {
+    padding: 16px;
+  }
+}
+.fit-span {
+  margin-top: 7px;
+  font-size: 11.5px;
+  color: #b4bbc5;
+}
+.fit-span b {
+  min-width: 55px;
+  text-align: right;
+  font-weight: 550;
+}
+.fit-span time {
+  margin-left: auto;
+}
+.fit-span.result {
+  color: var(--mint);
+}
+.source-fit .fit-pitch {
+  justify-content: flex-start;
+  gap: 6px;
+  margin-top: 9px;
+}
+.source-fit input {
+  accent-color: var(--mint);
+  margin: 0;
+}
+.source-fit p {
+  margin: 9px 0 0;
+  font-size: 11.5px;
+  color: #b4bbc5;
+  line-height: 1.5;
+  word-break: keep-all;
+}
+.source-fit [role='alert'] {
+  color: #f2bc86;
+}
+@media (max-width: 480px) {
+  .source-fit {
+    padding: 8px;
+  }
+  .fit-span {
+    gap: 3px;
+    flex-wrap: wrap;
+  }
+  .fit-span time {
+    font-size: 10.5px;
+  }
+  .fit-span b {
+    min-width: 38px;
+  }
+  .source-fit select {
+    max-width: 66%;
+  }
+}

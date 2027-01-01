@@ -4,6 +4,7 @@ import { isAudio as isAudioTrack } from './tracks.ts'
 import { nextLane, nextText, type TextLane, type Channel, type Lane } from './tracks.ts'
 import { audioPairs } from './audio-edits.ts'
 import { themes } from './titles.ts'
+import type { FitMethod } from './fit-source.ts'
 import { rippleTrim } from './model.ts'
 import { type Op, plan } from './commands.ts'
 import { type Project, type Clip, FPS, SPF, at, stop } from './model.ts'
@@ -131,7 +132,7 @@ export function parseCommands(
       /^(?:([\d.]+)\s*초(?:에|에서)?\s*)?(?:멀티캠|카메라)\s*([1-4])번?(?:으로)?(?:\s*전환)?$/,
     )
     const media = s.match(
-      /^(.+?)\s+(\d+(?:\.\d+)?)초부터\s*(\d+(?:\.\d+)?)초까지\s+([VA][1-8])(?:\s*(?:\+\s*)?(A[1-8]|영상만))?\s+(삽입|덮어쓰기)$/i,
+      /^(.+?)\s+(\d+(?:\.\d+)?)초부터\s*(\d+(?:\.\d+)?)초까지\s+([VA][1-8])(?:\s*(?:\+\s*)?(A[1-8]|영상만))?\s+(삽입|덮어쓰기)(?:\s+(\d+(?:\.\d+)?)초\s*~\s*(\d+(?:\.\d+)?)초\s+(원본 IN|원본 OUT|타임라인 IN|타임라인 OUT|속도 맞춤)(?:\s+(음높이 유지))?)?$/i,
     )
     const independent = s.match(/^(?:시퀀스\s*)?독립\s*사본(?:\s+(.+))?$/)
     const nest = s.match(/^(?:시퀀스\s*)?중첩(?:\s+(.+))?$/)
@@ -170,7 +171,24 @@ export function parseCommands(
         mode: media[6] === '삽입' ? 'insert' : 'overwrite',
         offset,
         len: end - offset,
-        frame: head,
+        frame: media[7] ? frame(media[7]) : head,
+        ...(media[7]
+          ? {
+              fit: {
+                end: frame(media[8]),
+                method: (
+                  {
+                    '원본 IN': 'sourceIn',
+                    '원본 OUT': 'sourceOut',
+                    '타임라인 IN': 'timelineIn',
+                    '타임라인 OUT': 'timelineOut',
+                    '속도 맞춤': 'speed',
+                  } as Record<string, FitMethod>
+                )[media[9].toUpperCase()],
+                preservePitch: !!media[10],
+              },
+            }
+          : {}),
       }
     } else if (independent) op = { type: 'independentSequence', id: selection, name: independent[1] }
     else if (nest) op = { type: 'nest', ids, name: nest[1] }

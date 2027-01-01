@@ -315,6 +315,28 @@ try {
   assert.equal(placements.length, 2)
   assert.ok(placements[0].group && placements[0].group === placements[1].group)
   assert.equal(patched.framesAfter, 660)
+  const fourPoint = {
+    type: 'place',
+    mode: 'overwrite',
+    asset: ctx.clips[1].asset,
+    lane: 'V1',
+    audio: 'A1',
+    frame: 60,
+    offset: 30,
+    len: 120,
+    fit: { method: 'speed', end: 150, preservePitch: true },
+  }
+  const fitted = await invoke('edit_preview', { ...scope, operations: [fourPoint] })
+  assert.match(fitted.changes[0], /133.3333% · 음높이 유지/)
+  assert.equal(fitted.framesAfter, 600)
+  assert.equal(fitted.result.clips[0].len, 90)
+  assert.ok(fitted.result.clips[0].clock.preservePitch)
+  assert.deepEqual(fitted.result.clips[0].clock, fitted.result.clips[1].clock)
+  await invoke(
+    'edit_preview',
+    { ...scope, operations: [{ ...fourPoint, fit: { method: 'speed', end: 65 } }] },
+    true,
+  )
   const temp = await invoke('edit_preview', {
     ...scope,
     operations: [

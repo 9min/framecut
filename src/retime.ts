@@ -1,7 +1,7 @@
 import { cameraFrame } from './camera-time.ts'
 import { FPS } from './primitives.ts'
 import { scaleVolume } from './volume.ts'
-import { isAudio as isAudioTrack } from './tracks.ts'
+import { isAudio as isAudioTrack, isVideo } from './tracks.ts'
 import { pose, type Point } from './motion.ts'
 import type { Clip, Project, Range } from './model.ts'
 
@@ -51,11 +51,11 @@ export function pictureTime(c: Clip, position: number, step = 1) {
   return Math.max(c.clock.lo, before)
 }
 const valid = (n: number) => Number.isInteger(n) && n >= 25 && n <= 400
-// A synchronized microphone may need a correction smaller than one percent.
-// Permit fractions only when a uniform audio clock exactly matches its source interval.
+// An aligned microphone or an exact four-point fit can need fractional rates.
+// Permit them only on a uniform clock that matches the source bounds exactly.
 function calibrated(c: Clip, r: Clock) {
   return (
-    isAudioTrack(c.lane) &&
+    (isAudioTrack(c.lane) || (isVideo(c.lane) && Number.isSafeInteger(r.lo) && Number.isSafeInteger(r.hi))) &&
     Number.isFinite(r.from) &&
     !r.reverse &&
     r.from === r.to &&

@@ -51,6 +51,7 @@ const jobs = group.length
       'duck-captions',
       'attributes',
       'source',
+      'fit-source',
       'patch',
       'match',
       'retime',
