@@ -138,6 +138,18 @@ try {
   assert.equal(sample.reading.blocks, 7)
   await invoke('editor_loudness', { ...scope, measurement: { range: { a: 70, b: 10 } } }, true)
   assert.equal((await invoke('editor_context')).revision, revision)
+  const gapPreview = await invoke('edit_preview', {
+    ...scope,
+    operations: [
+      { type: 'lift', a: 120, b: 150 },
+      { type: 'lift', a: 280, b: 285 },
+      { type: 'closeGaps', maxFrames: 10 },
+    ],
+  })
+  assert.equal(gapPreview.framesAfter, 595)
+  assert.match(gapPreview.changes[2], /1곳 · 5프레임/)
+  assert.equal(gapPreview.result.clips.find((c) => c.offset === 285)?.start, 280)
+  await invoke('edit_preview', { ...scope, operations: [{ type: 'closeGaps', frame: 210 }] }, true)
   const nested = await invoke('edit_preview', {
     ...scope,
     operations: [{ type: 'nest', ids: ctx.clips.map((c) => c.id), name: 'Interview' }],
@@ -487,6 +499,7 @@ try {
   assert.deepEqual(afterSource.viewer.sourceMarks[asset], { a: 30, b: 90 })
   assert.equal(afterSource.revision, revision)
   for (const [name, label] of [
+    ['gaps', '빈 구간 닫기'],
     ['colorPresets', '프리셋 파일 가져오기'],
     ['whiteBalance', '색 맞추기'],
     ['mixer', '믹서 재생'],

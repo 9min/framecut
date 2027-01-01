@@ -1,0 +1,142 @@
+dialog:has(.gap-tool) {
+  width: min(514px, 96vw);
+  max-height: calc(100dvh - 24px);
+  overscroll-behavior: contain;
+}
+.gap-tool {
+  display: grid;
+  gap: 14px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.gap-mode,
+.gap-filters,
+.gap-filters label,
+.gap-foot,
+.gap-tracks > div,
+.gap-list > div,
+.gap-list nav,
+.gap-estimate,
+.gap-estimate div {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.gap-mode {
+  border-radius: 8px;
+  padding: 3px;
+  background: #15161a;
+  gap: 3px;
+}
+.gap-mode button {
+  height: 30px;
+  border-radius: 5px;
+  flex: 1;
+  color: #b4b8c3;
+  white-space: nowrap;
+}
+.gap-mode button[aria-pressed='true'] {
+  background: #34363e;
+  color: white;
+}
+.gap-mode button:disabled {
+  opacity: 0.4;
+}
+.gap-filters,
+.gap-tracks > div:first-child,
+.gap-foot,
+.gap-estimate {
+  justify-content: space-between;
+}
+.gap-filters select {
+  border-radius: 6px;
+  padding: 6px;
+  background: var(--field);
+}
+.gap-filters input {
+  accent-color: var(--mint);
+  margin: 0;
+}
+.gap-tracks {
+  display: grid;
+  gap: 8px;
+  border-top: 1px solid #34363d;
+  padding-top: 10px;
+}
+.gap-tracks button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: #292b31;
+  border-radius: 5px;
+  padding: 6px 9px;
+  justify-content: center;
+  min-width: 50px;
+  color: #afb4c1;
+}
+.gap-tracks button[aria-pressed='true'] {
+  color: var(--mint);
+  background: #66e5be18;
+}
+.gap-tool small,
+.gap-estimate span,
+.gap-list span {
+  color: #abb0ba;
+  word-break: keep-all;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.gap-estimate {
+  border-radius: 7px;
+  padding: 11px 12px;
+  background: #14161a;
+}
+.gap-estimate time:last-child {
+  color: var(--mint);
+}
+.gap-list {
+  display: grid;
+  gap: 8px;
+  padding: 0 6px;
+}
+.gap-list span {
+  margin-left: auto;
+}
+.gap-list svg {
+  color: var(--dim);
+}
+.gap-list nav {
+  justify-content: center;
+}
+.gap-list nav button {
+  font-size: 11px;
+  height: 25px;
+}
+.gap-foot {
+  border-top: 1px solid #36383f;
+  padding-top: 13px;
+}
+.gap-foot small {
+  flex: 1 1 185px;
+}
+.gap-alert {
+  background: #f8b46713;
+  color: #ffcc8f;
+  border-radius: 6px;
+  padding: 12px;
+  line-height: 1.5;
+  word-break: keep-all;
+}
+@media (max-width: 480px) {
+  .gap-list svg {
+    display: none;
+  }
+  .gap-list {
+    padding: 0;
+  }
+  .gap-mode button {
+    font-size: 11px;
+    padding: 0 2px;
+  }
+}

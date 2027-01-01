@@ -42,6 +42,7 @@ const map: Record<string, Entry[]> = {
     ['현재 컷에 구간 지정', 'X', 'mark clip range'],
     ['선택 항목에 구간 지정', 'Shift+X', 'mark selection range'],
     ['구간 해제', 'Alt+X', 'clear in out'],
+    ['빈 구간 닫기', 'Alt+G', 'close gaps remove space'],
     ['구간 들어내기', ';', 'lift'],
     ['구간 리플 삭제 미리보기', "'", 'extract'],
     ['크로스 디졸브', 'D', 'transition'],

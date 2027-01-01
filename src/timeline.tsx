@@ -12,6 +12,7 @@ import { Wave, useWaveforms } from './waveform.tsx'
 import type { Sources } from './media.ts'
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import {
+  FoldHorizontal,
   ArrowLeftToLine,
   ArrowRightToLine,
   Copy,
@@ -54,6 +55,7 @@ import { Icon, fill } from './ui.tsx'
 type Props = {
   message: (m: unknown) => void
   editRegion: () => void
+  gaps: () => void
   manage: () => void
   files: Sources
   follow: React.RefObject<(f: number) => void>
@@ -436,6 +438,7 @@ type Drag = {
 export function Timeline({
   message,
   editRegion,
+  gaps,
   manage,
   files,
   follow,
@@ -887,6 +890,7 @@ export function Timeline({
           className={p.notes?.some((n) => !n.done) ? 'has-open-notes' : ''}
         />
         <Icon icon={Type} label="자막 추가 (T)" onClick={addText} />
+        <Icon icon={FoldHorizontal} label="빈 구간 닫기 (Alt+G)" onClick={gaps} disabled={!length} />
         <Icon icon={Layers2} label="트랙 관리" onClick={manage} />
         <i />
         <Icon

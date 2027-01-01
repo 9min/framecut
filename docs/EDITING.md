@@ -229,6 +229,17 @@
 
 [Premiere의 프레임 누락 표시](https://helpx.adobe.com/premiere/desktop/get-started/source-and-program-monitor-adjustments/enable-dropped-frame-indicator.html)와 [Kdenlive의 미리보기 해상도](https://docs.kdenlive.org/en/user_interface/monitors.html)를 참고했습니다. Framecut의 집계는 캔버스 제출과 Web Audio 예약을 기준으로 합니다. 디스플레이와 스피커의 실제 지연은 별도로 확인하세요.
 
+### 빈 구간 닫기
+
+러프 컷을 끝낸 뒤 클립 사이에 남은 여백을 줄일 때 씁니다. [Kdenlive의 Remove Space](https://docs.kdenlive.org/en/user_interface/menu/sequence_menu.html)와 [Premiere의 시퀀스 정리](https://helpx.adobe.com/in/premiere/desktop/edit-projects/change-clip-sequence/simplify-sequence.html)를 참고했습니다.
+
+1. 타임라인의 **빈 구간 닫기** 또는 **Alt+G**를 누릅니다. 전체 길이, 재생 헤드가 있는 빈 구간, IN·OUT 안에 완전히 들어간 빈 구간 중에서 고릅니다.
+2. 1~3프레임의 짧은 틈만 정리하려면 길이를 **3프레임 이하**로 지정합니다. 도입부 여백이 필요하면 **맨 앞 빈 구간 포함**을 해제합니다.
+3. 함께 옮길 트랙이 동시에 비는 시간만 찾습니다. 숨긴 자막과 꺼 둔 클립도 보호합니다. 배경 음악이 계속 이어지면 전체 트랙에는 빈 구간이 없을 수 있습니다. 음악을 제외하고 영상과 대사만 당기려면 트랙을 직접 지정한 뒤 싱크를 확인하세요.
+4. 닫을 위치, 당길 프레임 수, 예상 길이를 확인한 뒤 적용합니다. 이동하는 컷이 잠겼거나 같은 그룹의 컷끼리 상대 간격이 바뀌면 적용할 수 없습니다. 전체 트랙을 자동으로 정리할 때 리플 동기화를 꺼 둔 트랙이 이동해야 하면 먼저 알려 줍니다.
+
+전체 트랙을 옮길 때 마커와 검토 메모도 같이 이동합니다. 여백 안에 있던 마커는 연결 지점에서 합치고, 메모는 같은 지점에 남겨 재검토할 수 있게 표시합니다. 일부 트랙만 선택하면 마커와 메모는 원래 시점에 남습니다. 중첩 안에서는 바깥 타임라인의 컷 길이가 유지됩니다. 실행 취소 한 번으로 되돌릴 수 있습니다.
+
 ### 음악을 유지하면서 영상 2초만 비우거나 당기기
 
 1. 3초 지점에서 I를, 5초 지점에서 O를 누릅니다. 아웃 지점은 편집 범위에서 빠집니다.

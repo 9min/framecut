@@ -20,6 +20,7 @@ import {
   ProxyManager,
   PeakPanel,
   TrackPanel,
+  GapPanel,
   ZonePanel,
   AttributeDialog,
   Exchange,
@@ -1220,6 +1221,7 @@ function App({ s }: { s: Session }) {
         KeyH: () => setGuides(!guides),
         KeyG: () => {
           if (e.shiftKey) changeColor(!showColor)
+          else if (e.altKey && total) open('gaps')
         },
         KeyB: () => {
           if (e.shiftKey) comparison.toggle()
@@ -1738,6 +1740,7 @@ function App({ s }: { s: Session }) {
       <div className="timeline-zone" style={{ height: tlHeight }}>
         <Timeline
           message={message}
+          gaps={() => open('gaps')}
           manage={() => open('tracks')}
           editRegion={() => zone()}
           files={s.files}
@@ -1795,6 +1798,21 @@ function App({ s }: { s: Session }) {
           targets={members(project, s.picked).filter((c) => c.id !== clipboard.current?.clips[0].id)}
           act={act}
           close={() => setModal('')}
+        />
+      )}
+      {modal === 'gaps' && (
+        <GapPanel
+          p={project}
+          head={head}
+          range={region}
+          close={() => setModal('')}
+          apply={(next, to) => {
+            if (project !== s.state.project) return message('편집 내용이 변경되었습니다. 다시 열어 주세요.')
+            setModal('')
+            setRange({})
+            setTemp(undefined)
+            s.commit(next, selection, to)
+          }}
         />
       )}
       {modal === 'proxy' && <ProxyManager manager={proxies.manager} close={() => setModal('')} />}

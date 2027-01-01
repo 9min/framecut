@@ -144,7 +144,17 @@ export function parseCommands(
     const independent = s.match(/^(?:시퀀스\s*)?독립\s*사본(?:\s+(.+))?$/)
     const nest = s.match(/^(?:시퀀스\s*)?중첩(?:\s+(.+))?$/)
     const preset = s.match(/^색상?\s*프리셋\s+(.+?)\s+(저장|덮어쓰기|적용|삭제)$/)
-    if (preset) {
+    const gaps = s.match(
+      /^(?:([vat][1-8](?:\s+[vat][1-8])*)\s+)?(?:(현재|전체|모든)\s+)?(?:(\d+)\s*프레임\s*이하\s+)?빈\s*구간\s*(?:닫기|제거|삭제)$/i,
+    )
+    if (gaps) {
+      op = {
+        type: 'closeGaps',
+        lanes: gaps[1]?.toUpperCase().split(/\s+/) as Lane[] | undefined,
+        frame: gaps[2] === '현재' ? head : undefined,
+        maxFrames: gaps[3] ? Number(gaps[3]) : undefined,
+      }
+    } else if (preset) {
       const name = preset[1],
         command = preset[2]
       if (command === '적용') op = { type: 'applyColorPreset', name, ids }

@@ -82,6 +82,7 @@ const jobs = group.length
       'match-build',
       'presets',
       'navigation',
+      'gaps',
       'grade',
       'scopes',
       'reference',

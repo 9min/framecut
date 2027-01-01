@@ -14,6 +14,7 @@ const panels = {
   duck: '오디오 덕킹',
   proxy: '프록시 관리',
   queue: '렌더 대기열',
+  gaps: '빈 구간 닫기',
   mask: '마스크 추적',
   colorPresets: '색상 프리셋',
   matchColor: '색 맞추기',
