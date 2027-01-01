@@ -501,6 +501,21 @@ try {
   )
   assert.equal(duck.operations[0].type, 'volume')
   assert.ok(duck.operations[0].points.some((k) => k.db === -9))
+  const speech = updated.clips.find((c) => c.lane === 'T1' && c.start === 210)
+  const music = updated.clips.find(
+    (c) => c.lane === 'V1' && c.start <= speech.start && c.start + c.len > speech.start,
+  )
+  const timing = await invoke('editor_analyze', {
+    projectId,
+    revision: updated.revision,
+    clipId: music.id,
+    analysis: { type: 'duck', lane: 'T1', reductionDb: 10 },
+  })
+  assert.deepEqual(timing.duckRegions, [
+    { a: speech.start, b: Math.min(speech.start + speech.len, music.start + music.len) },
+  ])
+  assert.equal(timing.operations[0].id, music.id)
+  assert.ok(timing.operations[0].points.some((k) => k.db === -10))
   assert.equal((await invoke('editor_context')).revision, updated.revision)
   await btn('MCP 연결').click()
   await btn('연결 해제').click()

@@ -42,6 +42,7 @@ const jobs = group.length
       'normalize',
       'volume',
       'duck',
+      'duck-captions',
       'attributes',
       'source',
       'patch',

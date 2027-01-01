@@ -5,13 +5,14 @@ import { type Action, tc } from './model.ts'
 import { Modal, NumberBox } from './ui.tsx'
 import { analyze } from './analyze.ts'
 import { controlTracks, duckDefaults, type DuckResult } from './duck.ts'
-import type { Channel } from './tracks.ts'
+import { isText, type Lane } from './tracks.ts'
 
 export function DuckPanel({ s, act, close }: { s: Session; act: (a: Action) => boolean; close: () => void }) {
   const [{ project, selection, revision }] = useState(() => s.state)
   const target = project.clips.find((c) => c.id === selection)
   const choices = target ? controlTracks(project, target) : []
-  const [lane, choose] = useState<Channel | undefined>(choices[0])
+  const [lane, choose] = useState<Lane | undefined>(choices[0])
+  const captions = isText(lane)
   const [settings, update] = useState(duckDefaults)
   const [result, set] = useState<DuckResult>()
   const [error, fail] = useState(''),
@@ -31,7 +32,17 @@ export function DuckPanel({ s, act, close }: { s: Session; act: (a: Action) => b
         project,
         target.id,
         s.files,
-        { type: 'duck', lane, ...settings },
+        {
+          type: 'duck',
+          lane,
+          ...(captions
+            ? {
+                reductionDb: settings.reductionDb,
+                fadeFrames: settings.fadeFrames,
+                gapFrames: settings.gapFrames,
+              }
+            : settings),
+        },
         c.signal,
         (f) => progress(Math.round(f * 100)),
       )
@@ -59,7 +70,9 @@ export function DuckPanel({ s, act, close }: { s: Session; act: (a: Action) => b
     <Modal title="자동 덕킹" close={close}>
       <div className="peak-panel duck-panel">
         <p>
-          기준 트랙에서 큰 소리가 들리는 동안 선택한 클립의 음량을 줄입니다. 대사와 효과음을 모두 감지합니다.
+          {captions
+            ? '선택한 트랙의 자막이 있는 동안 음량을 줄입니다. 효과음 자막과 제목도 포함되므로 대사 트랙을 선택하세요.'
+            : '기준 트랙에서 큰 소리가 들리는 동안 선택한 클립의 음량을 줄입니다. 대사와 효과음을 모두 감지합니다.'}
         </p>
         <div className="duck-source">
           <AudioLines size={15} />
@@ -74,39 +87,42 @@ export function DuckPanel({ s, act, close }: { s: Session; act: (a: Action) => b
                 aria-label="기준 트랙"
                 value={lane}
                 onChange={(e) => {
-                  choose(e.target.value as Channel)
+                  choose(e.target.value as Lane)
                   clear()
                 }}
               >
                 {choices.map((l) => (
                   <option key={l} value={l}>
                     {l}
+                    {isText(l) ? ' · 자막 구간' + (project.muted[l] ? ' (숨김)' : '') : ''}
                     {project.tracks?.names[l] ? ' · ' + project.tracks.names[l] : ''}
                   </option>
                 ))}
               </select>
             </label>
             <div className="duck-fields">
-              {rows.map(([id, label, min, max, unit]) => (
-                <div className="property" key={id}>
-                  <span>{label}</span>
-                  <NumberBox
-                    label={label}
-                    value={settings[id]}
-                    min={min}
-                    max={max}
-                    unit={unit}
-                    change={(n) => {
-                      update({ ...settings, [id]: unit === '프레임' ? Math.round(n) : n })
-                      clear()
-                    }}
-                  />
-                </div>
-              ))}
+              {rows
+                .filter(([id]) => !captions || id !== 'thresholdDb')
+                .map(([id, label, min, max, unit]) => (
+                  <div className="property" key={id}>
+                    <span>{label}</span>
+                    <NumberBox
+                      label={label}
+                      value={settings[id]}
+                      min={min}
+                      max={max}
+                      unit={unit}
+                      change={(n) => {
+                        update({ ...settings, [id]: unit === '프레임' ? Math.round(n) : n })
+                        clear()
+                      }}
+                    />
+                  </div>
+                ))}
             </div>
           </fieldset>
         ) : (
-          <p className="warning">같은 시각에 소리가 있는 다른 트랙을 추가하거나 음소거를 해제하세요.</p>
+          <p className="warning">같은 시각에 대사 자막이나 소리가 있는 다른 트랙을 추가하세요.</p>
         )}
         {running && (
           <div className="peak-progress" role="status">
@@ -162,7 +178,10 @@ export function DuckPanel({ s, act, close }: { s: Session; act: (a: Action) => b
         )}
         {!!lane && (
           <small>
-            기준 트랙의 믹서 적용 전 소리를 측정합니다. 키프레임은 적용 후에도 편집할 수 있습니다.
+            {captions
+              ? '숨긴 트랙도 사용할 수 있습니다. 꺼 둔 자막과 빈 자막은 제외합니다.'
+              : '기준 트랙의 믹서 적용 전 소리를 측정합니다.'}{' '}
+            키프레임은 적용 후에도 편집할 수 있습니다.
           </small>
         )}
         <footer>

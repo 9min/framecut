@@ -2,8 +2,9 @@ import { recordingPair } from './recording.ts'
 import { cameraRun } from './multicam.ts'
 import { syncWindow, type Alignment, type SyncRequest } from './sync-audio.ts'
 import { mediaIds } from './sequences.ts'
-import { controlClips, type DuckResult } from './duck.ts'
-import type { Channel } from './tracks.ts'
+import { captionEnvelope, controlClips, type DuckResult } from './duck.ts'
+import { isText, type Lane } from './tracks.ts'
+import { possible } from './normalize.ts'
 import type { PeakResult } from './normalize.ts'
 import type { OutputLevel } from './output-level.ts'
 import { blank, duration, stop, type Project, type Range } from './model.ts'
@@ -19,10 +20,9 @@ export function analysisRequest(text: string): Exclude<Analysis, { type: 'audioS
   )
   if (sync) return { type: 'cameraSync', camera: +sync[1] }
   const duck = line.match(
-    /^([VA][1-8])\s*(?:기준\s*)?(?:자동\s*)?덕킹(?:\s*[-−]?(\d+(?:\.\d+)?)\s*(?:dB)?)?$/i,
+    /^([VAT][1-8])\s*(?:기준\s*)?(?:자동\s*)?덕킹(?:\s*[-−]?(\d+(?:\.\d+)?)\s*(?:dB)?)?$/i,
   )
-  if (duck)
-    return { type: 'duck', lane: duck[1].toUpperCase() as Channel, reductionDb: duck[2] ? +duck[2] : 12 }
+  if (duck) return { type: 'duck', lane: duck[1].toUpperCase() as Lane, reductionDb: duck[2] ? +duck[2] : 12 }
   const normalize = line.match(
     /^(?:(?:선택한?\s*)?(?:클립|오디오|음량)\s*)?(?:피크\s*)?(?:정규화|노멀라이즈)(?:\s*([-−]?\d+(?:\.\d+)?)\s*(?:dB(?:FS)?)?)?$/i,
   )
@@ -158,9 +158,18 @@ export function analyze(
   if (request.type === 'duck') {
     const target = clips[0]
     if (target.len > 30 * 86400) throw Error('24시간 이내의 클립을 선택하세요.')
-    const signal = controlClips(p, target, request.lane)
-    if (!signal.length) throw Error('겹치는 소리가 있는 다른 기준 트랙을 선택하세요.')
-    clips.push(...signal.map((c) => ({ ...c, exit: undefined })))
+    if (isText(request.lane)) {
+      signal.throwIfAborted()
+      if (!possible(p, target)) throw Error('소리를 줄일 클립의 음소거와 잠금을 확인하세요.')
+      const duck = captionEnvelope(p, target, request.lane, request)
+      return Promise.resolve({
+        duck,
+        ops: [{ type: 'volume', id: target.id, points: duck.points, replace: true }],
+      })
+    }
+    const controls = controlClips(p, target, request.lane)
+    if (!controls.length) throw Error('겹치는 소리가 있는 다른 기준 트랙을 선택하세요.')
+    clips.push(...controls.map((c) => ({ ...c, exit: undefined })))
   }
   const ids = new Set(clips.flatMap((c) => [c.asset, c.visual?.id]))
   const src: Sources = {}
