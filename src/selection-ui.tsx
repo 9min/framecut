@@ -1,4 +1,7 @@
-import { useMemo } from 'react'
+import { crossfadeInfo, crossfadeCurves, type CrossfadeCurve } from './crossfade.ts'
+import { fadeNames, shapeLevel } from './fades.ts'
+import { type Clip } from './model.ts'
+import { useMemo, useState } from 'react'
 import {
   Palette,
   Copy,
@@ -21,6 +24,65 @@ import { speedPartner } from './audio-edits.ts'
 import { isVideo } from './tracks.ts'
 import { members } from './selection.ts'
 import { Icon } from './ui.tsx'
+
+function CrossfadePanel({ p, clips, act }: { p: Project; clips: Clip[]; act: (op: Action) => unknown }) {
+  const pair = crossfadeInfo(p, clips)
+  const [replace, setReplace] = useState(false)
+  if (!pair) return null
+  const { left, right, frames, current, conflict, silent } = pair
+  function apply(curve: CrossfadeCurve | 'none') {
+    act({ type: 'audioCrossfade', ids: clips.map((c) => c.id), curve, ...(conflict ? { replace } : {}) })
+    setReplace(false)
+  }
+  return (
+    <section className="crossfade-panel">
+      <div>
+        <b>오디오 교차 페이드</b>
+        <time>
+          {left.lane} → {right.lane} · {frames}f
+        </time>
+      </div>
+      {conflict && (
+        <label>
+          <input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} />
+          기존 아웃과 인 페이드 덮어쓰기
+        </label>
+      )}
+      <div role="group" aria-label="교차 페이드 곡선">
+        {crossfadeCurves.map((curve) => (
+          <button
+            key={curve}
+            aria-pressed={current === curve}
+            disabled={current === curve || (conflict && !replace)}
+            type="button"
+            onClick={() => apply(curve)}
+          >
+            <svg width="40" height="22" viewBox="0 0 40 22" aria-hidden="true">
+              {[0, 1].map((k) => (
+                <polyline
+                  key={k}
+                  stroke={k ? '#78acff' : 'var(--mint)'}
+                  fill="none"
+                  strokeLinecap="round"
+                  points={Array.from({ length: 33 }, (_, i) =>
+                    [2 + (i * 36) / 32, 20 - 18 * shapeLevel((k ? i : 32 - i) / 32, curve)].join(','),
+                  ).join(' ')}
+                />
+              ))}
+            </svg>
+            {fadeNames[curve]}
+          </button>
+        ))}
+      </div>
+      {current && (
+        <button className="cross-remove" onClick={() => apply('none')}>
+          교차 페이드 제거
+        </button>
+      )}
+      {silent && <small>소리가 꺼진 클립이나 트랙이 있습니다.</small>}
+    </section>
+  )
+}
 
 export const colors = {
   mint: '민트',
@@ -82,6 +144,7 @@ export function SelectionPanel({
         )}
         <fieldset disabled={locked}>
           {locked && <p className="warning">잠긴 트랙이 포함되어 있습니다.</p>}
+          {clips.length === 2 && <CrossfadePanel key={JSON.stringify(ids)} p={p} clips={clips} act={act} />}
           {recordingPair(p, clips) && (
             <section>
               <button className="secondary wide" onClick={syncRecording}>

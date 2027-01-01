@@ -848,6 +848,22 @@ try {
   assert.equal(updated.viewer.outputAudio, undefined)
   const target = updated.clips.find((c) => c.lane === 'A1')
   const syncId = updated.clips.find((c) => c.lane === 'V1' && c.asset === target.asset && c.start === 0).id
+  const overlap = await invoke('edit_preview', {
+    projectId,
+    revision: updated.revision,
+    operations: [
+      {
+        type: 'move',
+        ids: [target.id],
+        delta: updated.clips.find((c) => c.id === syncId).len - 15 - target.start,
+      },
+      { type: 'audioCrossfade', ids: [target.id, syncId], curve: 'power' },
+    ],
+  })
+  assert.equal(overlap.result.clips.find((c) => c.id === target.id).fadeIn.curve, 'power')
+  const outgoing = overlap.result.clips.find((c) => c.id === syncId).fadeOut
+  assert.equal(outgoing.b - outgoing.a, 15)
+  assert.equal((await invoke('editor_context')).revision, updated.revision)
   const pair = await invoke('edit_preview', {
     projectId,
     revision: updated.revision,

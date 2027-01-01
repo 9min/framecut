@@ -1,3 +1,4 @@
+import { crossfadeCurves } from './crossfade.ts'
 import { fadeShapes, fadeNames } from './fades.ts'
 import { blendModes, blendLabels } from './blends.ts'
 import { calibrate } from './camera-time.ts'
@@ -90,6 +91,9 @@ export function parseCommands(
     )
     const replyAction = s.match(/^(\d+)\s*번\s*메모\s*답글\s+(.+)$/)
     const noteAction = s.match(/^(\d+)\s*번\s*메모\s*(해결|다시\s*열기|삭제|수정\s+(.+))$/)
+    const cross = s.match(
+      /^(?:오디오\s*)?(?:교차\s*페이드|크로스\s*페이드)(?:\s*(일정\s*파워|S자|선형|제거))?(?:\s+(덮어쓰기))?$/i,
+    )
     const fade = s.match(/^페이드\s*(인|아웃)\s*([\d.]+)\s*초(?:\s*(일정\s*파워|S자|선형|제곱))?$/i)
     const motion = s.match(
       /^([\d.]+)\s*초(?:에|에서)?\s*(?:키프레임\s*)?(크기|회전|불투명도)\s*([+-]?[\d.]+)\s*(?:%|°|도)?$/,
@@ -551,6 +555,15 @@ export function parseCommands(
               },
             ],
       }
+    } else if (cross) {
+      if (ids.length !== 2) throw Error('교차 페이드를 적용할 두 클립을 선택하세요.')
+      const curve =
+        cross[1] === '제거'
+          ? 'none'
+          : (crossfadeCurves.find(
+              (k) => fadeNames[k].replace(' ', '') === cross[1]?.replace(/\s/g, '').toUpperCase(),
+            ) ?? 'power')
+      op = { type: 'audioCrossfade', ids, curve, replace: !!cross[2] }
     } else if (fade) {
       if (!selected) throw Error('음향이 있는 클립을 선택하세요.')
       const curve = fadeShapes.find(

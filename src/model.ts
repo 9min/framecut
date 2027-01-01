@@ -36,6 +36,7 @@ import { exitEdit, normalizeExits, validateExit, type Exit, type TransitionEdit 
 import { replaceSource, type ReplaceSource } from './replace-source.ts'
 import { checkClock, timing, type DurationEdit, type SpeedEdit, type HoldEdit, type Clock } from './retime.ts'
 import { batch, type BatchEdit } from './selection.ts'
+import { crossfade, type CrossfadeEdit } from './crossfade.ts'
 import { checkFade, setFade, type Fade, type FadeEdit } from './fades.ts'
 import { applyPath, type MaskPath } from './mask-path.ts'
 import { axes, keyEdit, checkMotion, type MotionEdit, type Point } from './motion.ts'
@@ -279,6 +280,7 @@ export const actions = {
   cutAll: '동시 분할',
   tag: '클립 색상',
   fade: '오디오 페이드',
+  audioCrossfade: '오디오 교차 페이드',
   volume: '음량 키프레임',
   keyframe: '키프레임 설정',
   removeKey: '키프레임 삭제',
@@ -351,6 +353,7 @@ export type Action =
   | BatchEdit
   | VolumeEdit
   | FadeEdit
+  | CrossfadeEdit
   | MotionEdit
   | MaskPath
   | ReplaceSource
@@ -654,6 +657,12 @@ export function edit(p: Project, a: Action): Project {
         '음향이 있는 클립을 선택하세요.',
       )
       update(c, { volume: volumeEdit(c, a) })
+      break
+    }
+    case 'audioCrossfade': {
+      const { left, right, fadeOut, fadeIn } = crossfade(p, a)
+      update(left, { fadeOut })
+      update(right, { fadeIn })
       break
     }
     case 'fade': {

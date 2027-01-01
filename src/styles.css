@@ -2306,6 +2306,66 @@ dialog:has(.versions) {
   flex-shrink: 0;
 }
 
+.crossfade-panel > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+}
+.crossfade-panel time {
+  font-size: 11px;
+  color: var(--dim);
+}
+.crossfade-panel label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  font-size: 12px;
+}
+.crossfade-panel label input {
+  accent-color: var(--mint);
+}
+.crossfade-panel [role='group'] {
+  margin-top: 10px;
+}
+.crossfade-panel [role='group'] button {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  font-size: 11px;
+  background: var(--field);
+  padding: 9px 0;
+  border-radius: 6px;
+  border: 1px solid transparent;
+}
+.crossfade-panel [role='group'] button:enabled:hover {
+  background: #34383d;
+}
+.crossfade-panel button[aria-pressed='true']:disabled {
+  border-color: var(--mint);
+  background: #223834;
+  color: var(--mint);
+  opacity: 1;
+}
+.crossfade-panel .cross-remove {
+  display: flex;
+  margin: 10px auto 0;
+  color: #cdd3db;
+  font-size: 11px;
+}
+.crossfade-panel .cross-remove:hover {
+  color: white;
+}
+.crossfade-panel small {
+  display: block;
+  color: #ffbe78;
+  margin-top: 9px;
+}
 .batch-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
