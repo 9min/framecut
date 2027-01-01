@@ -10,8 +10,9 @@ import {
   canEncodeVideo,
 } from 'mediabunny'
 import { deliver, type Format } from './delivery.ts'
-import { duration, FPS, SR, fitAspect, stop, type Project, type Range } from './model.ts'
-import { Bank, audible, frames, mix, type Sources } from './media.ts'
+import { duration, FPS, SR, fitAspect, type Project, type Range } from './model.ts'
+import { audioPlan } from './audio-plan.ts'
+import { Bank, frames, mix, type Sources } from './media.ts'
 
 self.onmessage = async ({
   data,
@@ -38,7 +39,8 @@ self.onmessage = async ({
       return
     }
     const count = b - a,
-      hasAudio = audible(p).some((c) => c.start < b && stop(c) > a)
+      plan = audioPlan(p, a, b),
+      hasAudio = plan.count > 0
     const bitrate = size >= 2160 ? 40000000 : size >= 1080 ? 12000000 : 6000000
     if (
       !(await canEncodeVideo('avc', { width, height, bitrate })) ||
@@ -59,7 +61,7 @@ self.onmessage = async ({
     const audio = hasAudio ? new AudioSampleSource({ codec: 'aac', bitrate: 192000 }) : null
     if (audio) out.addAudioTrack(audio)
     await out.start()
-    const sound = mix(p, bank, a, b)
+    const sound = mix(p, bank, a, b, plan)
     try {
       for await (const frame of frames(p, bank, a, b)) {
         const outputFrame = frame.index - a

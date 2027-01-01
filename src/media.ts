@@ -1,7 +1,7 @@
 import { isAudio, isVideo, layout } from './tracks.ts'
 import { ColorPipeline, clipShape } from './color-pipeline.ts'
 import { titlePaint } from './titles.ts'
-import { activeBus, channelGains } from './mixer.ts'
+import { audioPlan } from './audio-plan.ts'
 import { seams, type Seam } from './transitions.ts'
 import { pictureTime } from './retime.ts'
 import { timedAudio, type PitchBuffer } from './speed-audio.ts'
@@ -381,36 +381,32 @@ export async function* frames(
   }
 }
 type Reader = { it: AsyncGenerator<AudioSample, void, unknown>; origin: number; sample?: AudioSample }
-export const audible = (p: Project) =>
-  p.clips.filter(
-    (c) =>
-      !c.disabled &&
-      c.clock?.from !== 0 &&
-      !c.muted &&
-      activeBus(p, c) &&
-      !p.muted[c.lane] &&
-      p.assets.some((a) => a.id === c.asset && a.hasSound),
-  )
-export async function* mix(p: Project, bank: Bank, from: number, end = duration(p)) {
+export async function* mix(
+  p: Project,
+  bank: Bank,
+  from: number,
+  end = duration(p),
+  plan = audioPlan(p, from, end),
+) {
   const readers = new Map<string, Reader>()
-  const clips = audible(p)
   const cache = new Map<string, PitchBuffer>()
+  let left = new Float32Array(0),
+    right = new Float32Array(0)
   try {
     for (let f = from; f < end; f += 6) {
       const next = Math.min(end, f + 6),
         n = (next - f) * SPF
       const samples = new Float32Array(n * 2)
-      for (const c of clips) {
-        if (c.start >= next || stop(c) <= f) continue
+      for (const { clip: c, asset, gain } of plan.block(f, next)) {
         if (c.clock) {
-          const src = await bank.get(p.assets.find((a) => a.id === c.asset)!)
-          await timedAudio(c, src.audio!, src.origin, f, next, samples, channelGains(p, c), cache)
+          const src = await bank.get(asset)
+          await timedAudio(c, src.audio!, src.origin, f, next, samples, gain, cache)
           if (stop(c) <= next) cache.delete(c.id)
           continue
         }
         let r = readers.get(c.id)
         if (!r) {
-          const src = await bank.get(p.assets.find((a) => a.id === c.asset)!)
+          const src = await bank.get(asset)
           const t = src.origin + (c.offset + Math.max(0, f - c.start)) / FPS
           r = {
             it: src.audio!.samples(Math.max(0, t - 0.05), src.origin + (c.offset + c.len) / FPS),
@@ -418,8 +414,8 @@ export async function* mix(p: Project, bank: Bank, from: number, end = duration(
           }
           readers.set(c.id, r)
         }
-        const gain = channelGains(p, c),
-          cut = Math.min(next, stop(c)) * SPF
+        const animated = c.volume || c.fadeIn || c.fadeOut
+        const cut = Math.min(next, stop(c)) * SPF
         for (;;) {
           const a: AudioSample | void = r.sample || (await r.it.next()).value
           if (!a) break
@@ -430,16 +426,28 @@ export async function* mix(p: Project, bank: Bank, from: number, end = duration(
           const lo = Math.max(begin, f * SPF, c.start * SPF),
             hi = Math.min(last, cut)
           if (hi > lo) {
-            const arr = new Float32Array(a.numberOfFrames)
-            for (let ch = 0; ch < 2; ch++) {
-              a.copyTo(arr, { format: 'f32-planar', planeIndex: Math.min(ch, a.numberOfChannels - 1) })
-              for (let i = lo; i < hi; i++) {
-                const pos = ((i - begin) * a.sampleRate) / SR,
-                  j = Math.min(arr.length - 1, Math.floor(pos))
-                const level =
-                  c.volume || c.fadeIn || c.fadeOut ? fadeLevel(c, i / SPF - c.start + c.offset) : 1
-                samples[(i - f * SPF) * 2 + ch] +=
-                  gain[ch] * level * (arr[j] + (arr[Math.min(arr.length - 1, j + 1)] - arr[j]) * (pos - j))
+            const length = a.numberOfFrames
+            if (left.length < length) left = new Float32Array(length)
+            a.copyTo(left, { format: 'f32-planar', planeIndex: 0 })
+            const mono = a.numberOfChannels === 1
+            if (!mono) {
+              if (right.length < length) right = new Float32Array(length)
+              a.copyTo(right, { format: 'f32-planar', planeIndex: 1 })
+            }
+            const other = mono ? left : right
+            const native = a.sampleRate === SR
+            for (let i = lo; i < hi; i++) {
+              const dest = (i - f * SPF) * 2
+              const level = animated ? fadeLevel(c, i / SPF - c.start + c.offset) : 1
+              if (native) {
+                samples[dest] += gain[0] * level * left[i - begin]
+                samples[dest + 1] += gain[1] * level * other[i - begin]
+              } else {
+                const pos = ((i - begin) * a.sampleRate) / SR
+                const j = Math.min(length - 1, Math.floor(pos)),
+                  k = Math.min(length - 1, j + 1)
+                samples[dest] += gain[0] * level * (left[j] + (left[k] - left[j]) * (pos - j))
+                samples[dest + 1] += gain[1] * level * (other[j] + (other[k] - other[j]) * (pos - j))
               }
             }
           }

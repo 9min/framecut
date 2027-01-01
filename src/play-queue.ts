@@ -1,5 +1,6 @@
 import { FPS, SR, SPF, type Project } from './model.ts'
-import { audible, frames, mix, type Bank, type Frame } from './media.ts'
+import { audioPlan } from './audio-plan.ts'
+import { frames, mix, type Bank, type Frame } from './media.ts'
 
 type Packet = { samples: Float32Array; timestamp: number }
 export type Meter = (l: number, r: number, reset?: boolean) => void
@@ -32,7 +33,8 @@ export class PlayQueue {
     private report: (error: unknown) => void,
   ) {
     this.source = frames(project, bank, from, end)
-    if (audible(project).length) this.sound = mix(project, bank, from, end)
+    const plan = audioPlan(project, from, end)
+    if (plan.count) this.sound = mix(project, bank, from, end, plan)
     this.bus = ac.createGain()
     this.bus.connect(ac.destination)
   }

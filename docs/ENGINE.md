@@ -85,3 +85,10 @@ Web Audio의 진행 시각에 따라 미리 디코드해 둔 프레임 중 필�
 [Premiere의 트랙 동기화](https://helpx.adobe.com/nz/premiere/desktop/edit-projects/change-clip-sequence/sync-lock-to-prevent-changes.html)와 [Kdenlive의 간격 도구](https://docs.kdenlive.org/en/user_interface/menu/tool_menu.html)를 참고했습니다. Framecut은 삽입과 리플 참여 여부를 독립적으로 저장합니다. `tracks.sync`가 없으면 삽입은 지정한 트랙에서만, 리플은 잠기지 않은 모든 트랙에서 실행됩니다. `tests/sync.test.mjs`는 트랙 삭제와 재생성, OTIO 왕복, 잠금과 트림의 우선순위를 확인합니다. `tests/sync.mjs`는 오디오 분리 후 재시작, 삽입, 삭제 뒤의 PCM을 대조합니다.
 
 스냅은 포인터가 실제로 이동하면 마커와 이동하지 않는 클립의 양 끝을 모아 정렬합니다. 드래그 중에는 움직이는 경계별로 이진 탐색한 위치의 양옆과 현재 재생 헤드를 비교합니다. 모두 8픽셀 밖이면 사용자의 이동량을 유지합니다. `tests/snap.test.mjs`가 후보 전체를 비교하는 방식과 대조하고 `tests/live.mjs`가 재생 중 선택 반응과 지연을 기록합니다.
+
+### 긴 시퀀스의 오디오 처리
+
+`audio-plan.ts`가 선택 범위와 겹치는 음원만 추립니다. 컷의 시작 순서로 한 번씩 열고 끝난 항목은 버립니다. 실제 샘플을 더하는 순서는 프로젝트에 기록한 클립 순서입니다. 48kHz는 재보간을 건너뛰고 두 채널이 같은 볼륨 키와 페이드 값을 공유합니다. 디코더에서 받은 PCM을 복사하는 공간도 재사용합니다.
+
+- `tests/audio-plan.mjs`는 Chrome에서 합성 30분, 8트랙, 4,096개 클립, 512개 원본의 처리 대상 검색과 게인 계산을 이전 방식과 7회 교차 비교합니다. 이 수치에는 PCM 디코딩·합산·인코딩이 들어가지 않습니다.
+- `tests/audio-plan.test.mjs`는 길이가 다른 48kHz 스테레오와 44.1kHz 모노 패킷, 음량 키, 페이드, 밸런스, 트랙 중첩, 구간 경계에서 혼합 후 Float32 결과를 독립 계산과 바이트 단위로 대조합니다.

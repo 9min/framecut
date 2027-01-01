@@ -41,6 +41,7 @@ const labels = {
   source: '원본 구간과 리플 트림',
   retime: '속도·역재생·정지',
   pitch: '음높이 유지·램프·분할',
+  'audio-plan': '오디오 클립 검색과 믹싱 순서',
   transition: '컷 전환',
   analysis: '장면·무음 분석',
   mixer: '믹서·WAV·PNG',
@@ -73,7 +74,8 @@ const optional = (name) => (existsSync(folder + name + '.json') ? read(name) : n
 const revised = optional('live-edit')?.summary?.stats,
   cuts = optional('live-cuts'),
   layers = optional('layers')
-const pitch = optional('pitch')?.summary,
+const schedule = optional('audio-plan'),
+  pitch = optional('pitch')?.summary,
   envelope = optional('volume')?.summary,
   duck = optional('duck')?.summary,
   norm = optional('normalize')?.summary,
@@ -90,6 +92,7 @@ const audioSection =
 <audio id="sample" aria-label="음량 변화 청취" controls preload="none" style="height:36px;width:100%"></audio>
 <small>합성 신호입니다. 작은 볼륨에서 시작하세요. 덕킹 전후는 기준 트랙을 끄고 200Hz 신호만 비교했습니다.</small>
 </article>
+${schedule ? '<p>30분 · ' + schedule.tracks + '개 트랙 · ' + schedule.clips.toLocaleString('ko-KR') + '개 클립에서 오디오 처리 대상과 게인을 찾는 데 걸린 시간은 7회 중앙값 ' + n(schedule.before) + ' → ' + n(schedule.after) + 'ms였습니다. ' + schedule.hits.toLocaleString('ko-KR') + '개 항목의 순서와 좌우 게인이 일치합니다. 디코딩과 실제 믹싱 시간은 제외합니다.</p>' : ''}
 ${pitch ? '<p>' + pitch.input + 'Hz 신호를 2배속으로 재생하면 ' + n(pitch.normal.frequencies[0]) + 'Hz, 음높이를 유지한 2배속 역재생은 ' + n(pitch.result.frequencies[0]) + 'Hz입니다. 50~150% 램프의 AAC 신호는 ' + n(Math.min(...pitch.ramp.frequencies)) + '~' + n(Math.max(...pitch.ramp.frequencies)) + 'Hz입니다. ' + pitch.matchedSplit + '프레임에서 분할한 뒤에도 WAV가 일치했습니다.</p>' : ''}
 <p>상대 음량 유지 결과는 ${norm.relative.map(n).join(' · ')} dBFS, 클립별 피크는 ${norm.individual.map(n).join(' · ')} dBFS입니다. 분리 전후 WAV의 ${detach.matchedWavBytes.toLocaleString('ko-KR')}바이트가 일치했습니다.</p>
 </section>`
