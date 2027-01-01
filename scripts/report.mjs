@@ -293,6 +293,17 @@ const faderColumns = [
   ['underruns', '오디오 부족', '회'],
 ]
 const measurements = {
+  'sequence-bin': {
+    title: '시퀀스 3,000개에서 한 개 검색과 전체 목록 복원',
+    description:
+      'Chrome에서 3,000개가 있는 미디어 목록을 열고 단일 검색 결과와 전체 목록을 번갈아 표시했습니다. 두 번 준비한 뒤 22회 입력 이벤트부터 다음 애니메이션 프레임 콜백까지 측정했습니다. 중앙값, p95, 최대값은 각각 세 회차의 중앙값입니다.',
+    columns: [
+      ['nodes', '목록에 만든 행', '개'],
+      ['p50', '입력 중앙값'],
+      ['p95', '입력 p95'],
+      ['worst', '가장 느린 입력'],
+    ],
+  },
   'mask-rate': {
     title: '페더와 고정 그라데이션을 겹쳐 그리기',
     description:
@@ -466,6 +477,7 @@ const productionSection =
   navigationTable('inspect-cache') +
   navigationTable('dense-selection') +
   navigationTable('mask-rate') +
+  navigationTable('sequence-bin') +
   navigationTable('dense-markers') +
   navigationTable('startup') +
   navigationTable('stepping') +
@@ -517,6 +529,7 @@ const zoneSection =
 <small>출력 파일을 바꾸면 같은 시각으로 돌아갑니다. WAV ${zone.unchangedWavBytes.toLocaleString('ko-KR')}바이트가 편집 전후 일치했습니다.</small>
 </article></section>`
     : ''
+const passed = (name) => suite.some((t) => t.name === name && t.status === 0)
 const html = `<!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Framecut · 로컬 검증 결과</title>
 <style>
@@ -572,7 +585,7 @@ ${live ? '<p>재생 중 클립을 ' + live.count + '회 선택했습니다. 마�
 <p>AI 응답은 모의 모델을 사용했습니다. MCP는 실제 로컬 SDK끼리 통신했습니다. 실계정, 실사용자 평가와 장시간 실사 소스의 성능은 미검증입니다.</p>
 ${music ? `<p id="music-proof"><a href="Altitude.mp4">음악에 맞춘 여행 영상 32초</a>　<a href="Altitude.framecut" download>편집할 수 있는 백업</a>　<a href="montage-preview.json">검사 원자료</a><br>강세에 맞춘 ${Number(music.starts.length)}컷입니다. 원본과 출력의 ${Number(music.frames)}프레임을 64×36으로 축소한 뒤 프레임별 RGB 절대 오차 평균의 최댓값은 ${Number(music.worst).toFixed(3)}/255였습니다. 음악을 대조한 다섯 지점의 최소 상관계수는 ${Math.min(...music.windows.map((w) => Number(w.correlation))).toFixed(5)}입니다.</p>` : ''}
 ${studio ? `<p id="studio-proof"><a href="Studio.mp4">멀티캠 실습 결과 30초</a>　<a href="Studio.framecut" download>편집 가능한 실습 백업</a><br>백업에서 복원한 4개 시점의 영상입니다. 2초 9프레임에 4번 카메라로 전환합니다. 영어 자막을 넣고 미리보기와 출력의 ${studio.frames.length}개 지점, 음악의 ${studio.music.length}개 지점을 대조했습니다.</p>` : ''}
-${existsSync(folder + 'Dolomiti.mp4') ? '<a href="Dolomiti.mp4">편집 예제 30초</a>　<a href="Dolomiti.framecut" download>프로젝트 백업</a>　' : ''}<a href="showcase.mp4">가로 30초</a>　<a href="portrait.mp4">세로 30초</a>　<a href="m1.mp4">프레임 검사용 18초</a>　<a href="${esc(fullFile)}">원자료</a></section>
+${passed('tour') ? '<a href="Dolomiti.mp4">편집 예제 30초</a>　<a href="Dolomiti.framecut" download>프로젝트 백업</a>　' : ''}${passed('showcase') ? '<a href="showcase.mp4">가로 30초</a>　<a href="portrait.mp4">세로 30초</a>　' : ''}${passed('m1') ? '<a href="m1.mp4">프레임 검사용 18초</a>　' : ''}<a href="${esc(fullFile)}">원자료</a></section>
 <script>
 const sets=${JSON.stringify(results.map((r) => r.gaps.map((n) => +n.toFixed(2))))},high=${Math.max(110, Math.ceil(Math.max(...longest)))}; 
 const buttons=document.querySelectorAll('[data-run]')

@@ -132,6 +132,7 @@ try {
     'inspect-cache',
     'dense-selection',
     'mask-rate',
+    'sequence-bin',
   ]) {
     const measurement = join(root, task + '-paired.json')
     const hasComparison = existsSync(measurement)
@@ -145,20 +146,22 @@ try {
       for (const [i, version] of ['baseline', 'current'].entries()) {
         const keys = ['live-mix', 'mic-pacing', 'audio-wait'].includes(task)
           ? ['opens', 'p50', 'p95', 'maxGap', 'missed', 'underruns']
-          : task === 'mask-rate'
-            ? ['frames', 'calls', 'p50', 'p95', 'elapsed']
-            : task === 'dense-selection'
-              ? ['p50', 'p95', 'worst', 'linked']
-              : task === 'inspect-cache'
-                ? ['visits', 'reads', 'p50', 'p95', 'display95']
-                : task === 'dense-markers'
-                  ? ['groups', 'loadMs', 'p50', 'p95']
-                  : task === 'startup'
-                    ? ['firstUI', 'firstFrame', 'js']
-                    : ['reads', 'p50', 'p95', 'input95']
+          : task === 'sequence-bin'
+            ? ['nodes', 'p50', 'p95', 'worst']
+            : task === 'mask-rate'
+              ? ['frames', 'calls', 'p50', 'p95', 'elapsed']
+              : task === 'dense-selection'
+                ? ['p50', 'p95', 'worst', 'linked']
+                : task === 'inspect-cache'
+                  ? ['visits', 'reads', 'p50', 'p95', 'display95']
+                  : task === 'dense-markers'
+                    ? ['groups', 'loadMs', 'p50', 'p95']
+                    : task === 'startup'
+                      ? ['firstUI', 'firstFrame', 'js']
+                      : ['reads', 'p50', 'p95', 'input95']
         const values = keys.map((key) => {
           const value = medians.find((row) => row.key === key)[version]
-          return ['linked', 'groups'].includes(key)
+          return ['linked', 'groups', 'nodes'].includes(key)
             ? value + '개'
             : key === 'js'
               ? value + 'B'
@@ -201,6 +204,18 @@ try {
   await page.goto('http://127.0.0.1:5197/performance.html')
   assert.equal(await page.locator('.tests .ok').count(), suite.length)
   const links = await page.locator('a').evaluateAll((nodes) => nodes.map((n) => n.getAttribute('href')))
+  for (const [task, names] of Object.entries({
+    tour: ['Dolomiti.mp4', 'Dolomiti.framecut'],
+    showcase: ['showcase.mp4', 'portrait.mp4'],
+    m1: ['m1.mp4'],
+  })) {
+    for (const name of names)
+      assert.equal(
+        links.includes(name),
+        suite.some((t) => t.name === task && t.status === 0),
+        name,
+      )
+  }
   for (const file of links) {
     assert.match(file, /^[\w.-]+$/)
     const res = await fetch('http://127.0.0.1:5197/' + file, { method: 'HEAD' })
