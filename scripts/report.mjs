@@ -51,6 +51,7 @@ const labels = {
   large: '1,000컷',
   live: '재생 중 100회 선택',
   'live-cuts': '재생 중 분할·취소',
+  'live-edit': '재생 중 삭제·트림과 실제 음향',
   layers: '4분할 화면과 원본 프레임',
   engine: '디스크 출력',
   proxy: '4K 프록시',
@@ -67,7 +68,8 @@ const labels = {
 }
 const longest = results.map((r) => Math.max(...r.gaps))
 const optional = (name) => (existsSync(folder + name + '.json') ? read(name) : null)
-const cuts = optional('live-cuts'),
+const revised = optional('live-edit')?.summary?.stats,
+  cuts = optional('live-cuts'),
   layers = optional('layers')
 const envelope = optional('volume')?.summary,
   duck = optional('duck')?.summary,
@@ -175,6 +177,7 @@ ${zoneSection}
 ${audioSection}
 <section><h2>편집과 출력</h2>
 ${location?.locations ? '<p>원본 31번과 33번 프레임을 두 배 역재생한 시퀀스에서 ' + location.locations.join('번과 ') + '번으로 찾았습니다. 소스 IN·OUT을 유지한 채 원본 프레임 번호를 직접 확인했습니다.</p>' : ''}
+${revised ? '<p>재생 중 영상과 소리를 ' + revised.handoffs + '회 교체했습니다. 변경부터 화면 반영까지 최대 ' + n(Math.max(...revised.switchMs)) + 'ms, 제출 누락 ' + revised.missed + '장, 오디오 예약 지연 ' + revised.underruns + '회입니다. 출력 직전의 오디오 신호를 다섯 구간에서 확인했습니다.</p>' : ''}
 ${cuts ? '<p>재생 중 분할·취소 ' + cuts.steps + '회에 걸린 시간은 p95 ' + n(cuts.p95) + 'ms입니다. 캔버스 제출 누락 ' + cuts.missed + '장, 오디오 예약 지연 ' + cuts.underruns + '회입니다.</p>' : ''}
 ${layers ? '<p>1080p 영상 4개를 한 화면에 배치한 뒤 ' + layers.seeks + '회 탐색했습니다. p95 ' + n(layers.p95) + 'ms, 원본 프레임 번호 불일치 ' + layers.failures.length + '건입니다.</p>' : ''}
 ${live ? '<p>재생 중 클립을 ' + live.count + '회 선택했습니다. 마우스를 누른 시점부터 선택 상태를 다음 애니메이션 프레임에서 확인하기까지 p95 ' + n(live.p95) + 'ms, 제출 누락 ' + live.missed + '장, 오디오 예약 지연 ' + live.underruns + '회입니다.</p>' : ''}

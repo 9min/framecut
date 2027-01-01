@@ -1,8 +1,9 @@
-import { type Project, FPS, duration, SR } from './model.ts'
-import { audible, Bank, frames, mix, type Frame } from './media.ts'
+import { type Project, FPS, duration, samePlayback, stop } from './model.ts'
+import { PlayQueue, type Meter } from './play-queue.ts'
+import { Bank, frames, type Frame } from './media.ts'
 export class Monitor {
   bank = new Bank()
-  meters = new Set<(l: number, r: number, reset?: boolean) => void>()
+  meters = new Set<Meter>()
   audio?: AudioContext
   canvas: HTMLCanvasElement | null = null
   onTick = (_f: number) => {}
@@ -12,11 +13,21 @@ export class Monitor {
   seq = 0
   running = false
   private timer = 0
-  private bus?: GainNode
+  private change?: (p: Project, end: number) => boolean
   private clean?: () => void
   private pending?: { p: Project; f: number; seq: number; at: number }
   private seeking = false
+  private needsRefresh?: () => boolean
+  pause(project: Project, head: number) {
+    if (!this.running) return
+    if (this.needsRefresh?.()) this.seek(project, head)
+    else this.halt()
+  }
   stats = {
+    handoffs: 0,
+    switchMs: [] as number[],
+    canceled: 0,
+    retries: 0,
     drawn: 0,
     missed: 0,
     starved: 0,
@@ -43,8 +54,8 @@ export class Monitor {
     this.seq++
     this.pending = undefined
     cancelAnimationFrame(this.timer)
-    this.bus?.disconnect()
-    this.bus = undefined
+    this.change = undefined
+    this.needsRefresh = undefined
     this.clean?.()
     this.clean = undefined
   }
@@ -79,157 +90,189 @@ export class Monitor {
     }
     this.seeking = false
   }
+  revise(p: Project, end = duration(p)) {
+    return this.change?.(p, end) ?? false
+  }
   async play(p: Project, from: number, end = duration(p)) {
     this.halt()
-    const seq = this.seq,
-      live = () => seq === this.seq
+    if (from >= end) return
+    const seq = this.seq
+    const live = () => this.seq === seq
     this.running = true
-    const levels = new Map<number, [number, number]>()
     for (const meter of this.meters) meter(0, 0, true)
-    const q: Frame[] = []
-    const source = frames(p, this.bank, from, end),
-      sound = mix(p, this.bank, from, end)
-    const hasSound = audible(p).length > 0
     const ac = (this.audio ??= new AudioContext())
-    const bus = (this.bus = ac.createGain())
-    bus.connect(ac.destination)
     const stats = (this.stats = {
       drawn: 0,
       missed: 0,
       starved: 0,
-      underruns: 0,
       maxGap: 0,
+      underruns: 0,
+      handoffs: 0,
+      canceled: 0,
+      retries: 0,
+      switchMs: [] as number[],
       seekMs: this.stats.seekMs,
       frames: [] as number[],
     })
-    this.clean = () => {
-      q.splice(0).forEach((f) => f.close())
-      void source.return(undefined).catch((e) => this.onError(String(e)))
-      void sound.return(undefined).catch((e) => this.onError(String(e)))
-    }
     const fail = (e: unknown) => {
-      if (live()) {
-        this.halt()
-        this.onError(String(e))
-        this.onEnd()
-      }
+      if (!live()) return
+      this.halt()
+      this.onError(String(e))
+      this.onEnd()
     }
-    let busy = false,
-      done = false
-    const fill = async () => {
-      if (busy || done) return
-      busy = true
-      try {
-        while (q.length < 5 && live()) {
-          const r = await source.next()
-          if (r.done) {
-            done = true
-            break
-          }
-          if (!live()) {
-            r.value.close()
-            break
-          }
-          q.push(r.value)
-        }
-      } finally {
-        busy = false
-      }
-    }
-    let scheduled = 0,
-      scheduling = false,
-      exhausted = false,
-      start = 0
-    const schedule = async () => {
-      if (!hasSound || scheduling || exhausted) return
-      scheduling = true
-      try {
-        while (scheduled < ac.currentTime + 0.7 && live()) {
-          const s = (await sound.next()).value
-          if (!s) {
-            exhausted = true
-            break
-          }
-          if (!live()) break
-          if (this.meters.size) {
-            const first = Math.round(s.timestamp * FPS)
-            for (let i = 0; i < s.samples.length; i += (2 * SR) / FPS) {
-              let left = 0,
-                right = 0
-              for (let j = i; j < i + (2 * SR) / FPS; j += 2) {
-                left = Math.max(left, Math.abs(s.samples[j]))
-                right = Math.max(right, Math.abs(s.samples[j + 1]))
-              }
-              levels.set(first + (i * FPS) / (2 * SR), [left, right])
-            }
-          }
-          const buf = ac.createBuffer(2, s.samples.length / 2, SR)
-          for (let k = 0; k < 2; k++) {
-            const ch = buf.getChannelData(k)
-            for (let i = 0; i < ch.length; i++) ch[i] = s.samples[i * 2 + k]
-          }
-          const player = ac.createBufferSource()
-          player.buffer = buf
-          player.connect(bus)
-          if (!start) start = ac.currentTime + 0.055
-          const when = start + s.timestamp - from / FPS,
-            late = Math.max(0, ac.currentTime - when)
-          if (late > 0.001) stats.underruns++
-          if (late < buf.duration) player.start(when, late)
-          scheduled = when + buf.duration
-        }
-      } finally {
-        scheduling = false
-      }
+    const create = (project: Project, a: number, b: number) =>
+      new PlayQueue(ac, this.bank, project, a, b, this.meters, fail)
+    let active = create(p, from, end)
+    let preparing: PlayQueue | undefined
+    let armed: { queue: PlayQueue; at: number; requested: number } | undefined
+    let fading: { queue: PlayQueue; until: number } | undefined
+    let latest: { project: Project; end: number; requested: number } | undefined
+    this.needsRefresh = () => !!preparing || !!armed
+    this.clean = () => {
+      active.close()
+      preparing?.close()
+      armed?.queue.close()
+      fading?.queue.close()
+      latest = undefined
     }
     try {
-      await Promise.all([ac.resume(), fill()])
+      await Promise.all([ac.resume(), active.prepare()])
       if (!live()) return
-      if (hasSound) await schedule()
-      if (!start) start = ac.currentTime + 0.015
-      if (!live()) return
+      const epoch = ac.currentTime + 0.055 - from / FPS
+      active.pump(epoch, stats)
+      const fade = 0.004
       let last = from - 1,
         prev = 0
+      // Round the lead time up to a whole frame on the original audio clock.
+      const nextFrame = (lead: number) => Math.max(from, Math.ceil((ac.currentTime - epoch + lead) * FPS))
+      const replace = (project: Project, limit: number, requested: number, lead = 0.033) => {
+        let boundary = nextFrame(lead)
+        if (
+          lead < 0.085 &&
+          project.clips.some(
+            (c) =>
+              c.asset &&
+              !c.disabled &&
+              !project.muted[c.lane] &&
+              c.start < boundary + 6 &&
+              stop(c) > boundary,
+          )
+        ) {
+          lead = 0.085
+          boundary = nextFrame(lead)
+        }
+        if (boundary >= Math.min(active.end, limit)) {
+          // A change too near the end to pre-roll cannot play the old tail.
+          this.halt()
+          this.onTick(Math.min(limit, Math.max(last, 0)))
+          this.onEnd()
+          this.seek(project, Math.min(limit, Math.max(last, 0)))
+          return
+        }
+        const candidate = (preparing = create(project, boundary, limit))
+        void candidate
+          .prepare(2)
+          .then(() => {
+            if (!live() || preparing !== candidate) return
+            preparing = undefined
+            const at = epoch + boundary / FPS
+            if (at - ac.currentTime < 0.014) {
+              candidate.close()
+              if (lead >= 1.2) {
+                this.halt()
+                this.onEnd()
+                this.seek(project, Math.min(limit, Math.max(last, 0)))
+                return
+              }
+              stats.retries++
+              replace(project, limit, requested, lead * 2)
+              return
+            }
+            armed = { queue: candidate, at, requested }
+            candidate.bus.gain.setValueAtTime(0, at)
+            candidate.bus.gain.linearRampToValueAtTime(1, at + fade)
+            active.bus.gain.setValueAtTime(1, at)
+            active.bus.gain.linearRampToValueAtTime(0, at + fade)
+            candidate.pump(epoch, stats)
+          })
+          .catch((e) => {
+            if (!candidate.closed) fail(e)
+          })
+      }
+      this.change = (project, limit) => {
+        if (!live() || nextFrame(0.033) >= Math.min(active.end, limit)) return false
+        const requested = performance.now()
+        // Before the handoff reaches the audio thread, a burst of edits
+        // (especially undo/redo) can cancel it without touching the old clock.
+        if (armed && armed.at - ac.currentTime > 0.02) {
+          active.bus.gain.cancelScheduledValues(armed.at)
+          armed.queue.close()
+          armed = undefined
+          stats.canceled++
+        }
+        if (armed) {
+          if (latest) stats.canceled++
+          latest = { project, end: limit, requested }
+        } else {
+          if (preparing) {
+            stats.canceled++
+            preparing.close()
+            preparing = undefined
+          }
+          if (!samePlayback(active.project, project) || active.end !== limit)
+            replace(project, limit, requested)
+        }
+        return live()
+      }
       const tick = () => {
         if (!live()) return
         const now = performance.now(),
-          target = from + Math.floor((ac.currentTime - start) * FPS)
-        if (target >= end) {
-          stats.missed += end - 1 - last
+          clock = ac.currentTime
+        const target = Math.floor((clock - epoch) * FPS + 1e-8)
+        if (fading && clock >= fading.until) {
+          fading.queue.close()
+          fading = undefined
+        }
+        if (armed && target >= armed.queue.from) {
+          if (clock >= armed.at + fade) active.close()
+          else fading = { queue: active, until: armed.at + fade }
+          active = armed.queue
+          stats.handoffs++
+          if (stats.switchMs.length < 300) stats.switchMs.push(now - armed.requested)
+          armed = undefined
+          if (latest) {
+            const job = latest
+            latest = undefined
+            replace(job.project, job.end, job.requested)
+            if (!live()) return
+          }
+        }
+        if (target >= active.end) {
+          stats.missed += active.end - 1 - last
           this.halt()
-          this.onTick(end)
+          this.onTick(active.end)
           this.onEnd()
           return
         }
         if (target > last) {
+          const q = active.pictures
           while (q.length > 1 && q[1].index <= target) q.shift()!.close()
           if (q.length && q[0].index <= target) {
-            const fr = q.shift()!
-            stats.missed += fr.index - last - 1
-            last = fr.index
+            const frame = q.shift()!
+            stats.missed += frame.index - last - 1
+            last = frame.index
             stats.drawn++
             if (prev) {
               stats.maxGap = Math.max(stats.maxGap, now - prev)
               if (stats.frames.length < 18000) stats.frames.push(now - prev)
             }
             prev = now
-            this.draw(fr)
-            if (levels.size) {
-              let l = 0,
-                r = 0
-              for (const [idx, pair] of levels) {
-                if (idx > last) break
-                l = Math.max(l, pair[0])
-                r = Math.max(r, pair[1])
-                levels.delete(idx)
-              }
-              for (const meter of this.meters) meter(l, r)
-            }
+            this.draw(frame)
+            active.showLevels(last)
             this.onTick(last)
           } else if (q.length === 0) stats.starved++
         }
-        void fill().catch(fail)
-        if (ac.currentTime + 0.4 > scheduled) void schedule().catch(fail)
+        active.pump(epoch, stats)
         this.timer = requestAnimationFrame(tick)
       }
       tick()

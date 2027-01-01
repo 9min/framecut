@@ -249,7 +249,7 @@ function App({ s }: { s: Session }) {
     return () => window.removeEventListener('pagehide', pause)
   }, [])
   function pause() {
-    if (engine.running) engine.halt()
+    engine.pause(s.state.project, s.state.head)
     setPlaying(false)
   }
   function seek(f: number) {
@@ -278,11 +278,18 @@ function App({ s }: { s: Session }) {
     s.setView(s.state.head, sel)
     refresh()
   }
+  function continuePlayback(before: Project, next: Project) {
+    if (!engine.running) return false
+    if (samePlayback(before, next)) return true
+    if (before.id !== next.id || before.assets !== next.assets || before.ratio !== next.ratio || repeat)
+      return false
+    return engine.revise(next)
+  }
   function act(a: Action, sel?: string, f?: number, files?: Sources) {
     try {
       const before = s.state.project
       const next = edit(before, a)
-      const keep = engine.running && samePlayback(before, next)
+      const keep = continuePlayback(before, next)
       if (!keep) pause()
       setTemp(undefined)
       if ((keep && a.type === 'split') || a.type === 'detachAudio') sel = next.clips.at(-1)?.id
@@ -328,7 +335,7 @@ function App({ s }: { s: Session }) {
   function history(back: boolean) {
     const target = (back ? s.past : s.future).at(-1)
     if (!target) return
-    const keep = engine.running && samePlayback(s.state.project, target.project)
+    const keep = continuePlayback(s.state.project, target.project)
     if (!keep) {
       pause()
       setRange({})
@@ -1304,7 +1311,7 @@ function App({ s }: { s: Session }) {
           playing={playing}
           act={(a) => {
             const resume = engine.running
-            if (act(a) && resume) {
+            if (act(a) && resume && !engine.running) {
               setPlaying(true)
               void engine.play(
                 s.state.project,

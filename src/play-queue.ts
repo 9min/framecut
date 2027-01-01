@@ -1,0 +1,153 @@
+import { FPS, SR, SPF, type Project } from './model.ts'
+import { audible, frames, mix, type Bank, type Frame } from './media.ts'
+
+type Packet = { samples: Float32Array; timestamp: number }
+export type Meter = (l: number, r: number, reset?: boolean) => void
+type ScheduleStats = { underruns: number }
+
+// Each revision has independent readers, queued frames and a gain node. All
+// queues use the same audio clock, including stretches with no audible clip.
+export class PlayQueue {
+  readonly pictures: Frame[] = []
+  readonly levels = new Map<number, [number, number]>()
+  readonly bus: GainNode
+  private readonly source: ReturnType<typeof frames>
+  private readonly sound?: ReturnType<typeof mix>
+  private readonly players = new Set<AudioBufferSourceNode>()
+  private primed?: Packet
+  private scheduled = -Infinity
+  private scheduling = false
+  private filling = false
+  private done = false
+  private exhausted = false
+  closed = false
+
+  constructor(
+    private ac: AudioContext,
+    bank: Bank,
+    readonly project: Project,
+    readonly from: number,
+    readonly end: number,
+    private meters: Set<Meter>,
+    private report: (error: unknown) => void,
+  ) {
+    this.source = frames(project, bank, from, end)
+    if (audible(project).length) this.sound = mix(project, bank, from, end)
+    this.bus = ac.createGain()
+    this.bus.connect(ac.destination)
+  }
+  async prepare(count = 5) {
+    const [, audio] = await Promise.all([this.fill(count), this.sound?.next()])
+    if (audio?.value && !this.closed) this.primed = audio.value
+  }
+  private async fill(count = 5) {
+    if (this.filling || this.done || this.closed) return
+    this.filling = true
+    try {
+      while (this.pictures.length < count && !this.closed) {
+        const frame = await this.source.next()
+        if (frame.done) {
+          this.done = true
+          break
+        }
+        if (this.closed) {
+          frame.value.close()
+          break
+        }
+        this.pictures.push(frame.value)
+      }
+    } finally {
+      this.filling = false
+    }
+  }
+  pump(epoch: number, stats: ScheduleStats) {
+    if (this.closed) return
+    if (!this.filling && !this.done && this.pictures.length < 5)
+      void this.fill().catch((e) => {
+        if (!this.closed) this.report(e)
+      })
+    if (this.sound && !this.exhausted && !this.scheduling && this.ac.currentTime + 0.4 > this.scheduled)
+      void this.schedule(epoch, stats).catch((e) => {
+        if (!this.closed) this.report(e)
+      })
+  }
+  // The first packet is already decoded, so this schedules it synchronously
+  // before the old bus starts fading out at the chosen frame boundary.
+  private async schedule(epoch: number, stats: ScheduleStats) {
+    this.scheduling = true
+    const ac = this.ac
+    try {
+      while (!this.closed && this.scheduled < ac.currentTime + 0.7) {
+        const s = this.primed ?? (await this.sound!.next()).value
+        this.primed = undefined
+        if (!s) {
+          this.exhausted = true
+          break
+        }
+        if (this.closed) break
+        if (this.meters.size) {
+          const first = Math.round(s.timestamp * FPS)
+          for (let i = 0; i < s.samples.length; i += 2 * SPF) {
+            let left = 0,
+              right = 0
+            for (let j = i; j < i + 2 * SPF; j += 2) {
+              left = Math.max(left, Math.abs(s.samples[j]))
+              right = Math.max(right, Math.abs(s.samples[j + 1]))
+            }
+            this.levels.set(first + i / (2 * SPF), [left, right])
+          }
+        }
+        const buf = ac.createBuffer(2, s.samples.length / 2, SR)
+        for (let k = 0; k < 2; k++) {
+          const ch = buf.getChannelData(k)
+          for (let i = 0; i < ch.length; i++) ch[i] = s.samples[i * 2 + k]
+        }
+        const when = epoch + s.timestamp,
+          late = Math.max(0, ac.currentTime - when)
+        if (late > 0.001) stats.underruns++
+        if (late < buf.duration) {
+          const player = ac.createBufferSource()
+          player.buffer = buf
+          player.connect(this.bus)
+          this.players.add(player)
+          player.onended = () => {
+            this.players.delete(player)
+            player.disconnect()
+          }
+          player.start(Math.max(ac.currentTime, when), late)
+        }
+        this.scheduled = when + buf.duration
+      }
+    } finally {
+      this.scheduling = false
+    }
+  }
+  showLevels(last: number) {
+    if (!this.levels.size) return
+    let l = 0,
+      r = 0
+    for (const [idx, pair] of this.levels) {
+      if (idx > last) break
+      l = Math.max(l, pair[0])
+      r = Math.max(r, pair[1])
+      this.levels.delete(idx)
+    }
+    for (const meter of this.meters) meter(l, r)
+  }
+  close() {
+    if (this.closed) return
+    this.closed = true
+    this.bus.disconnect()
+    for (const player of this.players) {
+      player.onended = null
+      player.stop()
+      player.disconnect()
+    }
+    this.players.clear()
+    this.levels.clear()
+    this.primed = undefined
+    this.pictures.splice(0).forEach((frame) => frame.close())
+    void this.source.return(undefined).catch(this.report)
+    if (this.sound) void this.sound.return(undefined).catch(this.report)
+  }
+}
