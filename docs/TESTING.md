@@ -87,6 +87,7 @@ node scripts/verify_release.mjs local
 | 트랙별 이진 탐색, 마커 이동, 컷과 선택 항목에서 IN·OUT 지정 | `RUN=nav npm run test:browser -- navigation dense-timeline mcp` |
 | 단축키와 키 조합 검색, 그룹 속성·화면 도구 첫 요청 실패 및 복구 | `npm run build && RUN=keys npm run test:browser -- shortcuts panels overlay group` |
 | 배포용 빌드에서 속성 5종의 첫 요청 실패, 재시도 중 선택 변경과 입력 유지 | `npm run build && RUN=fields npm run test:browser -- inspector-bundle inspector panels` |
+| 정지 화면에서 색온도 33회 변경, 원본 요청과 입력 반응 조사 | `RUN=redraw npm run test:browser -- paused` 및 `BASE_REF=이전커밋 RUN=pair npm run bench:recheck -- paused` |
 | 색상 프리셋 파일과 LUT, 프로젝트 이동, 여러 컷 적용과 실행 취소, 재생 통계 지연 로딩 | `npm run build && RUN=looks npm run test:browser -- presets panels health mcp` |
 | 두 장면의 색 맞추기, 밝은 영역 보호, 390px 화면, 작업 취소와 정적 빌드 복구 | `npm run build && RUN=match npm run test:browser -- match-color match-build mcp` |
 | 회색 표본, 보정 전후, 잘린 신호 판별·레이어·명령·좁은 화면 | `RUN=neutral npm run test:browser -- balance mcp` |

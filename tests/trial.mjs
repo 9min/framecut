@@ -6,6 +6,7 @@ if (
     'gestures',
     'multicam-dense',
     'retained',
+    'paused',
     'live',
     'live-cuts',
     'many-captions',

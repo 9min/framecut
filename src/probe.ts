@@ -1,5 +1,5 @@
 import type { Asset } from './model.ts'
-import { inspect } from './inspect.ts'
+import { inspect } from './inspect-file.ts'
 type Progress = (index: number) => void
 type Result = { asset: Asset; index: number } | { error: string } | { unsupported: true }
 

@@ -3,6 +3,7 @@ import { timelineIndex, indexSize } from './frame-index.ts'
 import { pacedFrame } from './paced-frame.ts'
 import { position, handoff } from './repeat.ts'
 import { PlayQueue, type Meter } from './play-queue.ts'
+import { PausedPosition, type PausedFrames } from './paused-frames.ts'
 import { Bank, frames, type Frame } from './media.ts'
 export type PreviewRate = 30 | 60
 export class Monitor {
@@ -19,9 +20,13 @@ export class Monitor {
   private timer = 0
   private change?: (p: Project, end: number, span?: Range) => boolean
   private clean?: () => void
-  private pending?: { p: Project; f: number; seq: number; at: number }
+  private paused = new PausedPosition()
+  private pending?: { p: Project; f: number; seq: number; at: number; cache?: PausedFrames }
   private seeking = false
   private needsRefresh?: () => boolean
+  releasePaused() {
+    this.paused.reset()
+  }
   pause(project: Project, head: number) {
     if (!this.running) return
     if (this.needsRefresh?.() || this.canvas?.dataset.half) this.seek(project, head)
@@ -64,6 +69,10 @@ export class Monitor {
     }
   }
   halt() {
+    this.paused.reset()
+    this.interrupt()
+  }
+  private interrupt() {
     this.running = false
     this.seq++
     this.pending = undefined
@@ -74,26 +83,28 @@ export class Monitor {
     this.clean = undefined
   }
   seek(p: Project, f: number) {
-    this.halt()
+    this.interrupt()
     // A previously displayed frame number cannot attest to a new project's first frame.
     if (this.canvas) delete this.canvas.dataset.frame
     const total = p.clips.length >= indexSize ? timelineIndex(p.clips).length : duration(p)
     if (!total) {
+      this.paused.reset()
       const ctx = this.canvas?.getContext('2d')
       if (ctx) ctx.clearRect(0, 0, ctx.canvas!.width, ctx.canvas!.height)
       return
     }
-    this.pending = { p, f: Math.min(f, total - 1), seq: this.seq, at: performance.now() }
+    f = Math.min(f, total - 1)
+    this.pending = { p, f, seq: this.seq, at: performance.now(), cache: this.paused.request(p.id, f) }
     if (!this.seeking) void this.pull()
   }
   private async pull() {
     this.seeking = true
     while (this.pending) {
-      const { p, f, seq, at } = this.pending
+      const { p, f, seq, at, cache } = this.pending
       this.pending = undefined
       const release = this.bank.holdPreview()
       try {
-        for await (const picture of frames(p, this.bank, f, f + 1)) {
+        for await (const picture of frames(p, this.bank, f, f + 1, false, 1, cache)) {
           if (seq === this.seq) {
             this.draw(picture)
             this.stats.seekMs.push(performance.now() - at)

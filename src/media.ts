@@ -4,6 +4,7 @@ import { SoftMask } from './soft-mask.ts'
 import { hasTone } from './tone.ts'
 import { ColorPipeline, clipShape } from './color-pipeline.ts'
 import { titlePaint } from './titles.ts'
+import type { PausedFrames } from './paused-frames.ts'
 import { holdFrame } from './held-frame.ts'
 import { childProject } from './sequences.ts'
 import { SequenceLevels } from './sequence-levels.ts'
@@ -11,7 +12,7 @@ import { audioPlan } from './audio-plan.ts'
 import { seams, type Seam } from './transitions.ts'
 import { pictureTime, sampleMargin } from './retime.ts'
 import { timedAudio, type PitchBuffer } from './speed-audio.ts'
-export { inspect } from './inspect.ts'
+export { inspect } from './inspect-file.ts'
 import { ImageCache, type Drawable } from './stills.ts'
 import { fadeLevel } from './fades.ts'
 import { pose } from './motion.ts'
@@ -300,6 +301,7 @@ export async function* frames(
   transparent = false,
   // Fractional positions follow the output cadence inside every sequence.
   step = 1,
+  paused?: PausedFrames,
 ): AsyncGenerator<Frame> {
   type Child = {
     project: Project
@@ -335,7 +337,15 @@ export async function* frames(
     if (pos < 0 || pos >= reader.frames) {
       if (!reader.held) {
         const edge = pos < 0 ? 0 : Math.max(0, reader.frames - Math.min(1, step))
-        const single = frames(reader.project, bank, edge, Math.min(reader.frames, edge + step), true, step)
+        const single = frames(
+          reader.project,
+          bank,
+          edge,
+          Math.min(reader.frames, edge + step),
+          true,
+          step,
+          paused,
+        )
         try {
           const one = await single.next()
           if (one.done) throw Error('시퀀스 경계의 프레임을 읽을 수 없습니다.')
@@ -357,6 +367,7 @@ export async function* frames(
         Math.min(reader.frames, Math.min(end, stop(c)) + shift),
         true,
         step,
+        paused,
       )
       const item = await reader.source.next()
       if (item.done) throw Error('중첩 시퀀스의 프레임이 부족합니다.')
@@ -471,6 +482,21 @@ export async function* frames(
     if (!read) {
       const src = await bank.video(asset)
       const limit = handle || c.visual?.drift || c.clock?.snapFrames ? asset.frames : undefined
+      if (paused) {
+        const stamp = stamps(c, i, end, src.origin, step, limit).next()
+        if (stamp.done) throw Error('영상을 읽을 위치를 확인하세요.')
+        const sink = src.video!
+        const cached = paused.get(sink, stamp.value)
+        if (cached) {
+          layer.sample = cached
+          return
+        }
+        const picture = await sink.getSample(stamp.value)
+        if (!picture) throw Error('프레임을 읽을 수 없습니다 · ' + asset.name + ' / ' + i)
+        layer.sample = picture
+        paused.put(sink, stamp.value, picture)
+        return
+      }
       read =
         c.clock?.reverse && !c.visual
           ? reverseFrames(src.video!, c, i, end, src.origin, asset, step, limit)

@@ -81,6 +81,7 @@ const jobs = group.length
       'match-color',
       'match-build',
       'presets',
+      'paused',
       'navigation',
       'gaps',
       'grade',

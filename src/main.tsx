@@ -374,8 +374,12 @@ function App({ s }: { s: Session }) {
     if (!engine.running) engine.seek(p, s.state.head)
   }, [p, quality, showColor])
   useEffect(() => {
-    window.addEventListener('pagehide', pause)
-    return () => window.removeEventListener('pagehide', pause)
+    const hide = () => {
+      engine.releasePaused()
+      pause()
+    }
+    window.addEventListener('pagehide', hide)
+    return () => window.removeEventListener('pagehide', hide)
   }, [])
   function pause() {
     engine.pause(s.state.project, s.state.head)

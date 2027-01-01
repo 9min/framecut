@@ -17,6 +17,7 @@ import { compare } from '../scripts/compare.mjs'
 // runner and playback sequence. Neither the working tree nor HEAD changes.
 const task = process.argv[2]
 const measurements = {
+  paused: ['reads', 'p50', 'p95', 'worst', 'input95'],
   retained: ['early', 'late', 'nodes', 'listeners'],
   'frame-index': ['first', 'p50', 'p95', 'total', 'checked'],
   large: ['loadMs', 'p95', 'clips', 'nodes'],
@@ -100,6 +101,7 @@ try {
     for (const file of [
       'bench-page.mjs',
       'retained.mjs',
+      'paused.mjs',
       'bench.mjs',
       'seek-driver.mjs',
       'bench-sequence.mjs',
