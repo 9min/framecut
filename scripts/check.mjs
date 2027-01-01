@@ -113,6 +113,7 @@ const jobs = group.length
       'startup',
       'panels',
       'inspector',
+      'inspector-bundle',
       'recovery',
       'projects',
       'relink',

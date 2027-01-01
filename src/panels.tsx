@@ -1,50 +1,14 @@
-import { useEffect, useState, type ComponentType } from 'react'
+import type { ComponentType } from 'react'
+import { deferred } from './deferred.tsx'
 import { Modal } from './ui.tsx'
-
 type Props = { close: () => void }
-// A late chunk must never replace the workspace, even after a network
-// interruption or when the user switches to another panel during loading.
 function onDemand<P extends Props>(load: () => Promise<ComponentType<P>>, side = false) {
-  let ready: ComponentType<P> | undefined
-  return function OnDemand(props: P) {
-    const [version, retry] = useState(0)
-    const [state, setState] = useState<'pending' | 'slow' | 'failed' | 'ready'>(ready ? 'ready' : 'pending')
-    useEffect(() => {
-      if (ready) {
-        setState('ready')
-        return
-      }
-      let active = true
-      const wait = window.setTimeout(() => setState('slow'), 300)
-      load()
-        .then(
-          (component) => {
-            ready = component
-            if (active) setState('ready')
-          },
-          () => {
-            if (active) setState('failed')
-          },
-        )
-        .finally(() => clearTimeout(wait))
-      return () => {
-        active = false
-        clearTimeout(wait)
-      }
-    }, [version])
-    const Panel = ready
-    if (Panel) return <Panel {...props} />
+  return deferred(load, (state, retry, props) => {
     if (state === 'failed')
       return (
         <Modal title="도구를 열 수 없습니다" close={props.close}>
           <p>편집 내용은 유지됩니다. 서버 연결을 확인하고 다시 시도하세요.</p>
-          <button
-            className="primary wide"
-            onClick={() => {
-              setState('pending')
-              retry((v) => v + 1)
-            }}
-          >
+          <button className="primary wide" onClick={retry}>
             다시 시도
           </button>
         </Modal>
@@ -56,7 +20,7 @@ function onDemand<P extends Props>(load: () => Promise<ComponentType<P>>, side =
         </Modal>
       )
     return side ? <aside className="assistant panel" aria-busy="true" /> : null
-  }
+  })
 }
 export const NestDialog = onDemand(() => import('./sequence-dialogs.tsx').then((m) => m.NestDialog))
 export const IndependentDialog = onDemand(() =>

@@ -72,6 +72,7 @@ node scripts/verify_release.mjs local
 
 | 확인할 작업 | 실행 명령 |
 | --- | --- |
+| 배포용 빌드에서 속성 4종의 첫 요청 실패, 재시도 중 선택 변경과 입력 유지 | `npm run build && RUN=fields npm run test:browser -- inspector-bundle inspector panels` |
 | 5개 화면 폭에서 미리보기·소스 모니터·구간 편집 폭 확인 | `RUN=layout npm run test:browser -- screens` |
 | 2단계 중첩과 공유 배치, 트림, 내부 컷 변경, 복원 후 MP4 240장·음향 비교 | `RUN=nested npm run test:browser -- nested-otio tracks exchange` |
 | 트랙 추가·세로 이동·원본 포함 백업과 OTIO | `RUN=tracks npm run test:browser -- tracks track-move exchange` |
