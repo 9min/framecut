@@ -3873,3 +3873,46 @@ dialog:has(.peak-panel) {
   filter: brightness(1.26);
   z-index: 1;
 }
+
+.top .queue-button {
+  position: relative;
+  margin-left: 4px;
+}
+.top .queue-button + .export {
+  margin-left: 4px;
+}
+.queue-button span {
+  position: absolute;
+  top: -3px;
+  right: -2px;
+  line-height: 15px;
+  font-size: 10px;
+  font-weight: 700;
+  border-radius: 8px;
+  padding-inline: 3px;
+  min-width: 15px;
+  background: var(--mint);
+  color: #122623;
+}
+.queue-button span.fail {
+  background: #ff998a;
+}
+.queue-button span.halt {
+  background: #f6c475;
+}
+.queue-button b {
+  position: absolute;
+  bottom: 1px;
+  height: 2px;
+  background: var(--mint);
+  width: 80%;
+  transform-origin: left;
+}
+@media (max-width: 515px) {
+  .top .queue-button {
+    margin-left: 0;
+  }
+  .top .project-name {
+    max-width: max(24px, calc(100vw - 362px));
+  }
+}

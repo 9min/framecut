@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef, type RefObject } from 'react'
+import { useSyncExternalStore, useState, useEffect, useMemo, useRef, type RefObject } from 'react'
 import {
   outputRates,
   outputTiming,
@@ -9,7 +9,8 @@ import {
   minMbps,
   maxMbps,
 } from './output-rates.ts'
-import { Download } from 'lucide-react'
+import { Download, ListPlus } from 'lucide-react'
+import { createRenderer, renders, type RenderInput } from './render-queue.ts'
 import { Modal } from './ui.tsx'
 import type { Receipt } from './delivery-review.tsx'
 import type { Transport } from './commands.ts'
@@ -39,6 +40,7 @@ type Props = {
   size: number
   setSize: (n: number) => void
   meter: RefObject<number | undefined>
+  queued: (id: number) => void
   done: (label: string, receipt?: Receipt) => void
   close: () => void
 }
@@ -52,10 +54,14 @@ export function ExportDialog({
   size,
   setSize,
   meter,
+  queued,
   done,
   close,
   sources,
 }: Props) {
+  const rendering = useSyncExternalStore(renders.subscribe, () =>
+    renders.get().jobs.some((j) => j.status === 'rendering'),
+  )
   const [regionOnly, setRegionOnly] = useState(!!initial?.useRange)
   const [format, setFormat] = useState<Format>(initial?.format ?? 'mp4')
   const [rate, setRate] = useState<FrameRate>(initial?.fps ?? 30)
@@ -147,6 +153,53 @@ export function ExportDialog({
     setProgress(undefined)
     setLane(undefined)
   }
+  function snapshot(): RenderInput {
+    const ids = mediaIds(project)
+    // The timeline and its nested sequences are immutable. Keep references to used originals
+    // while leaving the media bin's thumbnail strips, waveforms and notes out of each worker.
+    const assets = project.assets
+      .filter((asset) => ids.has(asset.id))
+      .map((asset) => ({ ...asset, poster: '', strip: '', peaks: undefined }))
+    const files = Object.fromEntries(Object.entries(sources).filter(([key]) => ids.has(key)))
+    const p = { ...project, assets, focus: undefined, notes: undefined }
+    return {
+      p,
+      files,
+      size,
+      fps,
+      bitrateMbps,
+      span: { a, b },
+      format,
+      checkAudio,
+      editions: batch ? selected : undefined,
+    }
+  }
+  function enqueue() {
+    if (worker.current || !total || !allowed(false)) return
+    const [width, height] = fitAspect(project.ratio, size)
+    try {
+      const id = renders.add(snapshot(), {
+        revision,
+        mime,
+        name: exportName,
+        summary: [
+          format === 'wav' ? 'PCM 24비트 · 48 kHz' : width + ' × ' + height,
+          ...(format === 'mp4' ? [fps + ' fps', (bitrateMbps ?? standard) + ' Mbps'] : []),
+          ...(batch ? [selected.map((v) => (v === 'clean' ? '무자막' : v)).join(' · ')] : []),
+          format === 'png' ? tc(frame) : span ? tc(a) + ' – ' + tc(b) : '전체 ' + tc(b),
+        ].join(' · '),
+        estimate:
+          format === 'wav'
+            ? 44 + exportFrames * 9600
+            : format === 'png'
+              ? width * height * 4 + 65536
+              : estimate * (batch ? selected.length : 1),
+      })
+      queued(id)
+    } catch (e) {
+      message(e)
+    }
+  }
   async function saveToDisk() {
     try {
       if (!allowed(true)) return
@@ -171,7 +224,14 @@ export function ExportDialog({
   function render(handle?: FileSystemFileHandle) {
     if (worker.current || !total || !allowed(!!handle)) return
     setProgress(0)
-    const w = new Worker(new URL('./export.worker.ts', import.meta.url), { type: 'module' })
+    let w: Worker
+    try {
+      w = createRenderer()
+    } catch (e) {
+      message(e)
+      cancel()
+      return
+    }
     worker.current = w
     w.onerror = (e) => {
       if (worker.current !== w) return
@@ -208,21 +268,8 @@ export function ExportDialog({
         setProgress(data.progress)
       }
     }
-    const sourceIds = mediaIds(project)
-    const files = Object.fromEntries(Object.entries(sources).filter(([key]) => sourceIds.has(key)))
     try {
-      w.postMessage({
-        p: project,
-        files,
-        size,
-        fps,
-        bitrateMbps,
-        handle,
-        span,
-        format,
-        checkAudio,
-        editions: batch ? selected : undefined,
-      })
+      w.postMessage({ ...snapshot(), handle })
     } catch (e) {
       message(e)
       cancel()
@@ -486,12 +533,36 @@ export function ExportDialog({
       <div className="save-actions">
         {progress === undefined ? (
           <>
-            <button className="primary wide" disabled={empty || invalid} onClick={() => render()}>
-              <Download />
-              {batch ? 'ZIP으로 저장 · 영상 ' + selected.length + '개' : format.toUpperCase() + '로 저장'}
-            </button>
+            {rendering && (
+              <p className="frame-rate-note">
+                렌더링 중입니다. 새 작업을 대기열에 추가하거나 현재 출력이 끝난 뒤 저장하세요.
+              </p>
+            )}
+            <div className="export-buttons">
+              <button
+                className="primary wide"
+                disabled={rendering || empty || invalid}
+                onClick={() => render()}
+              >
+                <Download />
+                {batch ? 'ZIP으로 저장 · 영상 ' + selected.length + '개' : format.toUpperCase() + '로 저장'}
+              </button>
+              <button
+                className="secondary wide"
+                disabled={empty || invalid}
+                onClick={enqueue}
+                title="현재 편집을 고정해 순서대로 출력합니다. 이 탭을 닫기 전에 결과를 저장하세요."
+              >
+                <ListPlus />
+                대기열에 추가
+              </button>
+            </div>
             {'showSaveFilePicker' in window && (
-              <button className="secondary wide" disabled={empty || invalid} onClick={saveToDisk}>
+              <button
+                className="secondary wide direct-save"
+                disabled={rendering || empty || invalid}
+                onClick={saveToDisk}
+              >
                 폴더 지정 · 디스크에 바로 쓰기
               </button>
             )}

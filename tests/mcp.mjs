@@ -343,11 +343,13 @@ try {
   for (const [name, label] of [
     ['mixer', '믹서 재생'],
     ['proxy', '편집기로 돌아가기'],
+    ['queue', '대기열 정지'],
     ['tracks', '영상 트랙 추가'],
     ['exchange', 'OTIO 컷 목록 저장'],
   ]) {
     await command({ type: 'open_panel', name })
     await btn(label).waitFor()
+    if (name === 'queue') await btn('대기열 정지').click()
     await btn('닫기').click()
   }
   const transcribe = await command({ type: 'transcribe' })
@@ -471,6 +473,17 @@ try {
   assert.equal(film.awaitingSave, true)
   assert.equal(await page.getByLabel('출력 프레임 속도').inputValue(), '23.976')
   assert.equal(await page.getByLabel('영상 목표 비트레이트').inputValue(), '5.3')
+  assert.equal((await invoke('editor_context')).viewer.renderQueue, undefined)
+  await btn('대기열에 추가').click()
+  await page.locator('dialog[open]').waitFor({ state: 'detached' })
+  const queued = (await invoke('editor_context')).viewer.renderQueue
+  assert.deepEqual(queued, {
+    paused: true,
+    jobs: [{ id: 1, status: 'waiting', progress: 0, revision: again.revision }],
+  })
+  await btn('렌더 대기열').click()
+  await btn('1번 취소').click()
+  await btn('1번 삭제').click()
   await dismiss()
   const bundle = await invoke('editor_transport', {
     projectId,

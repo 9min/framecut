@@ -21,6 +21,7 @@ const total = (key) => results.reduce((s, r) => s + r[key], 0)
 const pairs = proxy.before.samples.map((ms, i) => [ms, proxy.after.samples[i]])
 const max = Math.ceil(Math.max(...pairs.flat()) / 50) * 50
 const labels = {
+  queue: '렌더 대기열 · 편집 중 여러 버전 출력',
   'sync-drift': '자동 멀티캠 싱크 변화 분석·검증과 채팅·MCP',
   'camera-time': '멀티캠 두 지점 보정과 기준 오디오·출력 프레임 대조',
   'frame-index': '1시간 9,000클립에서 탐색과 전환·중첩 프레임 대조',

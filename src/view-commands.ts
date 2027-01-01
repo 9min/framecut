@@ -12,6 +12,7 @@ const panels = {
   normalize: '피크 정규화',
   duck: '오디오 덕킹',
   proxy: '프록시 관리',
+  queue: '렌더 대기열',
 }
 
 export function viewRequest(text: string): Transport | undefined {

@@ -61,6 +61,7 @@ function onDemand<P extends Props>(load: () => Promise<ComponentType<P>>, side =
 export const RelinkDialog = onDemand(() => import('./relink-ui.tsx').then((m) => m.RelinkDialog))
 export const ProjectMenu = onDemand(() => import('./project-menu.tsx').then((m) => m.ProjectMenu))
 export const CaptionReview = onDemand(() => import('./caption-review-ui.tsx').then((m) => m.CaptionReview))
+export const QueuePanel = onDemand(() => import('./queue-panel.tsx').then((m) => m.QueuePanel))
 export const ExportDialog = onDemand(() => import('./export-ui.tsx').then((m) => m.ExportDialog))
 export const ProxyManager = onDemand(() => import('./proxy-manager.tsx').then((m) => m.ProxyManager))
 export const DuckPanel = onDemand(() => import('./duck-ui.tsx').then((m) => m.DuckPanel))

@@ -3,6 +3,7 @@ import {
   RelinkDialog,
   CaptionReview,
   ExportDialog,
+  QueuePanel,
   DuckPanel,
   ProxyManager,
   PeakPanel,
@@ -20,6 +21,8 @@ import {
   Assistant,
 } from './panels.tsx'
 import type { Receipt, Result as ReviewResult } from './delivery-review.tsx'
+import { QueueButton } from './queue-button.tsx'
+import { renders } from './render-queue.ts'
 import { PlaybackHealth, playbackReport } from './playback-health.tsx'
 import { LocateFixed } from 'lucide-react'
 import { matchSource, sourceUses, type Match } from './match.ts'
@@ -1104,6 +1107,10 @@ function App({ s }: { s: Session }) {
         KeyF: e.shiftKey ? matchFrame : toggleDirect,
         KeyN: () => (e.shiftKey ? open('nest') : setSnap(!snap)),
         KeyM: e.shiftKey ? multicam : mark,
+        KeyE: () => {
+          if (e.shiftKey) open('queue')
+          else if (total) open('export')
+        },
         KeyR: () => openNotes(),
         KeyI: () => setRange({ ...range, a: s.state.head }),
         KeyO: () => setRange({ ...range, b: s.state.head }),
@@ -1246,6 +1253,7 @@ function App({ s }: { s: Session }) {
               repeat,
               quality,
               exportProgress: progress.current,
+              renderQueue: renders.status(project.id),
               outputAudio:
                 review?.id === project.id && review.revision === revision ? review.result : undefined,
             }),
@@ -1276,6 +1284,7 @@ function App({ s }: { s: Session }) {
             setRight(!right)
           }}
         />
+        <QueueButton open={() => open('queue')} />
         <button className="primary export" disabled={!total} onClick={() => open('export')}>
           <ArrowUpFromLine size={16} />
           내보내기
@@ -1696,6 +1705,7 @@ function App({ s }: { s: Session }) {
               '조정 레이어 추가': 'Shift + L',
               '시퀀스 중첩': 'Shift + N',
               '멀티캠 편집': 'Shift + M',
+              '내보내기 / 렌더 대기열': 'E / Shift + E',
               '원본 프레임 찾기': 'Shift + F',
               '분할 · 모든 트랙 분할': 'S / Shift + S',
               '추가 선택 · 전체 선택': 'Shift+클릭 / ⌘·Ctrl+A',
@@ -1864,6 +1874,17 @@ function App({ s }: { s: Session }) {
           close={() => setModal('')}
         />
       )}
+      {modal === 'queue' && (
+        <QueuePanel
+          canAdd={!!total}
+          close={() => setModal('')}
+          add={() => open('export')}
+          review={(r) => {
+            setReceipt(r)
+            setModal('review')
+          }}
+        />
+      )}
       {modal === 'export' && (
         <ExportDialog
           project={project}
@@ -1875,6 +1896,10 @@ function App({ s }: { s: Session }) {
           size={size}
           setSize={setSize}
           meter={progress}
+          queued={(id) => {
+            setModal('')
+            message('대기열에 추가했습니다 · #' + id + '　Shift+E로 진행 확인')
+          }}
           close={() => setModal('')}
           done={(label, receipt) => {
             setReview(undefined)

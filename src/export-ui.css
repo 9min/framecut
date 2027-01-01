@@ -1,3 +1,22 @@
+.export-buttons {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 10px;
+}
+.save-actions .export-buttons button {
+  padding-inline: 4px;
+  white-space: normal;
+  line-height: 1.25;
+  word-break: keep-all;
+}
+@media (max-width: 420px) {
+  .export-buttons svg {
+    display: none;
+  }
+  .export-buttons button {
+    font-size: 12px;
+  }
+}
 .check-export {
   display: flex;
   align-items: center;
@@ -132,7 +151,10 @@ dialog:has(.export-body) header,
     gap: 0 12px;
     flex-wrap: wrap;
   }
-  dialog:has(.edition-list) .save-actions button {
+  dialog:has(.edition-list) .save-actions .export-buttons {
+    flex: 2;
+  }
+  dialog:has(.edition-list) .save-actions .direct-save {
     flex: 1;
   }
   .save-actions p[role='alert'] {

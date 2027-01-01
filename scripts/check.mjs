@@ -58,6 +58,7 @@ const jobs = group.length
       'audio-plan',
       'loudness',
       'postflight',
+      'queue',
       'transition',
       'analysis',
       'mixer',

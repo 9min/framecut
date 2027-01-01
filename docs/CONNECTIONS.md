@@ -143,6 +143,12 @@ claude mcp add --transport stdio framecut -- "$(command -v node)" "$PWD/scripts/
 | `expandSequence` | `id`에 펼칠 배치의 클립 ID를 지정합니다. 빠른 명령은 `시퀀스 펼치기` 또는 `중첩 풀기`입니다. 적용 후 `editor_context`에서 새 클립 ID를 확인하세요. 원래 시퀀스와 더 안쪽의 시퀀스는 유지됩니다. |
 | `placeSequence` | `sequence`에 재사용할 시퀀스 ID, `lane`에 빈 구간이 있는 영상 트랙, `frame`에 시작 프레임을 넣습니다. |
 
+### 렌더 대기열
+
+빠른 명령으로 `렌더 대기열 열기`를 입력하거나 `editor_transport`의 `control`에 `{"type":"open_panel","name":"queue"}`를 지정하세요. `prepare_export`로 설정을 채운 뒤 사용자가 직접 **대기열에 추가** 또는 **저장**을 누릅니다. 출력할 원본이나 결과 파일을 MCP로 보내지 않습니다.
+
+`editor_context`의 `viewer.renderQueue`는 현재 프로젝트의 작업이 있을 때만 나타납니다. `paused`는 다음 작업이 정지되어 있는지, `jobs`는 작업 번호와 편집 리비전, 상태, 진행률(0~1), 다운로드 요청 여부를 나타냅니다. `downloaded`는 브라우저에 저장을 요청했다는 뜻입니다. 파일이 디스크에 기록되었는지는 확인하지 못합니다.
+
 ### 멀티캠 두 지점 싱크
 
 시간에 따라 달라지는 싱크를 측정하려면 `editor_analyze`에 현재 `projectId`, `revision`, 멀티캠 `clipId`와 `analysis` 값 `{"type":"cameraSync","camera":2,"drift":true}`를 전달합니다. `alignment.calibration`에 세 구간의 측정값 `points`, 구간 양 끝의 프레임 차이 `start`와 `end`, 보정이 들어간 카메라 `angle`이 담깁니다. 이 요청만으로 프로젝트가 바뀌지 않습니다. 결과의 `operations`를 `edit_preview`로 확인한 뒤 `edit_apply`에서 사용자 승인을 받으세요.
