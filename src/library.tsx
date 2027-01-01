@@ -5,6 +5,7 @@ import {
   Image,
   Film,
   FolderOpen,
+  Layers2,
   Grid2X2,
   List,
   Music2,
@@ -17,6 +18,7 @@ import {
 import { type Clip, type Asset, type Project, short, tc } from './model.ts'
 import { Icon } from './ui.tsx'
 type LibraryProps = {
+  adjustment: () => void
   speech: () => void
   importText: (f: File) => Promise<void>
   exportText: (fmt: 'srt' | 'vtt') => void
@@ -36,6 +38,7 @@ export function Library(props: LibraryProps) {
   }, [props])
   const actions = useMemo<Omit<LibraryProps, 'project'>>(
     () => ({
+      adjustment: () => ref.current.adjustment(),
       speech: () => ref.current.speech(),
       importText: (file) => ref.current.importText(file),
       exportText: (format) => ref.current.exportText(format),
@@ -52,6 +55,7 @@ export function Library(props: LibraryProps) {
 const Browser = memo(function Browser({
   project,
   importFile,
+  adjustment,
   insert,
   addText,
   inspect,
@@ -170,6 +174,9 @@ const Browser = memo(function Browser({
               <Upload size={15} />
               가져오기
             </button>
+            {tab === '미디어' && (
+              <Icon label="조정 레이어 추가 (Shift+L)" icon={Layers2} onClick={adjustment} />
+            )}
             <div className="search">
               <Search size={15} />
               <input

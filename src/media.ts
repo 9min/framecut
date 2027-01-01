@@ -160,6 +160,9 @@ export async function inspect(file: File): Promise<Asset> {
 type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
 function paint(ctx: Context, c: Clip, bank: Bank, p: Project, sample?: Drawable | null) {
   const { width: w, height: h } = ctx.canvas
+  const corrected = c.brightness !== 100 || c.contrast !== 100 || c.saturation !== 100
+  const hasLook = c.grade?.look && c.grade.amount !== 0
+  if (c.adjustment && (!c.opacity || (!corrected && !hasLook))) return
   ctx.save()
   ctx.globalAlpha *= c.opacity / 100
   ctx.translate(w * (0.5 + c.x / 100), h * (0.5 + c.y / 100))
@@ -167,10 +170,37 @@ function paint(ctx: Context, c: Clip, bank: Bank, p: Project, sample?: Drawable 
   ctx.scale(c.scale / 100, c.scale / 100)
   if (c.lane === 'T1') {
     titlePaint(ctx, c, w, h)
-  } else if (sample) {
-    if (c.brightness !== 100 || c.contrast !== 100 || c.saturation !== 100)
+  } else if (sample || c.adjustment) {
+    if (corrected)
       ctx.filter =
         'brightness(' + c.brightness + '%) contrast(' + c.contrast + '%) saturate(' + c.saturation + '%)'
+    if (c.adjustment) {
+      // The mask moves in sequence coordinates. Keep the underlying picture fixed.
+      clipShape(ctx, c.grade ?? {}, w, h)
+      ctx.resetTransform()
+      if (hasLook) {
+        const pipeline = (bank.colors ??= new ColorPipeline())
+        const input = pipeline.filter(
+          {
+            displayWidth: w,
+            displayHeight: h,
+            close: () => {},
+            draw: (target) => target.drawImage(ctx.canvas, 0, 0),
+          },
+          w,
+          h,
+          c.grade!,
+          p.looks?.find((l) => l.id === c.grade!.look),
+        )
+        ctx.drawImage(input, 0, 0)
+      } else ctx.drawImage(ctx.canvas, 0, 0)
+      ctx.restore()
+      return
+    }
+    if (!sample) {
+      ctx.restore()
+      return
+    }
     const s = Math.min(w / sample.displayWidth, h / sample.displayHeight)
     const vw = sample.displayWidth * s,
       vh = sample.displayHeight * s
@@ -341,6 +371,7 @@ export async function* frames(
           if (!c || !at(c, i)) continue
           const l: (typeof layers)[number] = { clip: c }
           layers.push(l)
+          if (c.adjustment) continue
           if (c.lane !== 'T1') pending.push(sample(c, i, l))
           if (!cuts.size) continue
           const pair = cuts.get(c)

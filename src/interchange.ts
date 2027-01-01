@@ -32,7 +32,7 @@ function original(p: Project, c: Clip, audio = false) {
 }
 export function interchange(p: Project, format: Format) {
   const rows = p.clips
-    .filter((c) => !c.disabled && !p.muted[c.lane] && c.lane !== 'T1')
+    .filter((c) => !c.disabled && !c.adjustment && !p.muted[c.lane] && c.lane !== 'T1')
     .sort((a, b) => a.start - b.start)
   const v1 = rows.filter((c) => c.lane === 'V1')
   if (!rows.length || (format === 'edl' && !v1.length))

@@ -109,6 +109,7 @@ const CompactClip = memo(function CompactClip({
       aria-label={'클립 ' + name}
       aria-pressed={picked}
       data-clip={c.id}
+      data-adjustment={c.adjustment}
       data-label={c.color}
       data-start={c.start}
       className={
@@ -187,7 +188,7 @@ const DetailedClip = memo(function DetailedClip({
 }) {
   const width = c.len * scale,
     lane = actual.lane
-  const I = lane === 'T1' ? Type : isAudio(lane) ? Music2 : Film
+  const I = c.adjustment ? Layers2 : lane === 'T1' ? Type : isAudio(lane) ? Music2 : Film
   return (
     <div
       role="button"
@@ -195,6 +196,7 @@ const DetailedClip = memo(function DetailedClip({
       title={a?.name || c.text}
       aria-label={'클립 ' + (a?.name || c.text)}
       aria-pressed={isSelected}
+      data-adjustment={c.adjustment}
       data-label={c.color}
       data-clip={c.id}
       data-start={c.start}

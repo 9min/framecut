@@ -41,7 +41,7 @@ export function verticalVersion(p: Project, choice: number, offset?: number) {
           b: len,
         })
   const clips = doc.clips.map((c) => {
-    if (c.lane !== 'V1') return c
+    if (c.lane !== 'V1' || c.adjustment) return c
     const a = doc.assets.find((a) => a.id === (c.visual?.id || c.asset))!
     const ar = ((a.width / a.height) * 16) / 9
     const fill = Math.min(800, Math.ceil(Math.max(ar, 1 / ar) * 100 - 0.00001))

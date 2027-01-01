@@ -76,6 +76,12 @@ try {
   assert.equal(sample.reading.blocks, 7)
   await invoke('editor_loudness', { ...scope, measurement: { range: { a: 70, b: 10 } } }, true)
   assert.equal((await invoke('editor_context')).revision, revision)
+  const layer = await invoke('edit_preview', {
+    ...scope,
+    operations: [{ type: 'adjustment', a: 30, b: 450, preset: 'mono', opacity: 75 }],
+  })
+  assert.match(layer.changes[0], /조정 레이어 추가 · V2.*흑백 75%/)
+  assert.equal(layer.framesAfter, 600)
   const cameras = await invoke('edit_preview', {
     ...scope,
     operations: [

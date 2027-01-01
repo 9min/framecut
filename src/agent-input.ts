@@ -81,6 +81,7 @@ export const agentInput = z.strictObject({
             preservePitch: z.boolean().optional(),
           })
           .optional(),
+        adjustment: z.literal(true).optional(),
         asset: z.string(),
         gain: scalar,
         volume: z.array(z.object({ frame: scalar, db: scalar })).optional(),

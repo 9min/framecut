@@ -319,6 +319,7 @@ function App({ s }: { s: Session }) {
             ?.scrollIntoView({ block: 'nearest', inline: 'nearest' }),
         )
       }
+      if (a.type === 'adjustment') sel = next.clips.at(-1)?.id
       s.commit(next, sel, keep ? s.state.head : f, files)
       return true
     } catch (e) {
@@ -463,6 +464,19 @@ function App({ s }: { s: Session }) {
   }
   function nudge(delta: number, rows = 0) {
     if (s.picked.length && act({ type: 'move', ids: s.picked, delta, rows }) && rows) {
+      requestAnimationFrame(() =>
+        document.querySelector('.clip.selected')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }),
+      )
+    }
+  }
+  function adjustment() {
+    if (!total) return message('먼저 보정할 영상을 배치하세요.')
+    const { a, b } = region ?? { a: 0, b: total }
+    const f = s.state.head
+    if (act({ type: 'adjustment', a, b }, undefined, f >= a && f < b ? f : a)) {
+      if (innerWidth <= 950) setLeft(false)
+      setRight(true)
+      setAssist(false)
       requestAnimationFrame(() =>
         document.querySelector('.clip.selected')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }),
       )
@@ -871,7 +885,8 @@ function App({ s }: { s: Session }) {
         KeyQ: () => rippleEdge('left'),
         KeyW: () => rippleEdge('right'),
         KeyL: () => {
-          if (!playing) play()
+          if (e.shiftKey) adjustment()
+          else if (!playing) play()
         },
         KeyJ: () => seek(s.state.head - FPS),
         ArrowLeft: () =>
@@ -1089,6 +1104,7 @@ function App({ s }: { s: Session }) {
       <div className={'workspace ' + (!left ? 'no-left ' : '') + (!right ? 'no-right' : '')}>
         {left && (
           <Library
+            adjustment={adjustment}
             speech={() => open('speech')}
             project={project}
             exportText={exportText}
@@ -1411,6 +1427,7 @@ function App({ s }: { s: Session }) {
               '프레임 단위 이동': '← →',
               '10프레임 이동': 'Shift + ← →',
               '이전 · 다음 컷': '↑ ↓',
+              '조정 레이어 추가': 'Shift + L',
               '멀티캠 편집': 'Shift + M',
               '원본 프레임 찾기': 'Shift + F',
               '분할 · 모든 트랙 분할': 'S / Shift + S',

@@ -44,6 +44,9 @@ export function Exchange({
         <p>
           30fps 기준으로 컷 위치와 원본 구간을 저장합니다. 받는 편집기에서 같은 이름의 원본 파일을 연결하세요.
         </p>
+        {p.clips.some((c) => c.adjustment) && (
+          <p className="warning">조정 레이어는 컷 목록에서 제외됩니다.</p>
+        )}
         <button className="secondary wide" onClick={() => save('otio')}>
           <FileOutput size={16} />
           OTIO 컷 목록 저장

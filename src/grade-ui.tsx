@@ -31,7 +31,8 @@ export function GradeUI({ p, c, dispatch }: { p: Project; c: Clip; dispatch: (a:
     <details className="edit-tool grades">
       <summary>
         <Palette size={16} />
-        색상 LUT · 키 · 마스크<span>{active.length ? active.length + '개' : '없음'}</span>
+        {c.adjustment ? '색상 LUT · 마스크' : '색상 LUT · 키 · 마스크'}
+        <span>{active.length ? active.length + '개' : '없음'}</span>
         <ChevronDown size={14} />
       </summary>
       <div>
@@ -84,45 +85,51 @@ export function GradeUI({ p, c, dispatch }: { p: Project; c: Clip; dispatch: (a:
           </div>
         )}
         <small>SDR · 3D LUT 2~65 · RGB 0~1</small>
-        <div className="property">
-          <label>
-            <input
-              type="checkbox"
-              aria-label="크로마 키"
-              checked={!!k}
-              onChange={() => patch({ chroma: k ? null : { color: '#00ff00', tolerance: 25, softness: 10 } })}
-            />
-            크로마 키
-          </label>
-          {k && (
-            <input
-              key={k.color}
-              aria-label="제거 색상"
-              type="color"
-              defaultValue={k.color}
-              onChange={(e) => patch({ chroma: { ...k, color: e.target.value } })}
-            />
-          )}
-        </div>
-        {k && (
-          <div className="property">
-            <NumberBox
-              prefix="범위"
-              label="키 범위"
-              min={0}
-              max={100}
-              value={k.tolerance}
-              change={(tolerance) => patch({ chroma: { ...k, tolerance } })}
-            />
-            <NumberBox
-              prefix="경계"
-              label="키 경계"
-              min={0}
-              max={100}
-              value={k.softness}
-              change={(softness) => patch({ chroma: { ...k, softness } })}
-            />
-          </div>
+        {!c.adjustment && (
+          <>
+            <div className="property">
+              <label>
+                <input
+                  type="checkbox"
+                  aria-label="크로마 키"
+                  checked={!!k}
+                  onChange={() =>
+                    patch({ chroma: k ? null : { color: '#00ff00', tolerance: 25, softness: 10 } })
+                  }
+                />
+                크로마 키
+              </label>
+              {k && (
+                <input
+                  key={k.color}
+                  aria-label="제거 색상"
+                  type="color"
+                  defaultValue={k.color}
+                  onChange={(e) => patch({ chroma: { ...k, color: e.target.value } })}
+                />
+              )}
+            </div>
+            {k && (
+              <div className="property">
+                <NumberBox
+                  prefix="범위"
+                  label="키 범위"
+                  min={0}
+                  max={100}
+                  value={k.tolerance}
+                  change={(tolerance) => patch({ chroma: { ...k, tolerance } })}
+                />
+                <NumberBox
+                  prefix="경계"
+                  label="키 경계"
+                  min={0}
+                  max={100}
+                  value={k.softness}
+                  change={(softness) => patch({ chroma: { ...k, softness } })}
+                />
+              </div>
+            )}
+          </>
         )}
         <div className="property">
           <span>마스크</span>
@@ -161,7 +168,7 @@ export function GradeUI({ p, c, dispatch }: { p: Project; c: Clip; dispatch: (a:
           className="secondary wide"
           onClick={() => patch({ look: null, amount: null, chroma: null, crop: null, matte: null })}
         >
-          LUT · 키 · 마스크 · 자르기 초기화
+          {c.adjustment ? 'LUT · 마스크 · 자르기 초기화' : 'LUT · 키 · 마스크 · 자르기 초기화'}
         </button>
       </div>
     </details>

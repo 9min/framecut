@@ -1,3 +1,4 @@
+import { addAdjustment, checkLayer, type AdjustmentEdit } from './adjustment.ts'
 import { checkAngles, cutCameras, type CameraEdit, type Angle } from './multicam.ts'
 import { checkVolume, volumeEdit, type VolumePoint, type VolumeEdit } from './volume.ts'
 import { audioTarget, joinAudio, type DetachEdit, type PairEdit } from './audio-edits.ts'
@@ -56,6 +57,7 @@ export type Clip = {
   asset: string
   visual?: Angle
   rig?: Angle[]
+  adjustment?: true
   lane: Lane
   start: number
   len: number
@@ -251,8 +253,10 @@ export const actions = {
   place: '삽입 또는 덮어쓰기',
   take: '영상 테이크 교체',
   multicam: '멀티캠 편집',
+  adjustment: '조정 레이어 추가',
 }
 export type Action =
+  | AdjustmentEdit
   | CameraEdit
   | TrackEdit
   | SyncEdit
@@ -298,6 +302,8 @@ export function validate(p: Project) {
     assets.size === p.assets.length && new Set(p.clips.map((c) => c.id)).size === p.clips.length,
     '중복된 미디어 또는 클립입니다.',
   )
+  const targets = new Set<string>()
+  for (const c of p.clips) if (c.exit) targets.add(c.exit.target)
   const last: Partial<Record<Lane, number>> = {}
   for (const c of [...p.clips].sort((a, b) => a.start - b.start)) {
     guard(
@@ -338,7 +344,8 @@ export function validate(p: Project) {
       )
     checkFade(c.fadeIn)
     checkFade(c.fadeOut)
-    if (c.lane !== 'T1') {
+    if (c.adjustment !== undefined) checkLayer(targets, c)
+    else if (c.lane !== 'T1') {
       const src = assets.get(c.asset)
       guard(
         src &&
@@ -569,7 +576,8 @@ export function edit(p: Project, a: Action): Project {
           'asset' in a.patch ||
           'clock' in a.patch ||
           'visual' in a.patch ||
-          'rig' in a.patch
+          'rig' in a.patch ||
+          'adjustment' in a.patch
         ),
         '클립 ID와 원본은 변경할 수 없습니다.',
       )
@@ -593,6 +601,8 @@ export function edit(p: Project, a: Action): Project {
       update(c, { offset: c.offset + a.delta })
       break
     }
+    case 'adjustment':
+      return validate(addAdjustment(p, a))
     case 'multicam':
       q.clips = cutCameras(p, find(a.id), a)
       break
@@ -761,7 +771,7 @@ export function fitAspect(ratio: Project['ratio'], size = 1080): [number, number
 export function selectVideo(p: Project, f: number) {
   for (const lane of layout(p).order) {
     if (!isVideo(lane) || p.locks[lane] || p.muted[lane]) continue
-    const found = p.clips.find((c) => c.lane === lane && !c.disabled && at(c, f))
+    const found = p.clips.find((c) => c.lane === lane && !c.disabled && !c.adjustment && at(c, f))
     if (found) return found
   }
 }

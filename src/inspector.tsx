@@ -12,6 +12,7 @@ import type { TransitionEdit } from './transitions.ts'
 import { SpeedUI } from './retime-ui.tsx'
 import type { SpeedEdit, HoldEdit } from './retime.ts'
 import { visibleFade, type FadeEdit } from './fades.ts'
+import { recipes } from './adjustment.ts'
 import { MotionUI } from './motion-ui.tsx'
 import { axes, pose, type MotionEdit } from './motion.ts'
 import { useState } from 'react'
@@ -144,9 +145,25 @@ export function Inspector({
   return (
     <aside className="inspector panel">
       <div className="inspector-head">
-        <b>{isText ? '텍스트' : isAudio ? '오디오' : src?.kind === 'image' ? '이미지' : '동영상'}</b>
+        <b>
+          {c.adjustment
+            ? '조정 레이어'
+            : isText
+              ? '텍스트'
+              : isAudio
+                ? '오디오'
+                : src?.kind === 'image'
+                  ? '이미지'
+                  : '동영상'}
+        </b>
         <span>
-          {isText ? '자막' : c.visual ? p.assets.find((a) => a.id === c.visual?.id)?.name : src?.name}
+          {c.adjustment
+            ? tc(c.start) + ' – ' + tc(stop(c))
+            : isText
+              ? '자막'
+              : c.visual
+                ? p.assets.find((a) => a.id === c.visual?.id)?.name
+                : src?.name}
         </span>
         {targets.length > 1 && (
           <select
@@ -175,7 +192,7 @@ export function Inspector({
           />
         </div>
       </div>
-      <div className="scroll">
+      <div className="scroll" key={c.adjustment ? c.id : 'media'}>
         <fieldset disabled={locked}>
           {locked && <p className="warning">트랙 잠금을 해제한 뒤 편집하세요.</p>}
           {!isAudio && src?.kind === 'video' && !c.clock && (
@@ -184,8 +201,31 @@ export function Inspector({
               멀티캠 편집<kbd>⇧ M</kbd>
             </button>
           )}
+          {c.adjustment && (
+            <section className="layer-control">
+              <small>아래 영상 트랙에만 적용 · 자막 제외</small>
+              <div>
+                {Object.values(recipes).map(({ label, brightness, contrast, saturation }) => (
+                  <button
+                    key={label}
+                    aria-pressed={
+                      c.contrast === contrast && c.brightness === brightness && c.saturation === saturation
+                    }
+                    onClick={() => patch({ brightness, contrast, saturation })}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {slider('brightness', '밝기', 0, 200)}
+              {slider('contrast', '대비', 0, 200)}
+              {slider('saturation', '채도', 0, 200)}
+            </section>
+          )}
           {!isAudio && !isText && <GradeUI key={c.id} c={c} p={p} dispatch={dispatch} />}
-          {!isAudio && !isText && <TransitionUI c={c} p={p} dispatch={dispatch} seek={seek} />}
+          {!c.adjustment && !isAudio && !isText && (
+            <TransitionUI c={c} p={p} dispatch={dispatch} seek={seek} />
+          )}
           {(src?.kind === 'video' || src?.kind === 'audio') && (
             <SpeedUI
               sound={src.hasSound}
@@ -339,7 +379,7 @@ export function Inspector({
               )}
             </section>
           )}
-          {!isAudio && !isText && (
+          {!c.adjustment && !isAudio && !isText && (
             <section>
               {header('색상 조정', Sun, { brightness: 100, contrast: 100, saturation: 100 })}
               {!fold.includes('색상 조정') && (
@@ -386,6 +426,7 @@ export function Inspector({
                   {tc(stop(c))}
                 </div>
                 {!isText &&
+                  !c.adjustment &&
                   (['slip', 'slide', 'roll'] as const).map((mode, i) => (
                     <div
                       className="property"

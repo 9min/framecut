@@ -26,7 +26,7 @@ export function matchSource(p: Project, position: number, selected?: string, cli
   const visible = new Map<string, Clip>()
   let choice: Clip | undefined
   for (const c of p.clips) {
-    if (c.lane === 'T1' || !at(c, timelineFrame)) continue
+    if (c.lane === 'T1' || c.adjustment || !at(c, timelineFrame)) continue
     if (clipId) {
       if (c.id === clipId) {
         choice = c

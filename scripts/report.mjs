@@ -54,6 +54,7 @@ const labels = {
   overlay: '화면 변형·자막',
   exchange: 'OTIO·EDL',
   'color-engine': 'WebGL2·CPU 합성',
+  adjustment: '조정 레이어와 누적 색상 보정',
   grade: '색상·키·마스크',
   lifecycle: '프로젝트 10회 전환',
   voice: '한국어 음성 편집',

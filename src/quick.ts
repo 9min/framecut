@@ -262,7 +262,22 @@ export function parseCommands(
       const zone = what.match(
         /^(?:((?:[VA][1-8]|T1)(?:\s+(?:[VA][1-8]|T1))*)\s+)?(들어내기|리프트|(?:리플\s*)?삭제)$/i,
       )
-      if (zone)
+      const adjust = what.match(/^(?:(흑백|선명|부드러운)\s*)?조정\s*레이어(?:\s*추가)?$/)
+      if (adjust)
+        op = {
+          type: 'adjustment',
+          a,
+          b,
+          preset:
+            adjust[1] === '흑백'
+              ? 'mono'
+              : adjust[1] === '선명'
+                ? 'vivid'
+                : adjust[1] === '부드러운'
+                  ? 'soft'
+                  : 'neutral',
+        }
+      else if (zone)
         op = {
           type: /들어내기|리프트/.test(zone[2]) ? 'lift' : 'ripple',
           a,
