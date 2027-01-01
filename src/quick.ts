@@ -1,3 +1,4 @@
+import { cameraRun, switchAt } from './multicam.ts'
 import { isAudio as isAudioTrack } from './tracks.ts'
 import { nextLane, type Channel, type Lane } from './tracks.ts'
 import { audioPairs } from './audio-edits.ts'
@@ -107,7 +108,17 @@ export function parseCommands(
     const detach = s.match(/^(?:오디오|음향|소리)\s*분리(?:\s+(A[1-8]))?$/i)
     const sync = s.match(/^([AV][1-8]|T1)\s*(리플|삽입)\s*동기화\s*(켜기|끄기)$/i)
     const pair = s.match(/^(?:영상과\s*)?(?:오디오|소리)\s*(싱크\s*맞추기|동기화|연결|(?:다시\s*)?합치기)$/)
-    if (pair) {
+    const cam = s.match(
+      /^(?:([\d.]+)\s*초(?:에|에서)?\s*)?(?:멀티캠|카메라)\s*([1-4])번?(?:으로)?(?:\s*전환)?$/,
+    )
+    if (cam) {
+      if (!selected) throw Error('멀티캠의 기준 영상을 선택하세요.')
+      const { angles, cuts, first, end } = cameraRun(q, selected)
+      const f = cam[1] ? frame(cam[1]) : head
+      if (f < first.start || f >= end || !angles[+cam[2] - 1])
+        throw Error('멀티캠 구간과 카메라 번호를 확인하세요.')
+      op = { type: 'multicam', id: selected.id, angles, cuts: switchAt(cuts, f, +cam[2]) }
+    } else if (pair) {
       const candidates = audioPairs(
         q,
         q.clips.filter((c) => ids.includes(c.id)),

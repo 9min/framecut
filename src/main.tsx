@@ -28,6 +28,8 @@ import { Command } from 'lucide-react'
 import { Versions } from './versions.tsx'
 import { openings } from './vertical.ts'
 import { Smartphone } from 'lucide-react'
+import { Multicam } from './multicam-ui.tsx'
+import { cameraRun } from './multicam.ts'
 import { Takes, type Take } from './takes.tsx'
 import { Pairing } from './pairing.tsx'
 import { createRoot } from 'react-dom/client'
@@ -634,6 +636,17 @@ function App({ s }: { s: Session }) {
     const files = Object.fromEntries(Object.entries(s.files).filter(([key]) => sourceIds.has(key)))
     w.postMessage({ p: project, files, size, handle, span, format, checkAudio })
   }
+  function multicam() {
+    try {
+      if (!item || project.locks[item.lane]) throw Error('잠기지 않은 기준 영상 하나를 선택하세요.')
+      cameraRun(project, item)
+      if (project.assets.filter((a) => a.kind === 'video').length < 2)
+        throw Error('미디어에 카메라 영상을 하나 더 추가하세요.')
+      open('multicam')
+    } catch (e) {
+      message(e)
+    }
+  }
   function open(m: string) {
     pause()
     setModal(m)
@@ -874,7 +887,7 @@ function App({ s }: { s: Session }) {
         KeyH: () => setGuides(!guides),
         KeyF: e.shiftKey ? matchFrame : toggleDirect,
         KeyN: () => setSnap(!snap),
-        KeyM: mark,
+        KeyM: e.shiftKey ? multicam : mark,
         KeyI: () => setRange({ ...range, a: s.state.head }),
         KeyO: () => setRange({ ...range, b: s.state.head }),
         Backspace: () => remove(e.shiftKey),
@@ -1277,6 +1290,7 @@ function App({ s }: { s: Session }) {
             />
           ) : (
             <Inspector
+              multicam={multicam}
               duck={() => open('duck')}
               normalize={() => open('normalize')}
               copy={() => copySelected(false)}
@@ -1357,6 +1371,19 @@ function App({ s }: { s: Session }) {
           }}
         />
       )}
+      {modal === 'multicam' && item && (
+        <Multicam
+          key={revision}
+          p={project}
+          c={item}
+          bank={engine.bank}
+          head={head}
+          close={() => setModal('')}
+          apply={(op, sel, f) => {
+            if (act(op, sel, f)) setModal('')
+          }}
+        />
+      )}
       {modal === 'tracks' && <TrackPanel p={project} act={act} close={() => setModal('')} />}
       {modal === 'mixer' && (
         <MixerPanel
@@ -1384,6 +1411,7 @@ function App({ s }: { s: Session }) {
               '프레임 단위 이동': '← →',
               '10프레임 이동': 'Shift + ← →',
               '이전 · 다음 컷': '↑ ↓',
+              '멀티캠 편집': 'Shift + M',
               '원본 프레임 찾기': 'Shift + F',
               '분할 · 모든 트랙 분할': 'S / Shift + S',
               '추가 선택 · 전체 선택': 'Shift+클릭 / ⌘·Ctrl+A',

@@ -16,6 +16,7 @@ import { MotionUI } from './motion-ui.tsx'
 import { axes, pose, type MotionEdit } from './motion.ts'
 import { useState } from 'react'
 import {
+  PanelsTopLeft,
   AudioLines,
   Split,
   ChevronDown,
@@ -36,6 +37,7 @@ import { type Project, type Clip, stop, FPS, tc, fitAspect } from './model.ts'
 import { fill, Icon, NumberBox } from './ui.tsx'
 
 type Props = {
+  multicam: () => void
   normalize: () => void
   duck: () => void
   copy: () => void
@@ -61,6 +63,7 @@ type Props = {
   patch: (part: Partial<Clip>, temp?: boolean) => void
 }
 export function Inspector({
+  multicam,
   normalize,
   duck,
   copy,
@@ -175,6 +178,12 @@ export function Inspector({
       <div className="scroll">
         <fieldset disabled={locked}>
           {locked && <p className="warning">트랙 잠금을 해제한 뒤 편집하세요.</p>}
+          {!isAudio && src?.kind === 'video' && !c.clock && (
+            <button className="camera-open" aria-label="멀티캠 편집" onClick={multicam}>
+              <PanelsTopLeft size={15} />
+              멀티캠 편집<kbd>⇧ M</kbd>
+            </button>
+          )}
           {!isAudio && !isText && <GradeUI key={c.id} c={c} p={p} dispatch={dispatch} />}
           {!isAudio && !isText && <TransitionUI c={c} p={p} dispatch={dispatch} seek={seek} />}
           {(src?.kind === 'video' || src?.kind === 'audio') && (

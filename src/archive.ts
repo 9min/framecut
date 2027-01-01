@@ -77,6 +77,7 @@ export async function unpack(file: File) {
     id: clipIds.get(c.id)!,
     exit: c.exit ? { ...c.exit, target: clipIds.get(c.exit.target) ?? c.exit.target } : undefined,
     asset: ids.get(c.asset) ?? '',
+    rig: c.rig?.map((a) => ({ ...a, id: ids.get(a.id) ?? '' })),
     visual: c.visual ? { ...c.visual, id: ids.get(c.visual.id) ?? '' } : undefined,
   }))
   return { project: reconnectExits(validate(p)), files }

@@ -110,6 +110,10 @@ export const agentInput = z.strictObject({
             }),
           )
           .optional(),
+        rig: z
+          .array(z.object({ id: z.string(), delta: scalar }))
+          .max(4)
+          .optional(),
         visual: z.object({ id: z.string(), delta: scalar }).optional(),
       }),
     ),

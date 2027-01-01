@@ -76,6 +76,22 @@ try {
   assert.equal(sample.reading.blocks, 7)
   await invoke('editor_loudness', { ...scope, measurement: { range: { a: 70, b: 10 } } }, true)
   assert.equal((await invoke('editor_context')).revision, revision)
+  const cameras = await invoke('edit_preview', {
+    ...scope,
+    operations: [
+      {
+        type: 'multicam',
+        id: ctx.clips[0].id,
+        angles: ctx.clips.map((x) => ({ id: x.asset, delta: 0 })),
+        cuts: [
+          { frame: 0, camera: 1 },
+          { frame: 115, camera: 2 },
+        ],
+      },
+    ],
+  })
+  assert.match(cameras.changes[0], /기준 소리 유지 · 2컷/)
+  assert.equal(cameras.framesAfter, 600)
   const pitch = await invoke('edit_preview', {
     ...scope,
     operations: [{ type: 'speed', id: ctx.clips[0].id, from: 125, preservePitch: true }],

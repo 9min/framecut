@@ -1,3 +1,4 @@
+import { checkAngles, cutCameras, type CameraEdit, type Angle } from './multicam.ts'
 import { checkVolume, volumeEdit, type VolumePoint, type VolumeEdit } from './volume.ts'
 import { audioTarget, joinAudio, type DetachEdit, type PairEdit } from './audio-edits.ts'
 import { transfer, type PasteAttributes } from './attributes.ts'
@@ -53,7 +54,8 @@ export type Clip = {
   fadeIn?: Range
   fadeOut?: Range
   asset: string
-  visual?: { id: string; delta: number }
+  visual?: Angle
+  rig?: Angle[]
   lane: Lane
   start: number
   len: number
@@ -248,8 +250,10 @@ export const actions = {
   slide: '슬라이드',
   place: '삽입 또는 덮어쓰기',
   take: '영상 테이크 교체',
+  multicam: '멀티캠 편집',
 }
 export type Action =
+  | CameraEdit
   | TrackEdit
   | SyncEdit
   | DetachEdit
@@ -314,6 +318,13 @@ export function validate(p: Project) {
       const asset = assets.get(c.asset)
       guard(c.clock && asset && asset.kind !== 'image' && c.lane !== 'T1', '속도 변경 대상을 확인하세요.')
       checkClock(c, asset.frames)
+    }
+    if (c.rig !== undefined) {
+      checkAngles(c, assets, c.rig)
+      guard(
+        !c.visual || c.rig.some((a) => a.id === c.visual?.id && a.delta === c.visual.delta),
+        '멀티캠 원본을 확인하세요.',
+      )
     }
     checkGrade(c, lookIds)
     checkStyle(c)
@@ -553,7 +564,13 @@ export function edit(p: Project, a: Action): Project {
         )
       }
       guard(
-        !('id' in a.patch || 'asset' in a.patch || 'clock' in a.patch || 'visual' in a.patch),
+        !(
+          'id' in a.patch ||
+          'asset' in a.patch ||
+          'clock' in a.patch ||
+          'visual' in a.patch ||
+          'rig' in a.patch
+        ),
         '클립 ID와 원본은 변경할 수 없습니다.',
       )
       update(c, a.patch)
@@ -576,6 +593,9 @@ export function edit(p: Project, a: Action): Project {
       update(c, { offset: c.offset + a.delta })
       break
     }
+    case 'multicam':
+      q.clips = cutCameras(p, find(a.id), a)
+      break
     case 'take': {
       const c = find(a.id)
       guard(
@@ -586,7 +606,13 @@ export function edit(p: Project, a: Action): Project {
       if (a.a > c.start) q.clips.push({ ...c, id: id(), len: a.a - c.start })
       if (a.b < stop(c))
         q.clips.push({ ...c, id: id(), start: a.b, offset: c.offset + a.b - c.start, len: stop(c) - a.b })
-      update(c, { start: a.a, offset, len: a.b - a.a, visual: { id: a.asset, delta: a.offset - offset } })
+      update(c, {
+        start: a.a,
+        offset,
+        len: a.b - a.a,
+        rig: undefined,
+        visual: { id: a.asset, delta: a.offset - offset },
+      })
       break
     }
     case 'place': {

@@ -66,6 +66,7 @@ export function checkClock(c: Clip, frames: number) {
     throw Error('속도 변경 구간이 원본을 벗어납니다.')
 }
 export function retimed(c: Clip, a: SpeedEdit): Clip {
+  if (c.rig) throw Error('멀티캠 편집을 적용하기 전 원본의 속도를 확인하세요.')
   if (c.visual) throw Error('A/B 테이크 교체 전 원본에서 속도를 설정하세요.')
   if (c.clock?.from === 0) throw Error('정지 프레임에는 속도를 지정할 수 없습니다.')
   const { from, to = from, reverse = false } = a
@@ -145,6 +146,7 @@ export function timing(p: Project, c: Clip, a: SpeedEdit | HoldEdit) {
       motion: undefined,
       asset: c.visual?.id || c.asset,
       visual: undefined,
+      rig: undefined,
       start: a.frame,
       len: delta,
       offset: 0,

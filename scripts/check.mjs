@@ -18,6 +18,8 @@ const jobs = group.length
       'host',
       'agent',
       'takes',
+      'multicam',
+      'multicam-grid',
       'captions',
       'gestures',
       'group',

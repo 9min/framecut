@@ -26,6 +26,8 @@ const labels = {
   host: '외부 MCP 도구',
   agent: 'AI 모의 통신',
   takes: 'A/B 채택',
+  'multicam-grid': '네 카메라의 프레임 동기화',
+  multicam: '멀티캠 전환과 싱크·원음 보존',
   captions: 'SRT · VTT',
   gestures: '타임라인 조작',
   group: '그룹 편집',
