@@ -78,6 +78,8 @@ const jobs = group.length
       'color-engine',
       'tone',
       'balance',
+      'match-color',
+      'match-build',
       'grade',
       'scopes',
       'reference',

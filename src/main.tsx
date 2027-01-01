@@ -25,6 +25,7 @@ import {
   Speech,
   Versions,
   Multicam,
+  MatchColorDialog,
   BalanceDialog,
   MaskTracker,
   RecordingDialog,
@@ -1052,10 +1053,11 @@ function App({ s }: { s: Session }) {
       case 'open_panel':
         if (control.name === 'cameraAudio' && !item?.rig) throw Error('멀티캠을 적용한 컷을 선택하세요.')
         if (
-          control.name === 'whiteBalance' &&
+          (control.name === 'whiteBalance' || control.name === 'matchColor') &&
           (!item || !isVideo(item.lane) || p.locks[item.lane] || item.disabled || p.muted[item.lane])
         )
           throw Error('보이는 영상이나 조정 레이어를 선택하세요.')
+        if (control.name === 'matchColor' && !comparison.value) throw Error('비교할 화면을 먼저 고정하세요.')
         if (control.name === 'mask' && !item?.adjustment) throw Error('조정 레이어를 먼저 선택하세요.')
         open(control.name)
         return { awaitingSelection: true }
@@ -1525,7 +1527,23 @@ function App({ s }: { s: Session }) {
               </button>
             )}
             {comparison.value && (
-              <ReferenceView value={comparison.value} change={comparison.change} seek={seek} total={total} />
+              <ReferenceView
+                match={() => {
+                  if (
+                    !item ||
+                    !isVideo(item.lane) ||
+                    p.locks[item.lane] ||
+                    item.disabled ||
+                    p.muted[item.lane]
+                  )
+                    return message('색을 맞출 영상이나 조정 레이어 한 개를 선택하세요.')
+                  open('matchColor')
+                }}
+                value={comparison.value}
+                change={comparison.change}
+                seek={seek}
+                total={total}
+              />
             )}
             {(direct || guides) && comparison.value?.layout !== 'side' && (
               <Overlay
@@ -1765,6 +1783,20 @@ function App({ s }: { s: Session }) {
               setRange({})
               setModal('')
             }
+          }}
+        />
+      )}
+      {modal === 'matchColor' && item && comparison.value && (
+        <MatchColorDialog
+          key={revision}
+          p={project}
+          item={item}
+          reference={comparison.value}
+          head={head}
+          files={s.files}
+          close={() => setModal('')}
+          apply={(patch, f) => {
+            if (act({ type: 'change', id: item.id, patch }, item.id, f)) setModal('')
           }}
         />
       )}

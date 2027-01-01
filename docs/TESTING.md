@@ -85,6 +85,7 @@ node scripts/verify_release.mjs local
 | MCP 연결 창과 외부 도구의 첫 전송 실패·재시도, 대기 중 취소·프로젝트 교체 시 연결 해제 | `npm run build && RUN=connect npm run test:browser -- connection mcp host` |
 | 단축키와 키 조합 검색, 그룹 속성·화면 도구 첫 요청 실패 및 복구 | `npm run build && RUN=keys npm run test:browser -- shortcuts panels overlay group` |
 | 배포용 빌드에서 속성 5종의 첫 요청 실패, 재시도 중 선택 변경과 입력 유지 | `npm run build && RUN=fields npm run test:browser -- inspector-bundle inspector panels` |
+| 두 장면의 색 맞추기, 밝은 영역 보호, 390px 화면, 작업 취소와 정적 빌드 복구 | `npm run build && RUN=match npm run test:browser -- match-color match-build mcp` |
 | 회색 표본, 보정 전후, 잘린 신호 판별·레이어·명령·좁은 화면 | `RUN=neutral npm run test:browser -- balance mcp` |
 | SDR 5개 항목, CPU와 WebGL 2, LUT·조정 레이어·중첩·MP4 150장 대조 | `RUN=tone npm run test:browser -- tone color-engine mcp` |
 | 보정 전후·중첩·MP4 픽셀 대조, 크로마 키·마스크·모자이크 유지 | `RUN=color npm run test:browser -- preview-color grade mosaic mcp` |

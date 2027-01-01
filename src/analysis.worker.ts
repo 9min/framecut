@@ -113,7 +113,8 @@ self.onmessage = async ({
     request:
       | MaskTask
       | { type: 'balanceFrame'; frame: number }
-      | Exclude<Analysis, { type: 'cameraSync' | 'audioSync' | 'trackMask' | 'whiteBalance' }>
+      | import('./match-color.ts').ColorTask
+      | Exclude<Analysis, { type: 'matchColor' | 'cameraSync' | 'audioSync' | 'trackMask' | 'whiteBalance' }>
       | SyncRequest
       | { type: 'loudness'; range: Range }
       | { type: 'output'; file: Blob; frames: number }
@@ -123,6 +124,12 @@ self.onmessage = async ({
   bank.files = data.files
   const { project, request } = data
   try {
+    if (request.type === 'colorFrames') {
+      const { matchFrames } = await import('./match-analysis.ts')
+      const result = await matchFrames(project, bank, request)
+      self.postMessage(result, { transfer: [result.before.data.buffer, result.after.data.buffer] })
+      return
+    }
     if (request.type === 'balanceFrame') {
       const [width, height] = fitAspect(project.ratio, 540)
       const surface = new OffscreenCanvas(width, height)

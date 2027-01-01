@@ -1,5 +1,13 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
-import { ArrowLeftRight, Camera, Columns2, SquareSplitHorizontal, SquareSplitVertical, X } from 'lucide-react'
+import {
+  Pipette,
+  ArrowLeftRight,
+  Camera,
+  Columns2,
+  SquareSplitHorizontal,
+  SquareSplitVertical,
+  X,
+} from 'lucide-react'
 import { tc, clamp } from './model.ts'
 import type { Reference, CompareControl } from './reference.tsx'
 import './reference-view.css'
@@ -7,11 +15,13 @@ import './reference-view.css'
 type Layout = Reference['layout']
 const names = { vertical: '좌우 분할', horizontal: '상하 분할', side: '나란히 보기' }
 export function ReferenceView({
+  match,
   value,
   change,
   seek,
   total,
 }: {
+  match: () => void
   value: Reference
   change: (c: CompareControl) => void
   seek: (f: number) => void
@@ -139,6 +149,15 @@ export function ReferenceView({
           onClick={() => set({ swap: !swap })}
         >
           <ArrowLeftRight size={14} />
+        </button>
+        <button
+          aria-label="기준 화면에 색 맞추기"
+          title="기준 화면에 색 맞추기"
+          className="color-match-open"
+          onClick={match}
+        >
+          <Pipette size={14} />
+          <span>색 맞추기</span>
         </button>
         <button
           aria-label="현재 화면으로 기준 교체"

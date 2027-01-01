@@ -215,7 +215,7 @@ export function Assistant({
           return
         }
         if (!item || s.picked.length > 1) throw Error('분석할 클립 한 개를 선택하세요.')
-        if (request.type === 'whiteBalance')
+        if (request.type === 'whiteBalance' || request.type === 'matchColor')
           request.frame = Math.max(item.start, Math.min(s.state.head, item.start + item.len - 1))
         const {
           ops: cuts,
@@ -225,6 +225,15 @@ export function Assistant({
         } = await detect(p, item.id, s.files, request, controller.signal, setProgress)
         if (revision !== s.state.revision) throw Error('프로젝트가 바뀌었습니다. 다시 분석하세요.')
         const { plan } = await import('./commands.ts')
+        if (request.type === 'matchColor') {
+          setProposal({
+            ...plan(p, cuts),
+            revision,
+            message:
+              '색 맞추기 · 기준 ' + tc(request.reference) + ' · 대상 ' + tc(request.frame ?? item.start),
+          })
+          return
+        }
         if (request.type === 'whiteBalance') {
           setProposal({
             ...plan(p, cuts),

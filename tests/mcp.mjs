@@ -60,6 +60,20 @@ try {
   const scope = { projectId, revision }
   const selection = await invoke('editor_select', { ...scope, ids: ctx.clips.map((x) => x.id) })
   assert.equal(selection.selectedIds.length, 2)
+  const colors = await invoke('editor_analyze', {
+    ...scope,
+    clipId: ctx.clips[0].id,
+    analysis: { type: 'matchColor', frame: 25, reference: 355, mode: 'all', strength: 50 },
+  })
+  assert.equal(colors.operations[0].type, 'change')
+  assert.equal(colors.operations[0].id, ctx.clips[0].id)
+  assert.ok(Number.isFinite(colors.operations[0].patch.temperature))
+  assert.equal((await invoke('editor_context')).revision, revision)
+  await invoke(
+    'editor_analyze',
+    { ...scope, clipId: ctx.clips[0].id, analysis: { type: 'matchColor', reference: 600 } },
+    true,
+  )
   const neutral = await invoke('editor_analyze', {
     ...scope,
     clipId: ctx.clips[0].id,

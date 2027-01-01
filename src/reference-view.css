@@ -181,3 +181,24 @@
     min-width: 23px;
   }
 }
+
+.reference-tools .color-match-open {
+  color: var(--mint);
+  font-size: 11px;
+  gap: 5px;
+  padding: 0 6px;
+  white-space: nowrap;
+}
+@container reference (max-width:420px) {
+  .color-match-open span {
+    display: none;
+  }
+  .reference-tools .color-match-open {
+    padding: 0;
+  }
+}
+@container reference (max-width:290px) {
+  .reference-tools .reference-time {
+    display: none;
+  }
+}

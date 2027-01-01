@@ -15,6 +15,7 @@ const panels = {
   proxy: '프록시 관리',
   queue: '렌더 대기열',
   mask: '마스크 추적',
+  matchColor: '색 맞추기',
   whiteBalance: '화이트 밸런스',
   cameraAudio: '멀티캠 오디오',
 }
