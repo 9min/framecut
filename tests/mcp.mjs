@@ -43,6 +43,7 @@ try {
   await btn('이 프로젝트 연결').click()
   await page.locator('.connected').waitFor()
   const ctx = await invoke('editor_context')
+  assert.equal(ctx.viewer.playback, null)
   const { projectId, revision } = ctx
   const scope = { projectId, revision }
   const selection = await invoke('editor_select', { ...scope, ids: ctx.clips.map((x) => x.id) })
@@ -222,6 +223,13 @@ try {
   await command({ type: 'clear_range' })
   await command({ type: 'play' })
   await btn('일시 정지').waitFor()
+  await page.waitForFunction(() => window.__fcStats().drawn >= 3)
+  const during = await invoke('editor_context')
+  assert.equal(during.viewer.playing, true)
+  assert.equal(during.viewer.playback.resolution, 540)
+  assert.ok(during.viewer.playback.drawn >= 3)
+  assert.equal(during.viewer.playback.frames, undefined)
+  assert.equal(during.revision, revision)
   await command({ type: 'pause' })
   await btn('재생').waitFor()
   const operations = [

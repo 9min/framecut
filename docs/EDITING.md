@@ -68,6 +68,14 @@
 
 [Premiere 소스 모니터](https://helpx.adobe.com/premiere/desktop/get-started/source-and-program-monitor-adjustments/set-in-and-out-points-in-the-source-monitor.html), [그룹 편집](https://helpx.adobe.com/uk/premiere/desktop/edit-projects/change-clip-sequence/group-clips.html), [키보드 단축키](https://helpx.adobe.com/premiere/desktop/get-started/keyboard-shortcuts/default-keyboard-shortcuts.html)의 작업 순서를 참고했습니다. 위 표와 편집기 단축키 창에서 Framecut에 배정된 키를 확인하세요.
 
+### 재생이 끊긴 위치 확인하기
+
+1. 미리보기 상단 왼쪽의 파형 모양 **재생 상태**를 누릅니다. 재생 중에도 열 수 있습니다. 캔버스에 제출한 프레임과 누락 수, 가장 긴 제출 간격, 영상 대기열 고갈과 오디오 예약 지연 횟수가 표시됩니다. 정지 후에는 마지막 재생 결과를 유지합니다.
+2. 누락, 오디오 예약 지연 또는 100ms 이상의 제출 간격이 감지되면 파형이 삼각형으로 바뀝니다. **첫 누락 위치로 이동**을 누르면 당시의 시퀀스 위치에서 멈춥니다. 이후 컷을 옮기면 그 위치의 내용이 달라질 수 있습니다.
+3. 미리보기만 한 단계 낮춰 같은 구간을 재생해 보세요. 새 재생을 시작하면 통계가 초기화됩니다. 출력 해상도와 원본은 유지됩니다. Esc로 상태 창을 닫습니다.
+
+[Premiere의 프레임 누락 표시](https://helpx.adobe.com/premiere/desktop/get-started/source-and-program-monitor-adjustments/enable-dropped-frame-indicator.html)와 [Kdenlive의 미리보기 해상도](https://docs.kdenlive.org/en/user_interface/monitors.html)를 참고했습니다. Framecut의 집계는 캔버스 제출과 Web Audio 예약을 기준으로 합니다. 디스플레이와 스피커의 실제 지연은 별도로 확인하세요.
+
 ### 음악을 유지하면서 영상 2초만 비우거나 당기기
 
 1. 3초 지점에서 I를, 5초 지점에서 O를 누릅니다. 아웃 지점은 편집 범위에서 빠집니다.

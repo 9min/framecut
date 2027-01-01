@@ -25,6 +25,9 @@ export class Monitor {
     else this.halt()
   }
   stats = {
+    projectId: '',
+    resolution: 0,
+    firstMissed: null as number | null,
     cycles: 0,
     handoffs: 0,
     switchMs: [] as number[],
@@ -108,6 +111,9 @@ export class Monitor {
     for (const meter of this.meters) meter(0, 0, true)
     const ac = (this.audio ??= new AudioContext())
     const stats = (this.stats = {
+      projectId: p.id,
+      resolution: this.canvas ? Math.min(this.canvas.width, this.canvas.height) : 0,
+      firstMissed: null as number | null,
       cycles: 0,
       drawn: 0,
       missed: 0,
@@ -150,6 +156,11 @@ export class Monitor {
       const fade = 0.004
       let last = from - 1,
         prev = 0
+      function countMissed(before: number) {
+        if (before <= last + 1) return
+        stats.firstMissed ??= position(last + 1, loop)
+        stats.missed += before - last - 1
+      }
       // Round the lead time up to a whole frame on the original audio clock.
       const nextFrame = (lead: number) => Math.max(from, Math.ceil((ac.currentTime - epoch + lead) * FPS))
       const replace = (project: Project, limit: number, requested: number, lead = 0.033) => {
@@ -260,7 +271,7 @@ export class Monitor {
           }
         }
         if (target >= active.end) {
-          stats.missed += active.end - 1 - last
+          countMissed(active.end)
           this.halt()
           this.onTick(active.end)
           this.onEnd()
@@ -271,7 +282,7 @@ export class Monitor {
           while (q.length > 1 && q[1].index <= target) q.shift()!.close()
           if (q.length && q[0].index <= target) {
             const frame = q.shift()!
-            stats.missed += frame.index - last - 1
+            countMissed(frame.index)
             last = frame.index
             stats.drawn++
             if (prev) {

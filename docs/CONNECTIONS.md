@@ -61,6 +61,7 @@ claude mcp add --transport stdio framecut -- "$(command -v node)" "$PWD/scripts/
 - “현재 프로젝트를 읽고 첫 클립의 1초~3초에 확대 키프레임을 제안해. 승인 후 세로 도입부 비교 창을 열어줘.”처럼 요청합니다. 편집기에서 변경 요청을 검토하고 승인합니다.
 - `editor_loudness`에 현재 `projectId`, `revision`과 `"measurement":{"targetLufs":-16,"ceiling":-1}`을 보내면 마스터의 통합 음량과 트루 피크, 제안 게인을 반환합니다. `measurement` 안에 `"range":{"a":30,"b":150}`를 추가하면 해당 구간만 측정하고 변경은 제안하지 않습니다. 측정은 읽기 전용이며 전체 측정에서 반환한 `operations`를 `edit_preview`로 검토할 수 있습니다. 로컬 편집 명령에는 `마스터 음량 측정` 또는 `마스터 -16 LUFS 트루 피크 -1 dBTP`를 입력하세요.
 - `editor_select`로 여러 클립을 선택합니다. `editor_analyze`로 선택한 원본에서 컷 후보, 무음 구간, 피크를 로컬로 분석해 편집을 제안합니다. 예를 들어 `analysis`에 `{"type":"normalize","targetDb":-3}`을 전달하면 변경 전후 게인과 측정 피크, 적용할 작업이 반환됩니다. 선택한 음악의 덕킹은 `{"type":"duck","lane":"V1","reductionDb":12}`처럼 다른 트랙을 기준으로 요청합니다. 분석 결과는 승인 전에는 반영되지 않습니다.
+- `editor_context`의 `viewer.playback`에서 현재 또는 직전 재생의 미리보기 해상도, 그린 프레임 수, 누락 수와 첫 누락 위치, 최대 간격(ms), 영상 대기열 고갈과 오디오 예약 지연 횟수를 읽습니다. 처음 재생하기 전에는 `null`입니다. `firstMissed`가 숫자이면 `editor_seek`로 해당 프레임을 검토할 수 있습니다. 값이 0인 경우도 첫 프레임의 누락을 뜻합니다.
 - `editor_context`로 프로젝트와 리비전을 읽고 `editor_seek`로 이동합니다. `editor_transport`로 재생, 범위, 화질, 확대, 안내선, 스냅, 소스 모니터, 믹서, 세로 버전 비교, 교환 및 내보내기 창을 제어합니다. `edit_preview`가 반환한 제안을 `edit_apply`로 승인 요청합니다. `history_undo`와 `history_redo`도 편집기 승인이 필요합니다. 다운로드 위치는 편집기에서 선택합니다.
 
 - `editor_transport`의 `control`에 `{"type":"match_frame","frame":124}`를 전달하면 시퀀스에서 124번 프레임에 해당하는 원본을 엽니다. `frame`을 생략하면 재생 헤드를 사용합니다. 특정 클립의 `clipId`를 지정할 수 있으며, 결과의 `asset`과 `sourceFrame`으로 원본과 해당 위치를 확인합니다. 기존 소스 IN·OUT은 유지됩니다.

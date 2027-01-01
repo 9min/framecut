@@ -1,3 +1,4 @@
+import { PlaybackHealth, playbackReport } from './playback-health.tsx'
 import { DuckPanel } from './duck-ui.tsx'
 import { PeakPanel } from './normalize-ui.tsx'
 import { LocateFixed } from 'lucide-react'
@@ -997,6 +998,7 @@ function App({ s }: { s: Session }) {
               source: sample?.id,
               sourceMarks: Object.fromEntries(marks.current),
               playing: engine.running,
+              playback: playbackReport(engine, project.id),
               repeat,
               quality,
               exportProgress: progress,
@@ -1067,6 +1069,19 @@ function App({ s }: { s: Session }) {
         <div className="monitor panel" ref={stage}>
           <header>
             <b>미리보기</b>
+            <PlaybackHealth
+              key={project.id}
+              engine={engine}
+              id={project.id}
+              playing={playing}
+              quality={quality}
+              total={total}
+              resize={(n) => {
+                pause()
+                setQuality(n)
+              }}
+              seek={seek}
+            />
             <div className="right" />
             <Meter engine={engine} />
             <Icon

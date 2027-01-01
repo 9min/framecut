@@ -51,6 +51,7 @@ const jobs = group.length
       'live-cuts',
       'live-edit',
       'loop',
+      'health',
       'engine',
       'layers',
       'proxy',
