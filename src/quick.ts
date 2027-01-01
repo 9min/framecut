@@ -1,3 +1,4 @@
+import { sky, vignette } from './gradient.ts'
 import { eqNames, eqPresets, neutralEQ } from './equalizer.ts'
 import { soundSource } from './camera-mic.ts'
 import { crossfadeCurves } from './crossfade.ts'
@@ -94,6 +95,9 @@ export function parseCommands(
     const noteAction = s.match(/^(\d+)\s*번\s*메모\s*(해결|다시\s*열기|삭제|수정\s+(.+))$/)
     const eqPreset = (Object.keys(eqNames) as (keyof typeof eqNames)[]).find(
       (k) => s.replace(/\s/g, '') === eqNames[k].replace(/\s/g, ''),
+    )
+    const gradientCommand = s.match(
+      /^(?:그라데이션|그라디언트)(?:\s*마스크)?\s*(선형|방사형|반전|해제|제거)$/,
     )
     const eqCommand = s.match(/^(?:EQ|이퀄라이저)\s*(끄기|켜기|초기화|원음)$/i)
     const channel = s.match(
@@ -459,7 +463,7 @@ export function parseCommands(
           patch: s.includes('마스크')
             ? s.startsWith('타원')
               ? { matte: 'ellipse' }
-              : { matte: null, feather: null, invertMask: null }
+              : { matte: null, feather: null, invertMask: null, gradient: null }
             : { chroma: s.endsWith('켜기') ? { color: '#00ff00', tolerance: 25, softness: 10 } : null },
         }
     } else if (theme) {
@@ -539,20 +543,24 @@ export function parseCommands(
       const zone = what.match(
         /^(?:((?:[VAT][1-8])(?:\s+(?:[VAT][1-8]))*)\s+)?(들어내기|리프트|(?:리플\s*)?삭제)$/i,
       )
-      const adjust = what.match(/^(?:(흑백|선명|부드러운)\s*)?조정\s*레이어(?:\s*추가)?$/)
+      const adjust = what.match(/^(?:(흑백|선명|부드러운|비네팅|하늘\s*보정)\s*)?조정\s*레이어(?:\s*추가)?$/)
       if (adjust)
         op = {
           type: 'adjustment',
           a,
           b,
           preset:
-            adjust[1] === '흑백'
-              ? 'mono'
-              : adjust[1] === '선명'
-                ? 'vivid'
-                : adjust[1] === '부드러운'
-                  ? 'soft'
-                  : 'neutral',
+            adjust[1] === '비네팅'
+              ? 'vignette'
+              : adjust[1]?.startsWith('하늘')
+                ? 'sky'
+                : adjust[1] === '흑백'
+                  ? 'mono'
+                  : adjust[1] === '선명'
+                    ? 'vivid'
+                    : adjust[1] === '부드러운'
+                      ? 'soft'
+                      : 'neutral',
         }
       else if (zone)
         op = {
@@ -588,6 +596,20 @@ export function parseCommands(
               },
             ],
       }
+    } else if (gradientCommand) {
+      if (!selected) throw Error('그라데이션을 적용할 영상이나 조정 레이어를 선택하세요.')
+      const mode = gradientCommand[1],
+        g = selected.grade?.gradient
+      if (mode === '반전' && !g) throw Error('그라데이션을 먼저 적용하세요.')
+      const gradient =
+        mode === '반전' && g
+          ? { ...g, reverse: !g.reverse }
+          : mode === '선형'
+            ? sky
+            : mode === '방사형'
+              ? vignette
+              : null
+      op = { type: 'grade', id: selected.id, patch: { gradient } }
     } else if (eqPreset || eqCommand) {
       if (!selected) throw Error('이퀄라이저를 설정할 클립을 먼저 고르세요.')
       const eq = eqPreset

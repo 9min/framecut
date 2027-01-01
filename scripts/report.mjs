@@ -24,6 +24,7 @@ const total = (key) => results.reduce((s, r) => s + r[key], 0)
 const pairs = proxy.before.samples.map((ms, i) => [ms, proxy.after.samples[i]])
 const max = Math.ceil(Math.max(...pairs.flat()) / 50) * 50
 const labels = {
+  gradient: '선형과 방사형 마스크, 반전·다각형과 결합, 상위 영상과 자막 유지',
   'live-equalizer': 'EQ 미리 듣기와 취소, 디코더 유지, 재생 중 출력 신호 7곳',
   equalizer: '클립 EQ, 원음 비교와 구간 필터, WAV와 MP4의 대역 확인',
   'dense-selection': '9,000컷 선택 경계 30회 변경, 연결된 두 트랙의 2,800컷 확인',

@@ -1,3 +1,4 @@
+import { ramp } from './gradient.ts'
 import { maskOutline } from './color-pipeline.ts'
 import type { Grade } from './grade.ts'
 
@@ -69,9 +70,13 @@ export class SoftMask {
     if (g.feather) {
       const { image, x, y } = this.raster(g, w, h)
       out.drawImage(image, -x / 2, -y / 2, x, y)
-    } else {
+    } else if (!g.gradient || g.invertMask || g.crop || g.polygon || (g.matte && g.matte !== 'none')) {
       maskOutline(out, g, w, h)
       out.fill()
+    }
+    if (g.gradient) {
+      out.globalCompositeOperation = 'destination-in'
+      ramp(out, g.gradient, w, h)
     }
     out.restore()
     ctx.resetTransform()

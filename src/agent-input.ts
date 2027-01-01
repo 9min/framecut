@@ -113,6 +113,17 @@ export const agentInput = z.strictObject({
             feather: scalar.optional(),
             invertMask: z.boolean().optional(),
             matte: z.string().optional(),
+            gradient: z
+              .object({
+                kind: z.enum(['linear', 'radial']),
+                x1: scalar,
+                y1: scalar,
+                x2: scalar,
+                y2: scalar,
+                hold: scalar,
+                reverse: z.boolean(),
+              })
+              .optional(),
             polygon: z
               .array(z.object({ x: scalar, y: scalar }))
               .min(3)

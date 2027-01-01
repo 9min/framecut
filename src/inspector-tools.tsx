@@ -75,6 +75,7 @@ export function GradeUI(props: ComponentProps<typeof GradeFields>) {
     g.feather,
     g.invertMask,
     g.polygon,
+    g.gradient,
     g.matte && g.matte !== 'none',
     g.crop && Object.values(g.crop).some(Boolean),
   ].filter(Boolean)

@@ -20,7 +20,7 @@ import type { TransitionEdit } from './transitions.ts'
 import type { SpeedEdit, HoldEdit } from './retime.ts'
 import { channelModes, channelNames, type ChannelMode } from './audio-channels.ts'
 import { visibleFade, fadeNames, fadeShapes, shapeLevel, type FadeEdit, type FadeShape } from './fades.ts'
-import { recipes } from './adjustment.ts'
+import { activeRecipe, layerPreset, recipes } from './adjustment.ts'
 import { MotionUI } from './motion-ui.tsx'
 import { axes, pose, type MotionEdit } from './motion.ts'
 import { useState } from 'react'
@@ -456,15 +456,13 @@ export function Inspector({
                 마스크 추적
               </button>
               <div>
-                {Object.values(recipes).map(({ label, brightness, contrast, saturation }) => (
+                {Object.values(recipes).map((recipe) => (
                   <button
-                    key={label}
-                    aria-pressed={
-                      c.contrast === contrast && c.brightness === brightness && c.saturation === saturation
-                    }
-                    onClick={() => patch({ brightness, contrast, saturation })}
+                    key={recipe.label}
+                    aria-pressed={activeRecipe(c, recipe)}
+                    onClick={() => patch(layerPreset(c, recipe))}
                   >
-                    {label}
+                    {recipe.label}
                   </button>
                 ))}
               </div>

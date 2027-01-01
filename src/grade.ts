@@ -1,3 +1,4 @@
+import { validGradient, type Gradient } from './gradient.ts'
 import { polygonIssue, type Vertex } from './polygon.ts'
 import { isVideo } from './tracks.ts'
 import type { Project, Clip } from './model.ts'
@@ -11,6 +12,7 @@ export type Grade = {
   invertMask?: boolean
   matte?: 'ellipse' | 'round' | 'none'
   polygon?: Vertex[]
+  gradient?: Gradient
   crop?: { left: number; right: number; top: number; bottom: number }
   chroma?: { color: string; tolerance: number; softness: number }
 }
@@ -85,6 +87,8 @@ export function checkGrade(c: Clip, ids: Set<string>) {
     (g.matte !== undefined && !['none', 'ellipse', 'round'].includes(g.matte))
   )
     throw Error('영상 효과 값을 확인하세요.')
+  if (g.gradient !== undefined && !validGradient(g.gradient))
+    throw Error('그라데이션의 두 점을 1% 이상 떨어뜨리고 유지 구간을 확인하세요.')
   if (g.polygon !== undefined) {
     const issue = polygonIssue(g.polygon)
     if (issue) throw Error(issue)

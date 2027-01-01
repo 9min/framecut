@@ -189,7 +189,7 @@ function paint(ctx: Context, c: Clip, bank: Bank, p: Project, sample?: Drawable 
       ctx.filter =
         'brightness(' + c.brightness + '%) contrast(' + c.contrast + '%) saturate(' + c.saturation + '%)'
     const g = c.grade
-    const soft = g?.feather || g?.invertMask ? (bank.soft ??= new SoftMask()) : undefined
+    const soft = g?.feather || g?.invertMask || g?.gradient ? (bank.soft ??= new SoftMask()) : undefined
     const target = soft?.begin(ctx) ?? ctx
     if (c.adjustment) {
       // The mask moves in sequence coordinates. Keep the underlying picture fixed.

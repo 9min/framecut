@@ -1,11 +1,31 @@
+import { sky, vignette, type Gradient } from './gradient.ts'
 import { clip, stop, type Project, type Clip } from './model.ts'
 import { changeTracks, isVideo, layout, nextLane, type videos } from './tracks.ts'
 
+type Recipe = { saturation: number; brightness: number; contrast: number; label: string; gradient?: Gradient }
 export const recipes = {
+  vignette: { label: '비네팅', saturation: 100, contrast: 100, brightness: 45, gradient: vignette },
+  sky: { label: '하늘 보정', saturation: 112, contrast: 104, brightness: 72, gradient: sky },
   neutral: { label: '직접 조정', saturation: 100, contrast: 100, brightness: 100 },
   mono: { label: '흑백', saturation: 0, contrast: 100, brightness: 100 },
   vivid: { label: '선명하게', saturation: 125, contrast: 112, brightness: 104 },
   soft: { label: '부드럽게', saturation: 80, contrast: 86, brightness: 108 },
+}
+export function layerPreset(c: Clip, recipe: Recipe) {
+  const { brightness, saturation, contrast, gradient } = recipe
+  const patch: Partial<Clip> = { brightness, saturation, contrast }
+  if (gradient || c.grade?.gradient) patch.grade = { ...c.grade, gradient }
+  return patch
+}
+export function activeRecipe(c: Clip, r: Recipe) {
+  return (
+    c.contrast === r.contrast &&
+    c.brightness === r.brightness &&
+    c.saturation === r.saturation &&
+    (r.gradient
+      ? Object.entries(r.gradient).every(([k, v]) => c.grade?.gradient?.[k as keyof Gradient] === v)
+      : !c.grade?.gradient)
+  )
 }
 export type AdjustmentEdit = {
   type: 'adjustment'
@@ -35,7 +55,7 @@ export function adjustmentTarget(p: Project, a: AdjustmentEdit) {
 export function addAdjustment(p: Project, a: AdjustmentEdit) {
   const lane = adjustmentTarget(p, a)
   const q = layout(p).order.includes(lane) ? p : changeTracks(p, { type: 'track', lane, action: 'add' })
-  const { brightness, contrast, saturation } = recipes[a.preset ?? 'neutral']
+  const { brightness, contrast, saturation, gradient }: Recipe = recipes[a.preset ?? 'neutral']
   const layer: Clip = {
     ...clip(undefined, a.a, lane),
     adjustment: true,
@@ -43,6 +63,7 @@ export function addAdjustment(p: Project, a: AdjustmentEdit) {
     y: 0,
     text: '조정 레이어',
     color: 'purple',
+    ...(gradient ? { grade: { gradient } } : {}),
     brightness,
     contrast,
     saturation,

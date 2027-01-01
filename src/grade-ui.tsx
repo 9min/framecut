@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { GradientControl } from './gradient-ui.tsx'
 import { Upload, RotateCcw, Pentagon } from 'lucide-react'
 import { parseCube, type Grade, type GradeEdit } from './grade.ts'
 import type { Project, Clip } from './model.ts'
@@ -197,6 +198,12 @@ export function GradeFields({
           <Pentagon size={14} />
           {g.polygon ? '다각형 편집 · ' + g.polygon.length + '점' : '다각형 마스크 그리기'}
         </button>
+        <GradientControl
+          key={c.id}
+          value={g.gradient}
+          locked={!!p.locks[c.lane]}
+          apply={(gradient) => patch({ gradient })}
+        />
         <div className="mask-edge">
           <label>
             <input
@@ -263,6 +270,7 @@ export function GradeFields({
               matte: null,
               pixelSize: null,
               feather: null,
+              gradient: null,
               invertMask: null,
             })
           }

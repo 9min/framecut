@@ -15,9 +15,14 @@ const path = /\/assets\/inspector-fields-[^/]+\.js(\?.*)?$/
 try {
   page.on('pageerror', (e) => errors.push(e.message))
   page.setDefaultTimeout(5000)
-  let requests = 0
+  // With a separate stylesheet the browser can preload the script and
+  // retry the import while awaiting CSS. Keep the connection offline until
+  // the user sees the error and requests a retry.
+  let requests = 0,
+    offline = true
   await page.route(path, async (route) => {
-    if (++requests === 1) return route.abort('internetdisconnected')
+    requests++
+    if (offline) return route.abort('internetdisconnected')
     await delayed
     return route.continue()
   })
@@ -41,6 +46,9 @@ try {
   await page.locator('.grades [role=alert]').waitFor()
   assert.equal(await page.locator('dialog').count(), 0)
   await page.screenshot({ path: folder + '/inspector-fields-offline.png' })
+  const failedRequests = requests
+  assert.ok(failedRequests >= 1)
+  offline = false
   await click('다시 시도')
   await page.locator('.grades [role=status]').waitFor()
   await clips.nth(1).click()
@@ -70,7 +78,7 @@ try {
   await page.locator('.A1 .clip').first().click()
   await page.locator('.volume-ui summary').click()
   await page.locator('.volume-ui svg[role=img]').waitFor()
-  assert.equal(requests, 2)
+  assert.equal(requests, failedRequests + 1)
   assert.equal(await clips.count(), count)
   assert.deepEqual(fields, { 'titles-ui': 0, 'pair-ui': 0 })
   const recover = async (module, loaded) => {
@@ -133,6 +141,7 @@ try {
     stepRequests,
     startupRequests: 0,
     requests,
+    failedRequests,
     failures: 5,
     sections: 5,
     clips: count,

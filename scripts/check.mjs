@@ -112,6 +112,7 @@ const jobs = group.length
       'track-polygon',
       'mask-keys',
       'soft-mask',
+      'gradient',
       'polygon',
       'adjustment',
       'sequence',

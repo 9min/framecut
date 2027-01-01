@@ -160,6 +160,7 @@ node scripts/verify_release.mjs local
 | 메모에 답글 쓰기, 수정·검색·해결·삭제 후 복구, CSV와 MCP 전송 범위 | `RUN=thread npm run test:browser -- replies notes mcp agent` |
 | 검토 메모의 시점 고정, 필터·한글 CSV, 저장·복원과 선택 전송 | `RUN=feedback npm run test:browser -- notes mcp agent` |
 | 양방향 영역 추적, 수동 보정, 재시작, MCP 경로와 출력 대조 | `RUN=paths npm run test:browser -- track-mask mosaic adjustment` |
+| 비네팅과 선형 마스크, 좌표 이동과 반전, 다각형을 겹친 MP4 60장과 상위 트랙 확인 | `RUN=gradient npm run test:browser -- gradient adjustment polygon` |
 | 일반 클립과 조정 레이어의 반전·페더 경계, 다시 열기와 60프레임 출력 | `RUN=edges npm run test:browser -- soft-mask track-mask mosaic` |
 | 조정 레이어 안팎의 모자이크와 120프레임 MP4 세부 무늬 변화 | `RUN=pixels npm run test:browser -- mosaic grade adjustment` |
 | 중첩과 메인의 같은 장면 비교, 상위 흑백 레이어와 잘라낸 경계, 이동·취소와 MCP | `RUN=compare npm run test:browser -- path-preview sequence-nav sequence` |

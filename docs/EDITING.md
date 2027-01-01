@@ -733,6 +733,17 @@
 - 보라색 레이어 아래쪽 영상만 바뀝니다. 로고를 원색으로 유지하려면 조정 레이어 위에 두세요. 자막과 음향은 영향받지 않습니다. 겹친 레이어는 아래부터 차례로 적용합니다.
 - 일반 컷처럼 이동·분할·트림하거나 꺼서 원본과 비교할 수 있습니다. OTIO와 EDL 컷 목록에서는 제외됩니다. [Premiere의 조정 레이어](https://helpx.adobe.com/premiere/desktop/add-video-effects/apply-video-effects/create-adjustment-layers.html)를 참고했습니다.
 
+#### 하늘 보정과 비네팅
+
+**Shift+L**로 조정 레이어를 추가합니다. **하늘 보정**은 화면 위쪽을 어둡게 하고 아래로 부드럽게 사라집니다. **비네팅**은 중앙을 유지하고 가장자리를 어둡게 합니다. 다른 조정 프리셋을 누르면 그라데이션을 포함한 해당 프리셋의 값으로 바뀝니다. 프리셋을 먼저 고른 뒤 위치와 밝기를 조절하세요.
+
+- **속성 → 색상 LUT · 마스크 → 그라데이션**을 열고 **선형** 또는 **방사형**을 고릅니다. 작은 그림에서 두 점을 끌고 손을 놓거나 X, Y를 입력합니다. 화면 왼쪽 위는 0%, 0%이고 오른쪽 아래는 100%, 100%입니다.
+- 기본 선형은 1번에서 2번까지 효과가 약해집니다. **유지**를 30%로 두면 앞의 30%까지 강도가 일정합니다. 방사형은 1번이 중심이고 2번이 타원의 가장자리입니다. 밝은 곳에 효과가 남습니다. **그라데이션 반전**으로 두 방향을 바꿉니다.
+- 기존 다각형, 타원, 페더와 함께 사용할 수 있습니다. **마스크 반전**은 모양의 안팎만 바꿉니다. 일반 클립에서는 그라데이션으로 투명도를 조절합니다. 아래쪽에 영상이 없으면 투명한 쪽에 검은 배경이 나타납니다.
+- 편집 명령으로 `0초부터 5초까지 비네팅 조정 레이어`, `그라데이션 선형`, `그라데이션 반전`, `그라데이션 해제`를 사용할 수 있습니다.
+
+Kdenlive의 [알파 그라데이션](https://docs.kdenlive.org/en/effects_and_filters/video_effects/alpha_mask_keying/alpha_gradient.html)과 [비네팅](https://docs.kdenlive.org/en/effects_and_filters/video_effects/generate/vignette.html)을 참고했습니다.
+
 #### 다각형으로 영역 그리기
 
 [Kdenlive의 로토스코핑](https://docs.kdenlive.org/en/effects_and_filters/video_effects/alpha_mask_keying/rotoscoping.html)을 참고했습니다. 점 사이를 직선으로 잇고, 경계 밖을 남길지와 가장자리를 얼마나 부드럽게 할지 정합니다.

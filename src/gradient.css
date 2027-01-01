@@ -1,0 +1,38 @@
+.gradient-control > .property > span {
+  width: 69px;
+}
+.gradient-control > svg {
+  display: block;
+  width: 100%;
+  aspect-ratio: 240/128;
+  background: #172028;
+  border-radius: 5px;
+  overflow: visible;
+  touch-action: none;
+  user-select: none;
+  cursor: crosshair;
+  margin: 6px 0;
+}
+.gradient-control > svg g {
+  cursor: grab;
+}
+.gradient-control > svg:active {
+  cursor: grabbing;
+}
+.gradient-point {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 7px 0;
+  color: #b5bfca;
+  font-size: 11.5px;
+}
+.gradient-point > span {
+  width: 52px;
+}
+.gradient-control [role='alert'] {
+  color: #ffa891;
+}
+.gradient-point label:not(.number) {
+  flex: 1.2;
+}

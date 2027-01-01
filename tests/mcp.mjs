@@ -282,6 +282,15 @@ try {
   })
   assert.match(shape.changes[0], /다각형 마스크 3점/)
   assert.deepEqual(shape.result.clips[0].grade.polygon, polygon)
+  const gradient = { kind: 'linear', x1: 50, x2: 50, y1: 0, y2: 75, hold: 10, reverse: true }
+  const gradientRequest = (g) => ({
+    ...scope,
+    operations: [{ type: 'grade', id: ctx.clips[0].id, patch: { gradient: g, polygon } }],
+  })
+  const ramp = await invoke('edit_preview', gradientRequest(gradient))
+  assert.deepEqual(ramp.result.clips[0].grade.gradient, gradient)
+  assert.deepEqual(ramp.result.clips[0].grade.polygon, polygon)
+  await invoke('edit_preview', gradientRequest({ ...gradient, y2: 0 }), true)
   await invoke(
     'edit_preview',
     {
