@@ -27,6 +27,7 @@ self.onmessage = async ({
   data:
     | { previewHold: boolean }
     | {
+        picturesOnly?: boolean
         format?: Format
         checkAudio?: boolean
         editions?: Edition[]
@@ -101,6 +102,7 @@ self.onmessage = async ({
       (progress) => self.postMessage({ progress }),
       handle,
       meter,
+      data.picturesOnly,
     )
     if (buffer) self.postMessage({ buffer, before }, { transfer: [buffer] })
     else self.postMessage({ saved: true, before })
@@ -121,11 +123,12 @@ async function mp4(
   progress: (n: number) => void,
   handle?: FileSystemFileHandle,
   meter?: LoudnessMeter,
+  picturesOnly = false,
 ) {
   const [width, height] = fitAspect(p.ratio, size)
   const { rate, count, ticks, step } = outputTiming(fps, b - a)
-  const plan = audioPlan(p, a, b),
-    hasAudio = plan.count > 0
+  const plan = picturesOnly ? undefined : audioPlan(p, a, b),
+    hasAudio = !!plan?.count
   if (!(await canEncodeVideo('avc', { width, height, bitrate, frameRate: rate })))
     throw Error(
       '이 브라우저는 ' +
@@ -152,7 +155,7 @@ async function mp4(
   const audio = hasAudio ? new AudioSampleSource({ codec: 'aac', bitrate: 192000 }) : null
   if (audio) out.addAudioTrack(audio)
   await out.start()
-  const sound = mix(p, bank, a, b, plan)
+  const sound = plan ? mix(p, bank, a, b, plan) : undefined
   try {
     let outputFrame = 0,
       audioFrame = 0
@@ -169,7 +172,7 @@ async function mp4(
       // A packet covers up to six edit frames. Feed it as soon as its
       // start is inside the output interval, even for short trailing cuts.
       if (audio && audioFrame < b - a && audioFrame * editTicks < outputFrame * ticks) {
-        const chunk = (await sound.next()).value
+        const chunk = (await sound!.next()).value
         if (!chunk) throw Error('오디오 구간이 비어 있습니다.')
         meter?.push(chunk.samples)
         const sample = new AudioSample({
@@ -191,7 +194,7 @@ async function mp4(
     if (outputFrame !== count || (audio && audioFrame !== b - a))
       throw Error('출력 구간의 영상과 소리 길이를 확인하세요.')
   } finally {
-    await sound.return()
+    await sound?.return()
   }
   video.close()
   audio?.close()

@@ -89,12 +89,13 @@ export class PlayQueue {
     canvas: HTMLCanvasElement | null,
     step = 1,
     soundOnly = false,
+    read = frames,
   ) {
     if (!soundOnly)
       this.video = new PictureStream(
         repeat
-          ? repeatedFrames(project, bank, from, repeat, canvas, step)
-          : frames(project, bank, from, end, false, step),
+          ? repeatedFrames(project, bank, from, repeat, canvas, step, read)
+          : read(project, bank, from, end, false, step),
         this.report,
       )
     const plan = audioPlan(project, repeat?.a ?? from, repeat?.b ?? end)

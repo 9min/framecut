@@ -19,7 +19,14 @@ export function PlaybackDetail({
   seek,
   proxies,
   manageProxies,
-}: Omit<HealthProps, 'id' | 'engine'> & { close: () => void; reading: ReturnType<typeof playbackReport> }) {
+  hasRange,
+  prepare,
+  cache,
+}: Omit<HealthProps, 'id' | 'engine'> & {
+  cache?: import('./preview-cache.ts').RangeReport
+  close: () => void
+  reading: ReturnType<typeof playbackReport>
+}) {
   const lower = [720, 540, 360].find((n) => n < quality)
   return (
     <section id="playback-report" aria-label="재생 통계">
@@ -52,6 +59,52 @@ export function PlaybackDetail({
           proxies.assets.some((a) => proxies.ready[a.id] && proxyRate(proxies.ready[a.id]) === 30) &&
           ' 30fps 프록시가 있습니다. 원본으로 전환하면 더 많은 화면을 볼 수 있습니다.'}
       </p>
+      <div className="range-preview">
+        <div>
+          <strong>구간 미리 렌더</strong>
+          <kbd>Alt+Enter</kbd>
+        </div>
+        {cache ? (
+          <div className="range-preview-meta">
+            {tc(cache.a)} – {tc(cache.b)} · {cache.size}p · {cache.fps} fps
+          </div>
+        ) : null}
+        {cache?.state === 'rendering' ? (
+          <>
+            <progress aria-label="구간 렌더 진행률" max={1} value={cache.progress} />
+            <span>
+              {cache.held ? '재생 중 대기' : '화면 준비 중'} · {Math.floor(cache.progress * 100)}%
+            </span>
+          </>
+        ) : cache?.state === 'ready' ? (
+          <span role="status">
+            {showColor ? '재생 준비 완료' : '색 보정 꺼짐 · 원본 재생'} · {(cache.bytes / 1048576).toFixed(1)}{' '}
+            MiB
+          </span>
+        ) : cache?.state === 'failed' ? (
+          <span role="alert">{cache.error}</span>
+        ) : null}
+        <p>
+          {hasRange ? '선택한 구간의 화면만 준비합니다. ' : 'I와 O로 구간을 지정하세요. '}소리는 현재 믹스를
+          사용합니다. 최대 2분 · 128 MiB
+        </p>
+        <div>
+          {cache?.state !== 'rendering' && (
+            <button
+              disabled={!hasRange || !showColor}
+              className="playback-action"
+              onClick={() => prepare(false)}
+            >
+              {cache?.state === 'ready' ? '구간 다시 렌더' : '구간 미리 렌더'}
+            </button>
+          )}
+          {cache && (
+            <button className="playback-action" onClick={() => prepare(true)}>
+              {cache.state === 'rendering' ? '구간 렌더 취소' : '미리 렌더 지우기'}
+            </button>
+          )}
+        </div>
+      </div>
       {reading ? (
         <>
           <dl>

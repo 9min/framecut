@@ -343,6 +343,25 @@ function App({ s }: { s: Session }) {
     message,
     previewRate,
   )
+  useEffect(() => engine.previewCache.keep(project, quality, previewRate), [project, quality, previewRate])
+  function preparePreview(clear = false) {
+    if (!clear && !region) throw Error('I와 O로 미리 그릴 구간을 지정하세요.')
+    if (!clear && !showColor) throw Error('미리보기 색 보정을 켜고 다시 시도하세요.')
+    pause()
+    if (clear) {
+      engine.previewCache.clear()
+      return
+    }
+    engine.previewCache.render(project, s.files, region, quality, previewRate)
+    message('구간 렌더를 시작했습니다. 미리보기의 재생 상태에서 진행률을 확인하세요.')
+  }
+  function previewAction(clear = false) {
+    try {
+      preparePreview(clear)
+    } catch (e) {
+      message(e)
+    }
+  }
   const item = p.clips.find((c) => c.id === selection)
   function message(m: unknown) {
     setToast(m instanceof Error ? m.message : String(m))
@@ -360,6 +379,7 @@ function App({ s }: { s: Session }) {
   }
   engine.onError = message
   engine.onEnd = () => {
+    engine.previewCache.hold(false)
     renders.preview(false)
     setSpeed(0)
   }
@@ -397,6 +417,7 @@ function App({ s }: { s: Session }) {
   }, [])
   function pause() {
     engine.pause(s.state.project, s.state.head)
+    engine.previewCache.hold(false)
     renders.preview(false)
     setSpeed(0)
   }
@@ -432,6 +453,7 @@ function App({ s }: { s: Session }) {
     if (speed !== 1) {
       const n = s.state.head
       const from = n < start || n >= end || (speed < 0 && n === start) ? (speed < 0 ? end - 1 : start) : n
+      engine.previewCache.hold(true)
       renders.preview(true)
       setSpeed(speed)
       void engine.shuttle(doc, from, { a: start, b: end }, speed, repeat)
@@ -440,6 +462,7 @@ function App({ s }: { s: Session }) {
     if (engine.running && engine.revise(doc, repeat ? { a: start, b: end } : undefined)) return
     const current = s.state.head
     const f = current >= end || current < start ? start : current
+    engine.previewCache.hold(true)
     renders.preview(true)
     setSpeed(1)
     void engine.play(doc, f, end, repeat ? start : undefined, previewRate)
@@ -1110,6 +1133,9 @@ function App({ s }: { s: Session }) {
       case 'scopes':
         showScopes(control.mode)
         break
+      case 'preview_render_range':
+        preparePreview(control.action === 'clear')
+        break
       case 'preview_rate':
         changeRate(control.fps)
         break
@@ -1292,6 +1318,11 @@ function App({ s }: { s: Session }) {
           e.preventDefault()
           message(s.status)
         }
+        return
+      }
+      if (e.code === 'Enter' && e.altKey) {
+        e.preventDefault()
+        if (!e.repeat) previewAction()
         return
       }
       const key = e.code
@@ -1505,6 +1536,7 @@ function App({ s }: { s: Session }) {
               playing: engine.running,
               speed: engine.running ? (engine.reviewSpeed ?? 1) : 0,
               previewRate,
+              renderedRange: engine.previewCache.get(),
               comparison: comparison.report(),
               previewColor: showColor,
               scopes: left && scopes !== 'off' ? { mode: scopes, reading: scopeReading.current } : null,
@@ -1590,6 +1622,8 @@ function App({ s }: { s: Session }) {
           <header>
             <b>미리보기</b>
             <PlaybackHealth
+              hasRange={!!region}
+              prepare={previewAction}
               comparison={!!comparison.value}
               showColor={showColor}
               changeColor={changeColor}
@@ -1903,6 +1937,8 @@ function App({ s }: { s: Session }) {
       />
       <div className="timeline-zone" style={{ height: tlHeight }}>
         <Timeline
+          previewCache={engine.previewCache}
+          showColor={showColor}
           message={message}
           gaps={() => open('gaps')}
           manage={() => open('tracks')}

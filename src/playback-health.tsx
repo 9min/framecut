@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Activity, TriangleAlert } from 'lucide-react'
 import { deferred } from './deferred.tsx'
 import type { useProxies } from './proxy.tsx'
@@ -24,6 +24,8 @@ export function playbackReport(engine: Monitor, id: string) {
 }
 
 export type HealthProps = {
+  prepare: (clear?: boolean) => void
+  hasRange: boolean
   compare: () => void
   comparison: boolean
   showColor: boolean
@@ -64,6 +66,7 @@ const Detail = deferred(
 )
 export function PlaybackHealth({ engine, id, ...options }: HealthProps) {
   const { playing } = options
+  const cache = useSyncExternalStore(engine.previewCache.subscribe, engine.previewCache.get)
   const [open, setOpen] = useState(false)
   const [, refresh] = useState(0)
   const root = useRef<HTMLDivElement>(null)
@@ -115,12 +118,13 @@ export function PlaybackHealth({ engine, id, ...options }: HealthProps) {
         title={'재생 상태 · ' + state}
         aria-expanded={open}
         aria-controls={open ? 'playback-report' : undefined}
+        data-cache={cache?.state}
         data-signal={warn ? 'warn' : active ? 'ok' : 'idle'}
         onClick={() => setOpen(!open)}
       >
         {warn ? <TriangleAlert size={16} /> : <Activity size={16} />}
       </button>
-      {open && <Detail {...options} close={close} reading={reading} />}
+      {open && <Detail {...options} cache={cache} close={close} reading={reading} />}
     </div>
   )
 }

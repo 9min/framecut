@@ -158,6 +158,7 @@ const jobs = group.length
       'live-repeat',
       'health',
       'preview-rate',
+      'preview-cache',
       'engine',
       'layers',
       'proxy',

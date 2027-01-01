@@ -45,6 +45,7 @@ export async function* repeatedFrames(
   span: Range,
   canvas: HTMLCanvasElement | null,
   step = 1,
+  read = frames,
 ): AsyncGenerator<Frame> {
   const length = span.b - span.a
   // Cache small loops at preview resolution so even one-frame loops need one
@@ -67,7 +68,7 @@ export async function* repeatedFrames(
       if (cache.length) {
         for (const bitmap of cache) yield picture(bitmap)
       } else {
-        for await (const frame of frames(p, bank, start, span.b, false, step)) {
+        for await (const frame of read(p, bank, start, span.b, false, step)) {
           if (ctx && scratch && start === span.a) {
             try {
               frame.draw(ctx)

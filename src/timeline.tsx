@@ -20,8 +20,10 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type PointerEvent,
 } from 'react'
+import type { PreviewCache } from './preview-cache.ts'
 import {
   FoldHorizontal,
   ArrowLeftToLine,
@@ -90,6 +92,8 @@ type Props = {
   markerList: () => void
   openNotes: (id?: string) => void
   reviewing: boolean
+  previewCache: PreviewCache
+  showColor: boolean
   range: { a?: number; b?: number }
   setRange: (r: { a?: number; b?: number }) => void
   dup: () => void
@@ -586,6 +590,26 @@ type Drag = {
   shadow?: Clip
   fade?: { side: 'in' | 'out'; frames: number; inset: number }
 }
+function RenderedBand({ cache, enabled, scale }: { cache: PreviewCache; enabled: boolean; scale: number }) {
+  const status = useSyncExternalStore(cache.subscribe, cache.get)
+  if (!status || status.state === 'failed') return null
+  const { a, b } = status
+  const state = status.state === 'ready' && !enabled ? 'off' : status.state
+  const label = state === 'ready' ? '미리 렌더 완료' : state === 'off' ? '원본 재생' : '미리 렌더 진행 중'
+  return (
+    <i
+      className="rendered-band"
+      data-state={state}
+      role="img"
+      aria-label={label + ' ' + tc(a) + ' – ' + tc(b)}
+      title={label + ' · ' + tc(a) + ' – ' + tc(b)}
+      style={{ left: a * scale, width: Math.max((b - a) * scale, 1) }}
+    >
+      <i style={{ transform: 'scaleX(' + (status.state === 'rendering' ? status.progress : 1) + ')' }} />
+    </i>
+  )
+}
+
 export function Timeline({
   message,
   editRegion,
@@ -612,6 +636,8 @@ export function Timeline({
   markerList,
   openNotes,
   reviewing,
+  previewCache,
+  showColor,
   range,
   setRange,
   dup,
@@ -1270,6 +1296,7 @@ export function Timeline({
                   {step >= 1 ? short(i * step * FPS) : tc(Math.round(i * step * FPS)).slice(3)}
                 </span>
               ))}
+              <RenderedBand cache={previewCache} enabled={showColor} scale={scale} />
               {reviewPins.map(({ note, count }) => (
                 <button
                   key={note.id}

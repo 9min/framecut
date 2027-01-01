@@ -244,6 +244,10 @@ claude mcp add --transport stdio framecut -- "$(command -v node)" "$PWD/scripts/
 
 위치를 수동으로 고칠 때는 `maskPath`의 `points`에 보이는 범위의 전체 키를 시간순으로 넣습니다. `frame`은 시퀀스 절대 프레임입니다. 자른 조정 레이어에서 기존 경로의 숨겨진 키까지 유지하려면 `replace: true`와 `keepOutside: true`를 함께 사용합니다. 기존 경로가 선형 위치 키로만 구성되어 있어야 합니다. 잘린 시작과 끝의 위치를 유지하려면 양끝에도 키를 넣습니다. 숨겨진 키를 포함해 총 2,000개까지 지원합니다.
 
+### 구간 미리 렌더
+
+I와 O로 지정한 구간에 `구간 미리 렌더`를 실행하거나 `editor_transport`에 `{"type":"preview_render_range","action":"build"}`를 전달합니다. `viewer.renderedRange`에서 `a`와 `b`는 편집 프레임, `fps`와 `size`는 미리보기 속도와 해상도입니다. 상태는 `rendering`, `ready`, `failed`입니다. 진행 중에는 `progress`와 `held`, 완료 후에는 `bytes`를 확인할 수 있습니다. `구간 미리 렌더 지우기` 또는 `action`을 `clear`로 지정하면 작업을 취소하거나 임시 영상을 버립니다. 탭 밖으로 영상을 보내거나 대기열에 추가하지 않습니다.
+
 ### 렌더 대기열
 
 빠른 명령으로 `렌더 대기열 열기`를 입력하거나 `editor_transport`의 `control`에 `{"type":"open_panel","name":"queue"}`를 지정하세요. `prepare_export`로 설정을 채운 뒤 사용자가 직접 **대기열에 추가** 또는 **저장**을 누릅니다. 출력할 원본이나 결과 파일을 MCP로 보내지 않습니다.

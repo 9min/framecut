@@ -74,6 +74,7 @@ const map: Record<string, Entry[]> = {
     ['영상 스코프', 'Shift+C', 'waveform 파형 scopes histogram'],
     ['기준 화면 비교', 'Shift+B', 'compare'],
     ['미리보기 색 보정 켜기 · 끄기', 'Shift+G', 'color LUT'],
+    ['구간 미리 렌더', 'Alt+Enter', 'render preview 사전 렌더'],
     ['미리보기 30 · 60fps', 'Shift+P', '재생'],
   ],
   원본: [

@@ -6,9 +6,12 @@ import { PlayQueue, type Meter } from './play-queue.ts'
 import type { ReviewSpeed } from './shuttle.ts'
 import { PausedPosition, type PausedFrames } from './paused-frames.ts'
 import { Bank, frames, type Frame } from './media.ts'
+import { PreviewCache } from './preview-cache.ts'
+import { preparedFrames } from './preview-frames.ts'
 export type PreviewRate = 30 | 60
 export class Monitor {
   bank = new Bank()
+  previewCache = new PreviewCache()
   meters = new Set<Meter>()
   audio?: AudioContext
   canvas: HTMLCanvasElement | null = null
@@ -218,8 +221,14 @@ export class Monitor {
       this.onError(String(e))
       this.onEnd()
     }
-    const create = (project: Project, a: number, b: number, span?: Range, soundOnly = false) =>
-      new PlayQueue(
+    const create = (project: Project, a: number, b: number, span?: Range, soundOnly = false) => {
+      const cache = this.previewCache.match(
+        project,
+        step,
+        stats.resolution,
+        !soundOnly && !this.bank.bypassColor,
+      )
+      return new PlayQueue(
         ac,
         this.bank,
         project,
@@ -231,7 +240,9 @@ export class Monitor {
         this.canvas,
         step,
         soundOnly,
+        cache ? preparedFrames(cache) : frames,
       )
+    }
     type Revision = { project: Project; end: number; span?: Range; requested: number }
     let active = create(p, from, end, loop)
     let preparing: PlayQueue | undefined
