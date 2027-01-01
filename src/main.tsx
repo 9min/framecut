@@ -1,5 +1,6 @@
 import {
   ProjectMenu,
+  RelinkDialog,
   CaptionReview,
   ExportDialog,
   DuckPanel,
@@ -88,7 +89,7 @@ import {
   type Project,
 } from './model.ts'
 import { SaveStatus, SaveWarning } from './save-status.tsx'
-import { Session, restore, initial, savedProject } from './store.ts'
+import { Session, restore, initial, savedProject, MissingMedia, startSeparate } from './store.ts'
 import { backup, unpack, download } from './archive.ts'
 import type { Sources } from './media.ts'
 import { probe } from './probe.ts'
@@ -108,15 +109,64 @@ function start(session: Session) {
 }
 restore(preloadProxies)
   .then(({ files, ...s }) => start(new Session(s, files)))
-  .catch((e) =>
-    root.render(
-      <div className="startup">
-        <h2>복원할 수 없습니다</h2>
-        <p>{String(e)}</p>
-        <button onClick={() => location.reload()}>다시 시도</button>
-      </div>,
-    ),
+  .catch((error) => root.render(<Startup error={error} />))
+function Startup({ error }: { error: unknown }) {
+  const [find, show] = useState(error instanceof MissingMedia)
+  const [notice, warn] = useState('')
+  const [busy, starting] = useState(false)
+  const request = error instanceof MissingMedia ? error : undefined
+  async function skip() {
+    if (!request || busy) return
+    starting(true)
+    try {
+      await startSeparate(request)
+      location.reload()
+    } catch (err) {
+      warn(err instanceof Error ? err.message : String(err))
+      starting(false)
+    }
+  }
+  return (
+    <div className="startup">
+      {find && request ? (
+        <RelinkDialog request={request} close={() => show(false)} resume={() => location.reload()} />
+      ) : (
+        <section>
+          <div className="brand">
+            <img src="/logo.svg" alt="" />
+            Framecut
+          </div>
+          <h2>{request ? request.title : '프로젝트를 열지 못했습니다'}</h2>
+          <p>
+            {request
+              ? '저장된 원본 ' +
+                request.missing.length +
+                '개를 찾을 수 없습니다. 새 프로젝트로 계속해도 이 편집본은 최근 프로젝트에 남습니다.'
+              : error instanceof Error
+                ? error.message
+                : String(error)}
+          </p>
+          {notice && <p role="alert">{notice}</p>}
+          <div className="startup-actions">
+            {request && (
+              <button className="primary" disabled={busy} onClick={() => show(true)}>
+                원본 찾기
+              </button>
+            )}
+            {request && (
+              <button disabled={busy} onClick={skip}>
+                새 프로젝트로 계속
+              </button>
+            )}
+            <button disabled={busy} onClick={() => location.reload()}>
+              다시 시도
+            </button>
+          </div>
+        </section>
+      )}
+    </div>
   )
+}
 function App({ s }: { s: Session }) {
   const [, force] = useState(0)
   const refresh = () => force((x) => x + 1)
@@ -680,6 +730,7 @@ function App({ s }: { s: Session }) {
     }
     if (m === 'project') setProjectRequest(undefined)
   }
+  const [repair, setRepair] = useState<{ request: MissingMedia; retry: () => void }>()
   async function restoreProject(
     read: () => Promise<{
       project: Project
@@ -714,7 +765,10 @@ function App({ s }: { s: Session }) {
       await s.saved()
       message('프로젝트를 열었습니다.')
     } catch (e) {
-      message(e)
+      if (e instanceof MissingMedia) {
+        setRepair({ request: e, retry: () => void restoreProject(read) })
+        setModal('relink')
+      } else message(e)
     } finally {
       setBusy('')
     }
@@ -1615,6 +1669,19 @@ function App({ s }: { s: Session }) {
           apply={(next) =>
             void restoreProject(async () => ({ project: next, files: {}, selection: next.clips[0]?.id }))
           }
+        />
+      )}
+      {modal === 'relink' && repair && (
+        <RelinkDialog
+          request={repair.request}
+          close={() => {
+            setRepair(undefined)
+            setModal('')
+          }}
+          resume={() => {
+            setRepair(undefined)
+            repair.retry()
+          }}
         />
       )}
       {modal === 'project' && (

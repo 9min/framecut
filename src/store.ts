@@ -1,7 +1,7 @@
 import { reconnectExits } from './transitions.ts'
 import { selected } from './selection.ts'
 import { openDB } from 'idb'
-import { type Project, validate, demo, duration, edit, type Action } from './model.ts'
+import { type Project, blank, validate, demo, duration, edit, type Action } from './model.ts'
 import type { Sources } from './media.ts'
 import peaks from './peaks.json'
 const db = openDB('framecut-studio', 1, {
@@ -15,6 +15,20 @@ export const initial = (): Snapshot => {
   const p = demo(peaks)
   return { project: p, head: 54, selection: p.clips[0].id, revision: 0 }
 }
+export class MissingMedia extends Error {
+  missing: Project['assets']
+  id: string
+  title: string
+  revision: number
+  constructor(s: Snapshot, missing: Project['assets']) {
+    super('저장된 원본을 찾을 수 없습니다 · ' + missing[0].name)
+    this.missing = missing
+    this.id = s.project.id
+    this.title = s.project.title
+    this.revision = s.revision
+  }
+}
+
 export const getFiles = async (s: Snapshot) => {
   validate(s.project)
   const files: Sources = {}
@@ -24,11 +38,43 @@ export const getFiles = async (s: Snapshot) => {
       .filter((a) => !a.url)
       .map(async (a) => {
         const f = await d.get('files', a.id)
-        if (!f) throw Error('저장된 원본을 찾을 수 없습니다 · ' + a.name)
-        files[a.id] = f
+        if (f) files[a.id] = f
       }),
   )
+  const missing = s.project.assets.filter((a) => !a.url && !files[a.id])
+  if (missing.length) throw new MissingMedia(s, missing)
   return files
+}
+
+// Repair only absent originals. add() and a single transaction prevent a
+// concurrent repair from being overwritten or a partial batch from sticking.
+export async function restoreMedia(request: MissingMedia, links: Map<string, File>) {
+  const d = await db
+  const tx = d.transaction(['files', 'data'], 'readwrite')
+  try {
+    const data = tx.objectStore('data')
+    const active: Snapshot | undefined = await data.get('active')
+    const target: Snapshot | undefined =
+      active?.project.id === request.id ? active : await data.get(projectKey(request.id))
+    if (!target || target.revision !== request.revision || target.project.id !== request.id)
+      throw Error('다른 탭에서 편집본이 바뀌었습니다. 프로젝트를 다시 여세요.')
+    for (const asset of request.missing) {
+      const file = links.get(asset.id)
+      if (!file) throw Error(asset.name + ' 원본을 선택하세요.')
+      await tx.objectStore('files').add(file, asset.id)
+    }
+    await tx.done
+  } catch (e) {
+    try {
+      tx.abort()
+    } catch {
+      /* transaction already closed */
+    }
+    await tx.done.catch(() => {})
+    if (e instanceof DOMException && e.name === 'ConstraintError')
+      throw Error('이미 연결된 원본이 있습니다. 프로젝트를 다시 여세요.')
+    throw e
+  }
 }
 export async function restore(preload?: (assets: Project['assets']) => void) {
   const d = await db
@@ -77,6 +123,20 @@ export async function savedProjects() {
     if (item) result.push(item)
   }
   return result.sort((a, b) => b.revision - a.revision)
+}
+
+// A fresh timeline is allowed only after confirming the original edit is in
+// Recent projects. save() also checks for changes to the active tab.
+export async function startSeparate(request: MissingMedia) {
+  const d = await db
+  const saved: Snapshot | undefined = await d.get('data', projectKey(request.id))
+  if (!saved || saved.revision !== request.revision || saved.project.id !== request.id)
+    throw Error('기존 편집본이 보존되는지 확인할 수 없습니다. 원본을 먼저 연결하세요.')
+  await save(
+    { project: blank(), revision: request.revision + 1, head: 0, selection: '' },
+    {},
+    request.revision,
+  )
 }
 
 export async function savedProject(item: ProjectInfo) {

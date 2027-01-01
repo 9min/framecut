@@ -21,6 +21,7 @@ const total = (key) => results.reduce((s, r) => s + r[key], 0)
 const pairs = proxy.before.samples.map((ms, i) => [ms, proxy.after.samples[i]])
 const max = Math.ceil(Math.max(...pairs.flat()) / 50) * 50
 const labels = {
+  relink: '누락된 원본 찾기와 다른 탭 충돌 복구',
   'live-repeat': '재생 중 IN·OUT과 반복 변경 신호',
   projects: '프로젝트 검색·사본·이전 저장본',
   'proxy-warm': '복원 직후 원본 디코딩과 프록시 전환',

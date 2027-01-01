@@ -3760,3 +3760,43 @@ dialog:has(.peak-panel) {
   color: #a3c3ef;
   max-width: 46%;
 }
+
+.startup {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+}
+.startup > section {
+  width: min(92vw, 480px);
+  padding: 24px;
+  background: var(--panel);
+  border-radius: 14px;
+  border: 1px solid var(--line);
+}
+.startup > section h2 {
+  margin: 24px 0 6px;
+  overflow-wrap: anywhere;
+  font-size: 18px;
+}
+.startup > section p {
+  margin: 0;
+  color: #b1b6c0;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.startup > section [role='alert'] {
+  color: #ffc382;
+}
+.startup-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 19px;
+}
+.startup-actions button {
+  padding: 0 12px;
+  height: 34px;
+}
+.startup-actions button:not(.primary) {
+  background: var(--field);
+}

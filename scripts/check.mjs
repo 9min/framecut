@@ -88,6 +88,7 @@ const jobs = group.length
       'panels',
       'recovery',
       'projects',
+      'relink',
       'production',
     ]
 try {

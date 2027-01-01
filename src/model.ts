@@ -51,6 +51,7 @@ export type Asset = {
   width: number
   height: number
   hasSound: boolean
+  sourceTag?: string
   poster: string
   strip: string
   peaks?: number[]

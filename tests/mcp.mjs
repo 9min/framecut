@@ -15,6 +15,13 @@ page.on('console', (m) => {
 page.on('pageerror', (e) => console.error(e.message))
 page.setDefaultTimeout(8000)
 const btn = (name) => page.getByRole('button', { name, exact: true })
+const dismiss = async () => {
+  const panel = page.locator('dialog[open]')
+  await panel.waitFor()
+  await page.keyboard.press('Escape')
+  await panel.waitFor({ state: 'detached' })
+  assert.equal((await invoke('editor_context')).viewer.panel, undefined)
+}
 const tools = []
 const invoke = async (name, args = {}, expectError = false) => {
   const r = await client.callTool({ name, arguments: args })
@@ -190,23 +197,30 @@ try {
   const recent = await command({ type: 'prepare_project', action: 'find', title: '영상 편집' })
   assert.deepEqual(recent, { awaitingSelection: true, reconnectAfterSwitch: true })
   assert.equal(await page.getByLabel('최근 프로젝트 검색').inputValue(), '영상 편집')
-  await page.keyboard.press('Escape')
+  await dismiss()
   const copy = await command({ type: 'prepare_project', action: 'duplicate', title: '미리보기용' })
   assert.deepEqual(copy, recent)
+  await page.locator('dialog[open]').waitFor()
+  const blocked = await invoke(
+    'editor_transport',
+    { ...scope, control: { type: 'prepare_sample', sample: 'studio' } },
+    true,
+  )
+  assert.match(blocked.error, /열려 있는 창/)
   assert.equal(await page.getByLabel('새 프로젝트 이름').inputValue(), '미리보기용')
-  await page.keyboard.press('Escape')
+  await dismiss()
   assert.equal((await invoke('editor_context')).projectId, scope.projectId)
   const practice = await command({ type: 'prepare_sample', sample: 'studio' })
   assert.equal(practice.awaitingSelection, true)
   await btn('멀티캠 실습 열기').waitFor()
-  await page.keyboard.press('Escape')
+  await dismiss()
   assert.equal((await invoke('editor_context')).projectId, scope.projectId)
   const awaiting = await command({ type: 'prepare_import', destination: 'media' })
   assert.equal(awaiting.awaitingSelection, true)
   assert.equal(awaiting.destination, 'media')
   await btn('파일 선택').waitFor()
   assert.equal(picked, 0)
-  await page.keyboard.press('Escape')
+  await dismiss()
   const invalidPath = await invoke(
     'editor_transport',
     { ...scope, control: { type: 'prepare_import', destination: 'media', path: '/not-a-user-selection' } },
@@ -408,7 +422,7 @@ try {
   })
   assert.equal(openReview.awaitingSelection, true)
   await btn('줄바꿈 적용').waitFor()
-  await page.keyboard.press('Escape')
+  await dismiss()
   assert.equal((await invoke('editor_context')).revision, again.revision)
   const bundle = await invoke('editor_transport', {
     projectId,
@@ -419,7 +433,7 @@ try {
   await btn('ZIP으로 저장 · 영상 2개').waitFor()
   assert.ok(await page.getByLabel('T1 출력').isChecked())
   assert.ok(await page.getByLabel('현재 자막 제외 · MP4').isChecked())
-  await page.keyboard.press('Escape')
+  await dismiss()
   const delivery = await invoke('editor_transport', {
     projectId,
     revision: again.revision,

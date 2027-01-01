@@ -28,7 +28,30 @@ async function inspectStill(file: File): Promise<Asset> {
   }
 }
 
+// Retain a small comparison key for relinking, never a local path. Read at
+// most three 16 KiB spans in parallel with the worker's metadata inspection.
+export async function sourceTag(file: Blob) {
+  const size = file.size
+  const chunk = 16 * 1024
+  const mid = Math.floor((size - chunk) / 2)
+  const data =
+    size <= 3 * chunk
+      ? file
+      : new Blob([file.slice(0, chunk), file.slice(mid, mid + chunk), file.slice(-chunk)])
+  const digest = await crypto.subtle.digest('SHA-256', await data.arrayBuffer())
+  return (
+    'v1-' + size + '-' + Array.from(new Uint8Array(digest), (n) => n.toString(16).padStart(2, '0')).join('')
+  )
+}
+
 export async function inspect(file: File): Promise<Asset> {
+  const tag = sourceTag(file).catch(() => undefined)
+  const asset = await readAsset(file)
+  asset.sourceTag = await tag
+  return asset
+}
+
+async function readAsset(file: File): Promise<Asset> {
   if (/^image\/(png|jpeg|webp)$/i.test(file.type) || /\.(png|jpe?g|webp)$/i.test(file.name))
     return inspectStill(file)
   const { ALL_FORMATS, BlobSource, CanvasSink, Input } = await import('./codecs.ts')
