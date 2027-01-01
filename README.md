@@ -114,6 +114,7 @@ React와 TypeScript, Vite를 사용합니다. 미디어 입출력은 Mediabunny�
 | `npm run preview` | 개발 서버를 끈 뒤 같은 주소에서 배포 빌드 확인 |
 | `RUN=local npm run check` | 린트, 단위 테스트, 빌드, 시험 소재 생성과 Chrome에서 실제 조작 검사 |
 | `RUN=local npm run bench:full` | 1080p30 영상 2개와 음향, 자막을 60초씩 3회 재생하고 각 회차에서 50회 탐색 |
+| `RUN=local npm run bench:grade` | 1080p 두 영상과 조정 레이어, 색 보정 5개, 17³ 3D LUT를 켜고 탐색과 60초 재생을 세 번 측정 |
 | `RUN=local npm run bench:preview` | 정적 웹 빌드에 같은 60초 프로젝트를 복원하고 재생 상태 창에서 세 번의 측정값 확인 |
 | `RUN=local npm run report` | 재생·편집 계측과 음높이·음량 조정 전후를 직접 비교할 `.loop/evidence/local/performance.html` 생성 |
 

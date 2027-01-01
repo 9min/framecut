@@ -6,15 +6,19 @@ import assert from 'node:assert/strict'
 const trial = process.argv.includes('--single-trial')
 const packaged = process.argv.includes('--preview')
 const sixty = process.argv.includes('--sixty')
+const grade = process.argv.includes('--grade')
+if (grade && !packaged) throw Error('색 보정 성능은 정적 빌드에서 측정하세요.')
 if (sixty && !packaged) throw Error('60fps 측정은 정적 빌드에서 실행하세요.')
 const rate = sixty ? 60 : 30
 const whole = packaged || process.argv.includes('--full')
+const name = grade ? 'grade-' + rate : sixty ? 'sixty' : packaged ? 'preview' : whole ? 'full' : 'smoke'
+const tag = trial ? (grade || sixty ? name + '-trial' : 'trial') : name
 const run = process.env.RUN || '002'
 const folder = '.loop/evidence/' + run
 mkdirSync(folder, { recursive: true })
 const { createServer, preview } = await import('vite')
 const driver = packaged ? await import('./preview-fixture.mjs') : null
-const fixture = await driver?.sequenceBackup(rate)
+const fixture = await driver?.sequenceBackup(rate, grade)
 const server = packaged
   ? await preview({ preview: { host: '127.0.0.1', port: 5194, strictPort: true } })
   : await createServer({
@@ -36,7 +40,7 @@ const server = packaged
 if (!packaged) await server.listen()
 const b = await chromium.launch({ channel: 'chrome', headless: true })
 const stats = {
-  type: whole ? '2×1080p' + rate + ' · 60s' : 'travel demo · 7s',
+  type: whole ? '2×1080p' + rate + ' · 60s' + (grade ? ' · SDR + 3D LUT' : '') : 'travel demo · 7s',
   cpu: cpus()[0].model,
   ram: totalmem(),
   platform: release(),
@@ -54,7 +58,7 @@ try {
     page.on('pageerror', (e) => errors.push(e.message))
     await page.goto('http://127.0.0.1:5194')
     await page.locator('canvas[data-frame]').waitFor()
-    if (packaged) await driver.loadSequence(page, fixture)
+    if (packaged) await driver.loadSequence(page, fixture, grade)
     else if (whole) {
       await page.setInputFiles('input[type=file][multiple]', ['.loop/media/A.mp4', '.loop/media/B.mp4'])
       await page.locator('[aria-label="클립 B.mp4"]').waitFor()
@@ -95,7 +99,7 @@ try {
       await page.getByRole('button', { name: '일시 정지', exact: true }).click()
     }
     const values = packaged
-      ? await driver.readPlayback(page, folder + (sixty ? '/sixty-' : '/preview-') + (n + 1) + '.png', rate)
+      ? await driver.readPlayback(page, folder + '/' + tag + '-' + (n + 1) + '.png', rate)
       : await page.evaluate(() => ({
           stats: window.__fcStats(),
           hardware: navigator.hardwareConcurrency,
@@ -126,23 +130,7 @@ try {
     console.log(JSON.stringify({ ...entry, gaps: undefined, measure: undefined }))
     assert.ok(drawn > 100)
     stats.results.push(entry)
-    writeFileSync(
-      folder +
-        '/' +
-        (sixty
-          ? trial
-            ? 'sixty-trial'
-            : 'sixty'
-          : trial
-            ? 'trial'
-            : packaged
-              ? 'preview'
-              : whole
-                ? 'full'
-                : 'smoke') +
-        '.json',
-      JSON.stringify(stats, null, 2),
-    )
+    writeFileSync(folder + '/' + tag + '.json', JSON.stringify(stats, null, 2))
     await page.close()
   }
   if (whole) {
@@ -155,16 +143,7 @@ try {
       seek: r.seek.n === 50 && r.seek.p95 <= 120,
     }))
     writeFileSync(
-      folder +
-        (sixty
-          ? trial
-            ? '/sixty-trial-checks.json'
-            : '/sixty-checks.json'
-          : trial
-            ? '/trial-checks.json'
-            : packaged
-              ? '/preview-checks.json'
-              : '/checks.json'),
+      folder + '/' + (trial || packaged ? tag + '-' : '') + 'checks.json',
       JSON.stringify(checks, null, 2),
     )
     for (const { trial, ...tests } of checks)
