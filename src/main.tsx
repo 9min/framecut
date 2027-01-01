@@ -233,7 +233,6 @@ function App({ s }: { s: Session }) {
   engine.onError = message
   engine.onEnd = () => setPlaying(false)
   useEffect(() => {
-    // A change to the repeat controls also replaces an already-running stream.
     if (engine.running) startPlayback(s.state.project)
   }, [repeat, repeat ? range.a : undefined, repeat ? range.b : undefined])
   useEffect(() => {
@@ -283,6 +282,7 @@ function App({ s }: { s: Session }) {
       message('재생 구간을 확인하세요.')
       return
     }
+    if (engine.running && engine.revise(doc, repeat ? { a: start, b: end } : undefined)) return
     const current = s.state.head
     const f = current >= end || current < start ? start : current
     setPlaying(true)
@@ -298,7 +298,7 @@ function App({ s }: { s: Session }) {
     if (before.id !== next.id || before.assets !== next.assets || before.ratio !== next.ratio) return false
     if (repeat && (range.b === undefined ? duration(before) !== duration(next) : range.b > duration(next)))
       return false
-    return engine.revise(next)
+    return engine.revise(next, repeat ? { a: range.a ?? 0, b: range.b ?? duration(next) } : undefined)
   }
   function act(a: Action, sel?: string, f?: number, files?: Sources) {
     try {
@@ -845,15 +845,12 @@ function App({ s }: { s: Session }) {
         break
       case 'range':
         if (control.b <= control.a || control.b > total) throw Error('시퀀스 안에 구간을 설정하세요.')
-        pause()
         setRange({ a: control.a, b: control.b })
         break
       case 'clear_range':
-        pause()
         setRange({})
         break
       case 'repeat':
-        pause()
         setRepeat(control.on)
         break
       case 'quality':

@@ -331,6 +331,21 @@ try {
   assert.ok(during.viewer.playback.drawn >= 3)
   assert.equal(during.viewer.playback.frames, undefined)
   assert.equal(during.revision, revision)
+  await command({ type: 'range', a: 30, b: 60 })
+  await command({ type: 'repeat', on: true })
+  await page.waitForFunction(() => window.__fcStats().handoffs >= 1)
+  await command({ type: 'range', a: 80, b: 81 })
+  await page.waitForFunction(
+    () => window.__fcStats().handoffs >= 2 && document.querySelector('.stage canvas').dataset.frame === '80',
+  )
+  await command({ type: 'clear_range' })
+  await page.waitForFunction(() => window.__fcStats().handoffs >= 3)
+  await command({ type: 'repeat', on: false })
+  await page.waitForFunction(() => window.__fcStats().handoffs >= 4)
+  const resumed = await invoke('editor_context')
+  assert.equal(resumed.viewer.playing, true)
+  assert.equal(resumed.revision, revision)
+  assert.ok(resumed.viewer.playback.drawn > during.viewer.playback.drawn)
   await command({ type: 'pause' })
   await btn('재생').waitFor()
   const operations = [

@@ -6,6 +6,16 @@ import { frames, mix, type Frame, type Bank } from './media.ts'
 export const position = (index: number, span?: Range) =>
   span ? span.a + ((index - span.a) % (span.b - span.a)) : index
 
+// The audio device keeps running. At the selected frame on its clock, translate
+// the outgoing unwrapped index to a frame in the replacement queue.
+export function handoff(boundary: number, epoch: number, previous?: Range, next?: Range) {
+  const frame = position(boundary, previous)
+  const from = next && (frame < next.a || frame >= next.b) ? next.a : frame
+  const at = epoch + boundary / FPS
+  const cycles = previous ? Math.floor((boundary - previous.a) / (previous.b - previous.a)) : 0
+  return { boundary, from, at, epoch: epoch + (boundary - from) / FPS, cycles }
+}
+
 export async function* repeatedSound(p: Project, bank: Bank, from: number, span: Range) {
   let cursor = from
   const length = span.b - span.a

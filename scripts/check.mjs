@@ -70,6 +70,7 @@ const jobs = group.length
       'live-edit',
       'live-ingest',
       'loop',
+      'live-repeat',
       'health',
       'engine',
       'layers',

@@ -25,7 +25,17 @@ export async function tapPlayback(page) {
     const connect = AudioNode.prototype.connect
     tap.connect(ac.destination)
     window.timelinePcm = new Float32Array(ac.sampleRate * 20)
+    // Chrome can label consecutive, distinct render quanta with the same
+    // currentFrame at graph changes. Keep both buffers, but leave missing
+    // samples at zero whenever the device timestamp actually jumps ahead.
+    let previous = -1
+    window.duplicateTags = 0
     tap.port.onmessage = ({ data: { t, data } }) => {
+      if (t === previous) {
+        t += data.length
+        window.duplicateTags++
+      }
+      previous = t
       if (t + data.length <= window.timelinePcm.length) window.timelinePcm.set(data, t)
     }
     window.AudioContext = class {

@@ -1,5 +1,5 @@
-import { type Project, FPS, duration, samePlayback, stop } from './model.ts'
-import { position } from './repeat.ts'
+import { type Project, type Range, FPS, duration, samePlayback, stop } from './model.ts'
+import { position, handoff } from './repeat.ts'
 import { PlayQueue, type Meter } from './play-queue.ts'
 import { Bank, frames, type Frame } from './media.ts'
 export class Monitor {
@@ -14,7 +14,7 @@ export class Monitor {
   seq = 0
   running = false
   private timer = 0
-  private change?: (p: Project, end: number) => boolean
+  private change?: (p: Project, end: number, span?: Range) => boolean
   private clean?: () => void
   private pending?: { p: Project; f: number; seq: number; at: number }
   private seeking = false
@@ -95,13 +95,13 @@ export class Monitor {
     }
     this.seeking = false
   }
-  revise(p: Project, end = duration(p)) {
-    return this.change?.(p, end) ?? false
+  revise(p: Project, span?: Range) {
+    return this.change?.(p, span ? Infinity : duration(p), span) ?? false
   }
   async play(p: Project, from: number, end = duration(p), restart?: number) {
     this.halt()
     if (from >= end) return
-    const loop =
+    let loop =
       restart !== undefined && restart >= 0 && restart <= from && restart < end
         ? { a: restart, b: end }
         : undefined
@@ -133,13 +133,15 @@ export class Monitor {
       this.onError(String(e))
       this.onEnd()
     }
-    const create = (project: Project, a: number, b: number) =>
-      new PlayQueue(ac, this.bank, project, a, loop ? Infinity : b, this.meters, fail, loop, this.canvas)
-    let active = create(p, from, end)
+    const create = (project: Project, a: number, b: number, span?: Range) =>
+      new PlayQueue(ac, this.bank, project, a, span ? Infinity : b, this.meters, fail, span, this.canvas)
+    type Revision = { project: Project; end: number; span?: Range; requested: number }
+    let active = create(p, from, end, loop)
     let preparing: PlayQueue | undefined
-    let armed: { queue: PlayQueue; at: number; requested: number } | undefined
+    let armed:
+      (ReturnType<typeof handoff> & { queue: PlayQueue; span?: Range; requested: number }) | undefined
     let fading: { queue: PlayQueue; until: number } | undefined
-    let latest: { project: Project; end: number; requested: number } | undefined
+    let latest: Revision | undefined
     this.needsRefresh = () => !!preparing || !!armed
     this.clean = () => {
       active.close()
@@ -151,7 +153,8 @@ export class Monitor {
     try {
       await Promise.all([ac.resume(), active.prepare()])
       if (!live()) return
-      const epoch = ac.currentTime + 0.055 - from / FPS
+      let completed = 0
+      let epoch = ac.currentTime + 0.055 - from / FPS
       active.pump(epoch, stats)
       const fade = 0.004
       let last = from - 1,
@@ -162,12 +165,15 @@ export class Monitor {
         stats.missed += before - last - 1
       }
       // Round the lead time up to a whole frame on the original audio clock.
-      const nextFrame = (lead: number) => Math.max(from, Math.ceil((ac.currentTime - epoch + lead) * FPS))
-      const replace = (project: Project, limit: number, requested: number, lead = 0.033) => {
+      const nextFrame = (lead: number) =>
+        Math.max(active.from, Math.ceil((ac.currentTime - epoch + lead) * FPS))
+      const replace = (job: Revision, lead = 0.033) => {
+        const { project, end: limit, requested, span } = job
         let boundary = nextFrame(lead)
         if (
           lead < 0.085 &&
           (loop ||
+            span ||
             project.clips.some(
               (c) =>
                 c.asset &&
@@ -180,51 +186,49 @@ export class Monitor {
           lead = 0.085
           boundary = nextFrame(lead)
         }
-        if (boundary >= Math.min(active.end, limit)) {
+        const next = handoff(boundary, epoch, loop, span)
+        if (boundary >= active.end || next.from >= limit) {
           // A change too near the end to pre-roll cannot play the old tail.
           this.halt()
-          this.onTick(Math.min(limit, position(Math.max(last, from), loop)))
+          this.onTick(Math.min(limit, position(Math.max(last, active.from), loop)))
           this.onEnd()
-          this.seek(project, Math.min(limit, position(Math.max(last, from), loop)))
+          this.seek(project, Math.min(limit, position(Math.max(last, active.from), loop)))
           return
         }
-        const candidate = (preparing = create(project, boundary, limit))
+        const candidate = (preparing = create(project, next.from, limit, span))
         void candidate
           .prepare(2)
           .then(() => {
             if (!live() || preparing !== candidate) return
             preparing = undefined
-            const at = epoch + boundary / FPS
+            const { at } = next
             if (at - ac.currentTime < 0.014) {
               candidate.close()
               if (lead >= 1.2) {
                 this.halt()
                 this.onEnd()
-                this.seek(project, Math.min(limit, position(Math.max(last, from), loop)))
+                this.seek(project, Math.min(limit, position(Math.max(last, active.from), loop)))
                 return
               }
               stats.retries++
-              replace(project, limit, requested, lead * 2)
+              replace(job, lead * 2)
               return
             }
-            armed = { queue: candidate, at, requested }
+            armed = { queue: candidate, ...next, requested, span }
             candidate.bus.gain.setValueAtTime(0, at)
             candidate.bus.gain.linearRampToValueAtTime(1, at + fade)
             active.bus.gain.setValueAtTime(1, at)
             active.bus.gain.linearRampToValueAtTime(0, at + fade)
-            candidate.pump(epoch, stats)
+            candidate.pump(next.epoch, stats)
           })
           .catch((e) => {
             if (!candidate.closed) fail(e)
           })
       }
-      this.change = (project, limit) => {
-        if (loop) {
-          if (limit < loop.b) return false
-          limit = Infinity
-        }
-        if (!live() || nextFrame(0.033) >= Math.min(active.end, limit)) return false
-        const requested = performance.now()
+      this.change = (project, limit, span) => {
+        const boundary = nextFrame(loop || span ? 0.085 : 0.033)
+        if (!live() || boundary >= active.end || position(boundary, loop) >= limit) return false
+        const job = { project, end: limit, span, requested: performance.now() }
         // Before the handoff reaches the audio thread, a burst of edits
         // (especially undo/redo) can cancel it without touching the old clock.
         if (armed && armed.at - ac.currentTime > 0.02) {
@@ -235,15 +239,20 @@ export class Monitor {
         }
         if (armed) {
           if (latest) stats.canceled++
-          latest = { project, end: limit, requested }
+          latest = job
         } else {
           if (preparing) {
             stats.canceled++
             preparing.close()
             preparing = undefined
           }
-          if (!samePlayback(active.project, project) || active.end !== limit)
-            replace(project, limit, requested)
+          if (
+            !samePlayback(active.project, project) ||
+            active.end !== limit ||
+            loop?.a !== span?.a ||
+            loop?.b !== span?.b
+          )
+            replace(job)
         }
         return live()
       }
@@ -251,12 +260,19 @@ export class Monitor {
         if (!live()) return
         const now = performance.now(),
           clock = ac.currentTime
-        const target = Math.floor((clock - epoch) * FPS + 1e-8)
+        let target = Math.floor((clock - epoch) * FPS + 1e-8)
         if (fading && clock >= fading.until) {
           fading.queue.close()
           fading = undefined
         }
-        if (armed && target >= armed.queue.from) {
+        if (armed && clock + 1e-10 >= armed.at) {
+          // Account for dropped outgoing frames before rebasing the queue index.
+          countMissed(armed.boundary)
+          last = armed.from - 1
+          completed += armed.cycles
+          epoch = armed.epoch
+          loop = armed.span
+          target = Math.floor((clock - epoch) * FPS + 1e-8)
           if (clock >= armed.at + fade) active.close()
           else fading = { queue: active, until: armed.at + fade }
           active = armed.queue
@@ -266,7 +282,7 @@ export class Monitor {
           if (latest) {
             const job = latest
             latest = undefined
-            replace(job.project, job.end, job.requested)
+            replace(job)
             if (!live()) return
           }
         }
@@ -291,7 +307,7 @@ export class Monitor {
             }
             prev = now
             const timeline = position(last, loop)
-            if (loop) stats.cycles = Math.floor((last - loop.a) / (loop.b - loop.a))
+            stats.cycles = completed + (loop ? Math.floor((last - loop.a) / (loop.b - loop.a)) : 0)
             this.draw(frame, timeline)
             active.showLevels(last)
             this.onTick(timeline)
