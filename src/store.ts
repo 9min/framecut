@@ -75,6 +75,21 @@ export class Session {
   files: Sources
   notify = () => {}
   status = '저장됨'
+  // Finishing a disk write only updates the badge and recovery action.
+  // Publishing it as an edit also re-renders the entire timeline and inspector.
+  private saveListeners = new Set<() => void>()
+  readStatus = () => this.status
+  subscribeSave = (listener: () => void) => {
+    this.saveListeners.add(listener)
+    return () => {
+      this.saveListeners.delete(listener)
+    }
+  }
+  private publishStatus(status: string) {
+    if (this.status === status) return
+    this.status = status
+    for (const listener of this.saveListeners) listener()
+  }
   async saved() {
     await this.tail
     if (this.status.startsWith('저장 실패')) throw Error(this.status)
@@ -131,7 +146,7 @@ export class Session {
       revision: prev.revision + 1,
     }
     this.state = next
-    this.status = '저장 중'
+    this.publishStatus('저장 중')
     Object.assign(this.files, files)
     this.tail = this.tail
       .then(async () => {
@@ -140,7 +155,7 @@ export class Session {
         this.persisted = next.revision
         this.unsavedFiles = {}
         if (next.revision === this.state.revision) {
-          this.status = '저장됨'
+          this.publishStatus('저장됨')
           // Only release source references after every queued write has succeeded.
           // An undo crossing a media boundary reopens the immutable blobs by ID.
           const active = new Set(next.project.assets.map((a) => a.id))
@@ -148,9 +163,8 @@ export class Session {
         }
       })
       .catch((e) => {
-        this.status = '저장 실패 · ' + String(e)
+        this.publishStatus('저장 실패 · ' + String(e))
       })
-      .finally(() => this.notify())
     this.notify()
   }
   act(action: Action, selection?: string, head?: number, files?: Sources) {

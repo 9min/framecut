@@ -101,7 +101,17 @@ try {
   if (task) {
     const keys =
       task === 'live-cuts'
-        ? ['p95', 'maxGap', 'drawn', 'missed', 'underruns']
+        ? [
+            'p95',
+            'maxGap',
+            'drawn',
+            'missed',
+            'underruns',
+            'TaskDuration',
+            'ScriptDuration',
+            'LayoutDuration',
+            'RecalcStyleDuration',
+          ]
         : ['open', 'p50', 'p95', 'narrow', 'reset', 'scroll', 'nodes']
     const medians = keys.map((key) => {
       const [baseline, current] = groups.map((g) => g.map((s) => s[key]).toSorted((a, b) => a - b)[1])

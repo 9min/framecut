@@ -98,6 +98,25 @@ try {
   await btn(quota, '저장 재시도').waitFor()
   await quota.waitForSelector('.stage canvas[data-frame="0"]')
   await quota.locator('[aria-label="클립 B.mp4"]').waitFor()
+  // Three synchronous edits must all reach disk without making each completed
+  // transaction re-render the editor. Subscribers observe the burst as one save.
+  const burst = await quota.evaluate(async () => {
+    const { Session, restore } = await import('/src/store.ts')
+    const { files, ...snapshot } = await restore()
+    const s = new Session(snapshot, files)
+    const states = []
+    let edits = 0
+    const off = s.subscribeSave(() => states.push(s.readStatus()))
+    s.notify = () => edits++
+    for (let i = 1; i <= 3; i++) s.act({ type: 'rename', title: '버전 ' + i })
+    await s.saved()
+    off()
+    await s.history()
+    await s.saved()
+    const { project, revision } = await restore()
+    return { states, edits, title: project.title, writes: revision - snapshot.revision }
+  })
+  assert.deepEqual(burst, { states: ['저장 중', '저장됨'], edits: 4, title: '버전 2', writes: 4 })
   assert.deepEqual(errors, [])
   writeFileSync(
     folder + '/recovery.json',
@@ -107,6 +126,7 @@ try {
         second,
         disk,
         backup: true,
+        burst,
         invalidFilesRejected: 2,
         quota: 'simulated transactional abort, recovered media after retry',
         errors,

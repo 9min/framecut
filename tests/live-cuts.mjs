@@ -11,8 +11,13 @@ page.on('pageerror', (e) => errors.push(e.message))
 try {
   await dualTimeline(page)
   const btn = (name) => page.getByRole('button', { name, exact: true })
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Performance.enable')
+  const metrics = async () =>
+    Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((m) => [m.name, m.value]))
   await btn('재생').click()
   await page.waitForFunction(() => window.__fcStats().drawn >= 6)
+  const before = await metrics()
   const report = await page.evaluate(async () => {
     const frame = () => Number(document.querySelector('.stage canvas').dataset.frame)
     const samples = []
@@ -61,6 +66,13 @@ try {
       samples,
     }
   })
+  const after = await metrics()
+  for (const key of ['TaskDuration', 'ScriptDuration', 'LayoutDuration', 'RecalcStyleDuration']) {
+    const value = 1000 * (after[key] - before[key])
+    assert.ok(Number.isFinite(value) && value >= 0)
+    report[key] = value
+  }
+  await cdp.detach()
   writeFileSync(folder + '/live-cuts.json', JSON.stringify(report, null, 2))
   console.log({ ...report, samples: undefined })
   assert.equal(report.reason, '')

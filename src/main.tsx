@@ -43,9 +43,6 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  CloudCheck,
-  CloudAlert,
-  CloudUpload,
   FilePlus2,
   FolderOpen,
   Keyboard,
@@ -87,6 +84,7 @@ import {
   type Lane,
   type Project,
 } from './model.ts'
+import { SaveStatus, SaveWarning } from './save-status.tsx'
 import { Session, restore, initial, getFiles, savedProjects } from './store.ts'
 import { backup, unpack, download } from './archive.ts'
 import type { Sources } from './media.ts'
@@ -1048,17 +1046,6 @@ function App({ s }: { s: Session }) {
     if (document.fullscreenElement) void document.exitFullscreen()
     else void stage.current?.requestFullscreen()
   }
-  const failed = s.status.startsWith('저장 실패')
-  useEffect(() => {
-    if (s.status === '저장됨') return
-    const protect = (e: BeforeUnloadEvent) => {
-      if (s.status === '저장됨') return
-      e.preventDefault()
-      e.returnValue = true
-    }
-    window.addEventListener('beforeunload', protect)
-    return () => window.removeEventListener('beforeunload', protect)
-  }, [s.status])
   return (
     <main
       className="app"
@@ -1132,14 +1119,7 @@ function App({ s }: { s: Session }) {
             {project.title}
           </button>
         )}
-        <span
-          title={s.status}
-          className={'saved ' + (failed ? 'warning' : '')}
-          onClick={() => message(s.status)}
-        >
-          {failed ? <CloudAlert /> : s.status === '저장 중' ? <CloudUpload /> : <CloudCheck />}
-          <span>{failed ? '저장 실패' : s.status}</span>
-        </span>
+        <SaveStatus s={s} message={message} />
         <i />
         <Icon label="실행 취소" icon={Undo2} disabled={!s.past.length} onClick={() => history(true)} />
         <Icon label="다시 실행" icon={Redo2} disabled={!s.future.length} onClick={() => history(false)} />
@@ -1200,18 +1180,7 @@ function App({ s }: { s: Session }) {
           내보내기
         </button>
       </header>
-      {failed && (
-        <div role="alert" className="save-error">
-          <span>
-            {s.status.includes('다른 탭')
-              ? '다른 탭에서 저장한 변경이 있습니다. 이 탭을 백업한 뒤 새로고침하세요.'
-              : '자동 저장에 실패했습니다. 저장 공간을 확인하고 이 탭의 작업을 백업하세요.'}
-          </span>
-          <button className="secondary" onClick={exportBackup}>
-            <Download size={15} />이 탭 백업
-          </button>
-        </div>
-      )}
+      <SaveWarning s={s} backup={exportBackup} />
       <div className={'workspace ' + (!left ? 'no-left ' : '') + (!right ? 'no-right' : '')}>
         {left && (
           <Library
