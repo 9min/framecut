@@ -88,7 +88,8 @@ import {
 } from './model.ts'
 import { Session, restore, initial, getFiles, savedProjects } from './store.ts'
 import { backup, unpack, download } from './archive.ts'
-import { inspect, type Sources } from './media.ts'
+import type { Sources } from './media.ts'
+import { probe } from './probe.ts'
 import { Monitor as Player } from './playback.ts'
 import { Inspector } from './inspector.tsx'
 import { Library } from './library.tsx'
@@ -155,6 +156,7 @@ function App({ s }: { s: Session }) {
     [modal, setModal] = useState('')
   const [projects, setProjects] = useState<Awaited<ReturnType<typeof savedProjects>>>([])
   const clipboard = useRef<{ project: string; clips: Clip[] } | null>(null)
+  const scanning = useRef<AbortController | null>(null)
   const archiveFile = useRef<HTMLInputElement>(null)
   const [take, setTake] = useState<Take>()
   const marks = useRef(new Map<string, Span>())
@@ -586,7 +588,7 @@ function App({ s }: { s: Session }) {
     )
   }
   async function importFiles(list: File[], mediaOnly = false) {
-    if (!list.length || busy) return
+    if (!list.length || busy || scanning.current) return
     if (list.length === 1 && /\.(srt|vtt)$/i.test(list[0].name)) {
       if (mediaOnly) return message('자막 파일은 텍스트 탭 또는 타임라인에 추가하세요.')
       return importText(list[0])
@@ -596,15 +598,21 @@ function App({ s }: { s: Session }) {
       setAssist(false)
       pause()
     }
-    const assets: Asset[] = [],
-      files: Sources = {}
+    const job = new AbortController()
+    scanning.current = job
     try {
-      for (const f of list) {
-        setBusy('가져오는 중 · ' + f.name)
-        const asset = await inspect(f)
-        assets.push(asset)
-        files[asset.id] = f
-      }
+      const assets = await probe(
+        list,
+        (done) =>
+          setBusy(
+            list.length === 1
+              ? '가져오는 중 · ' + list[0].name
+              : '가져오는 중 · ' + done + ' / ' + list.length,
+          ),
+        job.signal,
+      )
+      job.signal.throwIfAborted()
+      const files: Sources = Object.fromEntries(assets.map((a, i) => [a.id, list[i]]))
       if (target !== s.state.project.id) throw Error('프로젝트가 바뀌어 가져오기를 중단했습니다.')
       if (mediaOnly) {
         if (act({ type: 'import', assets, clips: [] }, undefined, undefined, files))
@@ -627,8 +635,9 @@ function App({ s }: { s: Session }) {
       if (act({ type: 'import', assets, clips }, clips[0].id, clips[0].start, files))
         message(assets.length + '개 파일을 타임라인에 추가했습니다.')
     } catch (e) {
-      message(e)
+      message(job.signal.aborted ? '가져오기를 취소했습니다.' : e)
     } finally {
+      scanning.current = null
       setBusy('')
     }
   }
@@ -895,6 +904,11 @@ function App({ s }: { s: Session }) {
         target.matches('input,textarea,select,[contenteditable=true]')
       )
         return
+      if (e.code === 'Escape' && scanning.current) {
+        e.preventDefault()
+        scanning.current.abort()
+        return
+      }
       if (e.ctrlKey || e.metaKey) {
         const commands: Record<string, () => void> = {
           KeyI: () => chooseFiles(true),
@@ -1847,7 +1861,20 @@ function App({ s }: { s: Session }) {
           </small>
         </div>
       )}
-      {(busy || toast) && !modal && <output>{busy || toast}</output>}
+      {(busy || toast) && !modal && (
+        <output>
+          {busy || toast}
+          {busy && scanning.current && (
+            <button
+              className="stop-import"
+              aria-label="가져오기 취소"
+              onClick={() => scanning.current?.abort()}
+            >
+              취소 <kbd>Esc</kbd>
+            </button>
+          )}
+        </output>
+      )}
     </main>
   )
 }

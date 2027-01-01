@@ -7,6 +7,7 @@
 | 영역 | 코드 | 회귀 과제 |
 | --- | --- | --- |
 | 불변 프로젝트·명령 | `src/model.ts`, `motion.ts`, `fades.ts`, `commands.ts` | 잘못된 구간·잠금·중복 거절, 400개 임의 리플, 분할 후 보간, 클립 경계 |
+| 원본 검사 | `src/probe.ts`, `probe.worker.ts`, `inspect.ts`, `thumbnails.ts` | 코덱과 길이, 포스터와 8장 축소판, 취소·오류 시 일괄 복원, 결과 순서 |
 | 미디어와 렌더 | `src/media.ts`, `playback.ts`, `stills.ts` | 단일 프레임 탐색, 프레임별 닫기, 오디오 시계에 따른 제출, 투명 PNG |
 | 출력 | `src/export.worker.ts`, `delivery.ts` | 전체·범위, 1080p·UHD, OPFS 스트림과 AAC 클릭 신호, WAV 24비트, PNG 픽셀 |
 | 선택과 재사용 | `src/selection.ts`, `attributes.ts`, `source.tsx` | 그룹 잠금과 실행 취소, 선택한 속성만 이식, 원본 60~119프레임 삽입 |
@@ -20,6 +21,10 @@
 | 제작자 인터페이스 | `src/main.tsx`, `timeline.tsx`, `library.tsx`, `inspector.tsx`, `takes.tsx`, `versions.tsx` | 트림, 잠금, 겹치기, 비교, 세로 후보 채택 |
 | 로컬 명령 및 앱 내 AI | `src/quick.ts`, `assistant.tsx`, `agent-ui.tsx`, `agent-input.ts`, `scripts/agent.mjs` | 무음 검출, 일괄 취소, 전송 필드 제한, 허용되지 않은 응답 거절 |
 | 외부 제어와 도구 | `scripts/mcp.mjs`, `src/bridge.ts`, `pairing.tsx`, `tools.tsx` | 실제 stdio와 HTTP SDK 왕복, 승인·거부, 중복 요청과 재연결 경계 |
+
+## 원본을 가져올 때
+
+한 묶음당 워커 하나를 띄워 메타데이터를 읽고 OffscreenCanvas에서 포스터와 시간순 썸네일을 만듭니다. 브라우저가 알려 준 논리 코어 수가 6 이상이면 최대 두 원본, 나머지 환경에서는 한 원본을 처리합니다. 완료 순서가 달라도 처음 선택한 순서대로 배치합니다. 취소하거나 원본 하나가 잘못되면 묶음 전체를 반영하지 않고 워커를 종료합니다. 워커를 시작하지 못하는 환경에서는 메인 스레드에서 하나씩 읽고 파일 단위로 취소합니다.
 
 ## 성능 결과 읽기
 

@@ -1,39 +1,10 @@
-import { FPS, id, type Asset } from './model.ts'
+import type { Asset } from './model.ts'
 type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
 export type Drawable = {
   displayWidth: number
   displayHeight: number
   draw: (ctx: Context, x: number, y: number, width: number, height: number) => void
   close: () => void
-}
-
-export async function inspectStill(file: File): Promise<Asset> {
-  const image = await createImageBitmap(file)
-  try {
-    if (image.width * image.height > 40000000) throw Error('이미지는 4천만 화소까지 지원합니다.')
-    const poster = document.createElement('canvas')
-    poster.width = 256
-    poster.height = 144
-    const ctx = poster.getContext('2d')!
-    const ratio = Math.min(256 / image.width, 144 / image.height)
-    const w = image.width * ratio,
-      h = image.height * ratio
-    ctx.drawImage(image, (256 - w) / 2, (144 - h) / 2, w, h)
-    const mini = poster.toDataURL('image/webp', 0.86)
-    return {
-      id: id(),
-      kind: 'image',
-      name: file.name,
-      frames: 5 * FPS,
-      width: image.width,
-      height: image.height,
-      hasSound: false,
-      poster: mini,
-      strip: mini,
-    }
-  } finally {
-    image.close()
-  }
 }
 
 type Entry = { ready: Promise<ImageBitmap>; uses: number; bytes: number }

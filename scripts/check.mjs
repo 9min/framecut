@@ -19,6 +19,7 @@ const jobs = group.length
       'agent',
       'takes',
       'ingest',
+      'probe',
       'multicam',
       'multicam-grid',
       'sync-audio',

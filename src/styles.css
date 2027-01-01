@@ -1176,6 +1176,18 @@ output {
   max-width: 95vw;
   overflow-wrap: anywhere;
 }
+.stop-import {
+  margin-left: 14px;
+  color: var(--mint);
+  gap: 6px;
+  padding: 4px 7px;
+  flex-shrink: 0;
+}
+.stop-import kbd {
+  font: inherit;
+  color: #acb2bd;
+  font-size: 11px;
+}
 .dropping {
   inset: 12px;
   border: 2px dashed var(--mint);

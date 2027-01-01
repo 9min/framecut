@@ -6,11 +6,12 @@ import { audioPlan } from './audio-plan.ts'
 import { seams, type Seam } from './transitions.ts'
 import { pictureTime } from './retime.ts'
 import { timedAudio, type PitchBuffer } from './speed-audio.ts'
-import { ImageCache, inspectStill, type Drawable } from './stills.ts'
+export { inspect } from './inspect.ts'
+import { ImageCache, type Drawable } from './stills.ts'
 import { fadeLevel } from './fades.ts'
 import { pose } from './motion.ts'
 import type { Input, AudioSampleSink, VideoSampleSink, AudioSample, VideoSample } from 'mediabunny'
-import { at, clamp, duration, FPS, id, SR, SPF, stop, type Asset, type Clip, type Project } from './model.ts'
+import { at, clamp, duration, FPS, SR, SPF, stop, type Asset, type Clip, type Project } from './model.ts'
 export type Sources = Record<string, Blob>
 type Source = { input: Input; video?: VideoSampleSink; audio?: AudioSampleSink; origin: number }
 export class Bank {
@@ -90,61 +91,6 @@ export class Bank {
   }
 }
 
-export async function inspect(file: File): Promise<Asset> {
-  if (/^image\/(png|jpeg|webp)$/i.test(file.type) || /\.(png|jpe?g|webp)$/i.test(file.name))
-    return inspectStill(file)
-  const { ALL_FORMATS, BlobSource, CanvasSink, Input } = await import('./codecs.ts')
-  const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS })
-  try {
-    const [v, a] = await Promise.all([input.getPrimaryVideoTrack(), input.getPrimaryAudioTrack()])
-    if (!v && !a) throw Error('영상 또는 오디오 트랙이 없습니다.')
-    if ((v && !(await v.canDecode())) || (a && !(await a.canDecode())))
-      throw Error('이 브라우저에서 코덱을 지원하지 않습니다.')
-    const primary = (v || a)!
-    const origin = Math.max(0, await primary.getFirstTimestamp())
-    const seconds = (await primary.computeDuration()) - origin
-    if (!Number.isFinite(seconds) || seconds <= 0) throw Error('재생 시간을 알 수 없습니다.')
-    const asset: Asset = {
-      id: id(),
-      name: file.name,
-      kind: v ? 'video' : 'audio',
-      frames: Math.max(1, Math.round(seconds * FPS)),
-      width: v ? await v.getDisplayWidth() : 0,
-      height: v ? await v.getDisplayHeight() : 0,
-      hasSound: !!a,
-      poster: '',
-      strip: '',
-    }
-    if (v) {
-      const sink = new CanvasSink(v, { width: 256, height: 144, fit: 'cover', poolSize: 1 })
-      const thumb = document.createElement('canvas')
-      thumb.width = 8 * 144
-      thumb.height = 81
-      const ctx = thumb.getContext('2d')!
-      let i = 0
-      for await (const pic of sink.canvasesAtTimestamps(
-        Array.from({ length: 8 }, (_, i) => origin + (seconds * (i + 0.1)) / 8),
-      )) {
-        if (pic) {
-          ctx.drawImage(pic.canvas, i * 144, 0, 144, 81)
-          if (!i) {
-            const poster = document.createElement('canvas')
-            poster.width = 256
-            poster.height = 144
-            poster.getContext('2d')!.drawImage(pic.canvas, 0, 0)
-            asset.poster = poster.toDataURL('image/jpeg', 0.84)
-          }
-        }
-        i++
-      }
-      asset.strip = thumb.toDataURL('image/jpeg', 0.77)
-    }
-    // Peak envelopes are built on demand in wave.worker when a clip is placed.
-    return asset
-  } finally {
-    input.dispose()
-  }
-}
 type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
 function paint(ctx: Context, c: Clip, bank: Bank, p: Project, sample?: Drawable | null) {
   const { width: w, height: h } = ctx.canvas

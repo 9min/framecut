@@ -29,6 +29,7 @@ const labels = {
   recording: '외부 녹음 자동 정렬과 음량 보존',
   'sync-audio': '카메라 음량 변화 비교와 프레임 자동 정렬',
   'multicam-grid': '네 카메라의 프레임 동기화',
+  probe: '원본 검사 취소와 파일 순서 보존',
   ingest: '미디어에만 추가하고 복원해 카메라 전환',
   multicam: '멀티캠 전환과 싱크·원음 보존',
   captions: 'SRT · VTT',

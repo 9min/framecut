@@ -20,9 +20,8 @@ import { checkClock, timing, type SpeedEdit, type HoldEdit, type Clock } from '.
 import { batch, type BatchEdit } from './selection.ts'
 import { checkFade, setFade, type FadeEdit } from './fades.ts'
 import { axes, keyEdit, checkMotion, type MotionEdit, type Point } from './motion.ts'
-export const FPS = 30,
-  SR = 48000,
-  SPF = SR / FPS
+import { FPS, id, SR, SPF } from './primitives.ts'
+export { FPS, id, SR, SPF }
 import {
   type Lane,
   type Layout,
@@ -102,7 +101,6 @@ export type Project = {
   ratio: '16:9' | '9:16' | '1:1'
 }
 export type Range = { a: number; b: number }
-export const id = () => crypto.randomUUID()
 export const stop = (c: Clip) => c.start + c.len
 export const at = (c: Clip, f: number) => c.start <= f && f < stop(c)
 export const duration = (p: Project) => p.clips.reduce((d, c) => Math.max(d, stop(c)), 0)
