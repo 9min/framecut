@@ -63,6 +63,9 @@ export function splitTargets(p: Project, c: Clip) {
     throw Error('소스 채널을 원본으로 되돌린 뒤 분리하세요.')
   if (c.group) throw Error('클립 묶음을 먼저 해제하세요.')
   if (p.locks[c.lane]) throw Error(c.lane + ' 트랙이 잠겨 있습니다.')
+  return matchingPair(p, c)
+}
+export function matchingPair(p: Project, c: Clip) {
   const left = isAudio(c.lane) ? { project: p, lane: c.lane } : matchingTrack(p, c)
   const right = matchingTrack(left.project, c, undefined, left.lane)
   return { project: right.project, left: left.lane, right: right.lane }

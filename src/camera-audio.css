@@ -152,3 +152,62 @@ dialog:has(.mic-panel) {
   color: #132622;
   opacity: 1;
 }
+
+.mic-output-mode {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 3px;
+  background: #101215;
+  border-radius: 7px;
+}
+.mic-output-mode button {
+  transition: none;
+  color: #b2bcc5;
+  height: 30px;
+  border-radius: 5px;
+  font-weight: 550;
+}
+.mic-output-mode button[aria-pressed='true'],
+.mic-output-mode button[aria-pressed='true']:hover {
+  background: #253b39;
+  color: var(--mint);
+  box-shadow: inset 0 0 0 1px #385b55;
+}
+.mic-crossfade svg[role='img'] {
+  background: #15171b;
+  border: 1px solid #333841;
+  border-radius: 7px;
+  width: 100%;
+}
+
+.mic-crossfade .mic-fade-shape span {
+  color: var(--mint);
+}
+.mic-crossfade {
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+}
+.mic-fade-shape {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.mic-fade-shape select {
+  padding: 4px;
+  background: #25282d;
+  border-radius: 4px;
+  color: #eee;
+}
+.mic-fade-shape input {
+  min-width: 44px;
+  flex: 1;
+  width: 100%;
+  accent-color: var(--mint);
+}
+.mic-crossfade [role='alert'] {
+  color: #ffb098;
+}

@@ -369,6 +369,11 @@ try {
     { ...scope, operations: [sequence, { type: 'followCameraAudio', id: sequence.id, on: true, camera: 2 }] },
     true,
   )
+  const dissolve = { type: 'cameraCrossfade', id: sequence.id, frames: 8, curve: 'power' }
+  const micOverlap = await invoke('edit_preview', { ...scope, operations: [sequence, dissolve] })
+  assert.match(micOverlap.changes[1], /마이크 교차 페이드 1곳/)
+  assert.equal(micOverlap.result.clips.filter((c) => c.lane.startsWith('A')).length, 2)
+  await invoke('edit_preview', { ...scope, operations: [sequence, { ...dissolve, frames: 31 }] }, true)
   const followMic = await invoke('edit_preview', {
     ...scope,
     operations: [sequence, { type: 'followCameraAudio', id: ctx.clips[0].id, on: true }],

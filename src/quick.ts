@@ -146,6 +146,9 @@ export function parseCommands(
     const flatten = s.match(
       /^멀티캠\s*(현재\s*컷|선택\s*컷|연속\s*구간|구간)?\s*(?:일반\s*컷(?:으로)?\s*변환|확정)$/,
     )
+    const dissolve = s.match(
+      /^멀티캠\s*(?:녹음|마이크|오디오)?\s*교차\s*페이드(?:\s*(\d+)\s*프레임)?(?:\s*(선형|일정 파워|S자))?$/i,
+    )
     const mics = s.match(
       /^멀티캠\s*(전체|[1-4](?:\s*[+·]\s*[1-4])*)\s*번?\s*(?:소리|오디오)\s*(가져오기|사용)$/,
     )
@@ -309,6 +312,14 @@ export function parseCommands(
     } else if (flatten) {
       if (!selected?.rig) throw Error('멀티캠 컷을 선택하세요.')
       op = { type: 'flattenCamera', id: selected.id, scope: flatten[1]?.endsWith('컷') ? 'shot' : 'run' }
+    } else if (dissolve) {
+      if (!selected?.rig) throw Error('멀티캠 컷을 선택하세요.')
+      op = {
+        type: 'cameraCrossfade',
+        id: selected.id,
+        frames: Number(dissolve[1] ?? 6),
+        curve: dissolve[2] === '선형' ? 'linear' : dissolve[2]?.toUpperCase() === 'S자' ? 'smooth' : 'power',
+      }
     } else if (mics) {
       if (!selected?.rig) throw Error('멀티캠 컷을 선택하세요.')
       const cameras =

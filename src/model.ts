@@ -15,6 +15,7 @@ import { expandSequence } from './expand-sequence.ts'
 import { alignRecording, type RecordingEdit } from './recording.ts'
 import { addAdjustment, checkLayer, type AdjustmentEdit } from './adjustment.ts'
 import { validAngle, validSpan, sameAngle } from './camera-time.ts'
+import { cameraCrossfade, type CameraCrossfade } from './camera-crossfade.ts'
 import { flattenCamera, type FlattenCamera } from './flatten-camera.ts'
 import { soundSource, soundingClip, micSpan } from './camera-mic.ts'
 import {
@@ -336,6 +337,7 @@ export const actions = {
   multicam: '멀티캠 편집',
   flattenCamera: '멀티캠을 일반 컷으로 변환',
   followCameraAudio: '화면에 맞춰 오디오 전환',
+  cameraCrossfade: '카메라 녹음 교차 페이드',
   cameraAudio: '멀티캠 오디오 가져오기',
   cameraRoll: '멀티캠 전환점 이동',
   cameraReplace: '멀티캠 컷 교체',
@@ -356,6 +358,7 @@ export type Action =
   | CameraEdit
   | CameraRefine
   | FlattenCamera
+  | CameraCrossfade
   | CameraAudioEdit
   | FollowCameraEdit
   | TrackEdit
@@ -865,6 +868,8 @@ export function edit(p: Project, a: Action): Project {
       return validate(flattenCamera(p, a))
     case 'followCameraAudio':
       return reusePictures(p, validate(followCameraAudio(p, a).project))
+    case 'cameraCrossfade':
+      return reusePictures(p, validate(cameraCrossfade(p, a).project))
     case 'cameraAudio':
       return reusePictures(p, validate(cameraAudio(p, a).project))
     case 'cameraRoll':

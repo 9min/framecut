@@ -24,6 +24,7 @@ const total = (key) => results.reduce((s, r) => s + r[key], 0)
 const pairs = proxy.before.samples.map((ms, i) => [ms, proxy.after.samples[i]])
 const max = Math.ceil(Math.max(...pairs.flat()) / 50) * 50
 const labels = {
+  'camera-crossfade': '멀티캠 파워 교차 페이드 구간 14곳과 240장, 보정 싱크·복원',
   'gradient-handles': '화면에서 두 점과 선 이동, 조정 레이어 취소, 회전과 위치 키 확인',
   'mask-rate': '페더와 그라데이션 합성 192장, 27개 화면 알파 대조',
   'gradient-keys': '그라데이션 키프레임, 분할 후 중첩하고 60fps 출력 120장 대조',

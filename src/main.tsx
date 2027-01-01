@@ -493,11 +493,15 @@ function App({ s }: { s: Session }) {
             ? '화면에 맞춰 각 카메라의 녹음을 재생합니다.'
             : (a.camera ?? 1) + '번 카메라의 녹음을 유지합니다.',
         )
-      if (a.type === 'cameraAudio') {
+      if (a.type === 'cameraAudio' || a.type === 'cameraCrossfade') {
         const sounds = next.clips.slice(before.clips.length)
         const first = sounds.find((x) => !x.muted) ?? sounds[0]
         sel = first.id
-        message(sounds.map((x) => x.lane).join(' · ') + '에 카메라 소리를 가져왔습니다.')
+        message(
+          a.type === 'cameraCrossfade'
+            ? sounds.length - 1 + '곳에 마이크 교차 페이드를 적용했습니다.'
+            : sounds.map((x) => x.lane).join(' · ') + '에 카메라 소리를 가져왔습니다.',
+        )
         requestAnimationFrame(() =>
           document
             .querySelector('[data-lane="' + first.lane + '"]')
