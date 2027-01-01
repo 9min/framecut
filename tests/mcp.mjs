@@ -56,6 +56,15 @@ try {
   assert.ok(analysis.framesAfter < 600)
   assert.equal(analysis.operations[0].type, 'ripple')
   assert.equal((await invoke('editor_context')).frames, 600)
+  const peak = await invoke('editor_analyze', {
+    ...scope,
+    clipId: ctx.clips[0].id,
+    analysis: { type: 'normalize', targetDb: -6 },
+  })
+  assert.equal(peak.operations[0].type, 'change')
+  assert.equal(peak.operations[0].patch.gain, peak.peak.next)
+  assert.ok(Math.abs(peak.peak.db - peak.peak.gain + peak.peak.next + 6) < 0.002)
+  assert.equal((await invoke('editor_context')).revision, revision)
   const audio = await invoke('edit_preview', {
     ...scope,
     operations: [{ type: 'detachAudio', id: ctx.clips[0].id }],

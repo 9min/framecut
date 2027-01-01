@@ -56,3 +56,7 @@ Web Audio의 진행 시각에 따라 미리 디코드해 둔 프레임 중 필�
 ### 영상의 소리 분리
 
 [Shotcut의 오디오 분리 흐름](https://forum.shotcut.org/t/how-do-i-separate-video-and-audio-on-timeline/17351)을 참고했습니다. `audio-edits.ts`가 잠금·겹침·채널 설정을 검사합니다. 새 음원 클립은 파일을 복제하지 않고 원본의 시간·속도·페이드·게인을 공유합니다. 원본 영상의 소리를 끄는 작업까지 한 번에 적용합니다. `tests/detach.mjs`는 믹서 솔로와 밸런스가 켜진 상태에서 전후 WAV를 바이트 단위로 대조합니다.
+
+### 피크 측정
+
+[Audacity 정규화 설명](https://manual.audacityteam.org/man/normalize.html)을 참고했습니다. 분석 워커는 선택한 클립들의 48kHz 좌우 PCM을 순서대로 읽고 클립별 최대 샘플만 보관합니다. 원본의 게인을 제외한 분석값으로부터 현재 피크와 제안 게인을 계산합니다. 그룹의 상대 음량을 유지할 때 한 클립이라도 한도에 도달하면 전체의 조정 폭을 함께 제한합니다. `tests/normalize.mjs`가 두 방식의 WAV 출력과 한국어 명령을 검사합니다.

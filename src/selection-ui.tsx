@@ -1,5 +1,6 @@
 import {
   Copy,
+  AudioLines,
   CopyPlus,
   ClipboardPaste,
   Link2,
@@ -23,6 +24,7 @@ export const colors = {
   none: '기본',
 }
 export function SelectionPanel({
+  normalize,
   p,
   ids,
   act,
@@ -32,6 +34,7 @@ export function SelectionPanel({
   duplicate,
 }: {
   p: Project
+  normalize: () => void
   ids: string[]
   act: (a: Action) => unknown
   seek: (f: number) => void
@@ -71,6 +74,12 @@ export function SelectionPanel({
             <button className="secondary" onClick={duplicate}>
               <CopyPlus size={14} />
               복제
+            </button>
+          </section>
+          <section>
+            <button className="secondary peak-button" onClick={normalize}>
+              <AudioLines size={14} />
+              피크 정규화
             </button>
           </section>
           <section>

@@ -1,3 +1,4 @@
+import { PeakPanel } from './normalize-ui.tsx'
 import { TrackPanel } from './tracks-ui.tsx'
 import { isAudio, isVideo, layout } from './tracks.ts'
 import { AttributeDialog } from './attributes-ui.tsx'
@@ -1156,6 +1157,7 @@ function App({ s }: { s: Session }) {
             />
           ) : s.picked.length > 1 ? (
             <SelectionPanel
+              normalize={() => open('normalize')}
               p={project}
               ids={s.picked}
               act={act}
@@ -1166,6 +1168,7 @@ function App({ s }: { s: Session }) {
             />
           ) : (
             <Inspector
+              normalize={() => open('normalize')}
               copy={() => copySelected(false)}
               pasteAttributes={pasteAttributes}
               head={head}
@@ -1227,6 +1230,7 @@ function App({ s }: { s: Session }) {
           close={() => setModal('')}
         />
       )}
+      {modal === 'normalize' && <PeakPanel s={s} close={() => setModal('')} />}
       {modal === 'tracks' && <TrackPanel p={project} act={act} close={() => setModal('')} />}
       {modal === 'mixer' && (
         <MixerPanel

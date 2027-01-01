@@ -23,6 +23,7 @@ const jobs = group.length
       'group',
       'tracks',
       'detach',
+      'normalize',
       'attributes',
       'source',
       'retime',

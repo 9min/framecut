@@ -33,6 +33,7 @@ import { type Project, type Clip, stop, FPS, tc, fitAspect } from './model.ts'
 import { fill, Icon, NumberBox } from './ui.tsx'
 
 type Props = {
+  normalize: () => void
   copy: () => void
   pasteAttributes: () => void
   head: number
@@ -45,7 +46,18 @@ type Props = {
   p: Project
   patch: (part: Partial<Clip>, temp?: boolean) => void
 }
-export function Inspector({ copy, pasteAttributes, item, head, dispatch, seek, p, patch, adjust }: Props) {
+export function Inspector({
+  normalize,
+  copy,
+  pasteAttributes,
+  item,
+  head,
+  dispatch,
+  seek,
+  p,
+  patch,
+  adjust,
+}: Props) {
   const c = item?.motion?.length ? { ...item, ...pose(item, head) } : item
   if (c?.motion?.length) for (const k of axes) c[k] = +c[k].toFixed(2)
   const [fold, setFold] = useState<string[]>([])
@@ -244,6 +256,16 @@ export function Inspector({ copy, pasteAttributes, item, head, dispatch, seek, p
                       </button>
                     )}
                   </div>
+                  {c.clock?.from !== 0 && (
+                    <button
+                      className="secondary peak-button"
+                      disabled={locked || c.muted || c.disabled}
+                      onClick={normalize}
+                    >
+                      <AudioLines size={14} />
+                      피크 정규화
+                    </button>
+                  )}
                   {(['in', 'out'] as const).map((side) => {
                     const name = side === 'in' ? '페이드 인' : '페이드 아웃'
                     return (

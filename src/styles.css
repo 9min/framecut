@@ -3229,3 +3229,90 @@ dialog:has(.track-panel) {
 .audio-actions .secondary {
   margin-left: auto;
 }
+
+.peak-button {
+  width: 100%;
+  gap: 6px;
+  justify-content: center;
+  margin: 1px 0 5px;
+}
+dialog:has(.peak-panel) {
+  width: min(455px, 94vw);
+}
+.peak-panel .method button {
+  transition: none;
+}
+.peak-panel .method {
+  margin-top: 8px;
+}
+.peak-panel .property {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.peak-panel .property > span {
+  width: 64px;
+  white-space: nowrap;
+}
+.peak-panel .secondary[aria-pressed='true'] {
+  background: #28463e;
+  color: var(--mint);
+  border-color: #428875;
+}
+.peak-panel small {
+  font-size: 11px;
+  line-height: 1.5;
+  color: #a2aab6;
+}
+.peak-preview,
+.peak-progress {
+  margin: 15px 0 10px;
+  border: 1px solid #333841;
+  background: #16181d;
+  border-radius: 8px;
+  overflow: auto;
+  max-height: min(36vh, 290px);
+  font-size: 12px;
+}
+.peak-preview > div,
+.peak-progress {
+  padding: 11px 13px;
+}
+.peak-preview > div + div {
+  border-top: 1px solid #2b2d33;
+}
+.peak-preview span,
+.peak-panel footer {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.peak-preview span + span {
+  margin-top: 6px;
+  color: var(--mint);
+  font-variant-numeric: tabular-nums;
+}
+.peak-preview span.warning {
+  color: #ffc186;
+}
+.peak-preview b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.peak-preview small {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.peak-panel footer {
+  justify-content: flex-end;
+  margin-top: 17px;
+}
+.peak-progress progress {
+  display: block;
+  margin-top: 9px;
+  accent-color: var(--mint);
+  width: 100%;
+  height: 6px;
+}

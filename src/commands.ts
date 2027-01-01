@@ -173,7 +173,7 @@ const transport = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('snap'), on: z.boolean() }),
   z.strictObject({
     type: z.literal('open_panel'),
-    name: z.enum(['mixer', 'exchange', 'keys', 'project', 'tracks']),
+    name: z.enum(['mixer', 'exchange', 'keys', 'project', 'tracks', 'normalize']),
   }),
   z.strictObject({
     type: z.literal('open_source'),
@@ -194,6 +194,7 @@ const transport = z.discriminatedUnion('type', [
 ])
 export type Transport = z.infer<typeof transport>
 const analysis = z.discriminatedUnion('type', [
+  z.strictObject({ type: z.literal('normalize'), targetDb: z.number().min(-24).max(0).optional() }),
   z.strictObject({
     type: z.literal('scenes'),
     mode: z.enum(['markers', 'split']).optional(),
@@ -223,7 +224,7 @@ export const hints: Record<Call, string> = {
   editor_select:
     'Select clip IDs in the editor including their linked group members. Empty array clears the selection.',
   editor_analyze:
-    'Locally detect hard scene cuts (sensitivity default 50, split or markers) or silence (minimum 0.7 s, padding 0.1 s). Returns operations in reverse timeline order and a previewId. Does not apply changes or transmit media. Use edit_preview on a subset or edit_apply on the entire preview.',
+    'Analyze one clip locally. normalize measures the stereo sample peak after fades and before track mixing (targetDb defaults to -1 dBFS, -24 to 0, gain limited to -60..12). Also detect hard scene cuts (sensitivity default 50, split or markers) or silence (minimum 0.7 s, padding 0.1 s). Returns operations in reverse timeline order and a previewId. Does not apply changes or transmit media. Use edit_preview on a subset or edit_apply on the entire preview.',
   editor_transport:
     'Control the open tab. Set the [a,b) range in 30 fps frames, zoom, preview resolution, snap, guides or repeat. Play/pause. open_panel opens a local dialog. open_source shows an asset and can set source IN/OUT markers [a,b), requiring manual confirmation before insertion. compare_vertical previews up to 3 alternate 9:16 openings using local media and awaits selection in the browser. transcribe opens a local Whisper dialog and awaits user choice. prepare_export opens the save dialog and requires the creator to choose where to save. Does not download or return a file.',
   editor_context:

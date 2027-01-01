@@ -1,3 +1,4 @@
+import type { PeakResult } from './normalize.ts'
 import type { Project } from './model.ts'
 import type { Sources } from './media.ts'
 import type { Op, Analysis } from './commands.ts'
@@ -5,6 +6,11 @@ import type { Op, Analysis } from './commands.ts'
 export function analysisRequest(text: string): Analysis | undefined {
   if (text.trim().includes('\n')) return
   const line = text.trim()
+  const normalize = line.match(
+    /^(?:(?:선택한?\s*)?(?:클립|오디오|음량)\s*)?(?:피크\s*)?(?:정규화|노멀라이즈)(?:\s*([-−]?\d+(?:\.\d+)?)\s*(?:dB(?:FS)?)?)?$/i,
+  )
+  if (normalize)
+    return { type: 'normalize', targetDb: normalize[1] ? Number(normalize[1].replace('−', '-')) : -1 }
   if (/장면|무음|컷/.test(line) && /하지\s*마|하지\s*말|말고|하지\s*않|빼고|제외|취소/.test(line))
     throw Error('제외할 구간은 분석 미리보기에서 선택을 해제하세요.')
   if (
@@ -28,15 +34,26 @@ export function analysisRequest(text: string): Analysis | undefined {
 }
 export function analyze(
   p: Project,
-  id: string,
+  id: string | string[],
   files: Sources,
   request: Analysis,
   signal: AbortSignal,
   progress?: (n: number) => void,
 ) {
-  const c = p.clips.find((x) => x.id === id)
-  if (!c || c.disabled || p.locks[c.lane]) throw Error('잠기지 않은 트랙에서 사용할 클립을 선택하세요.')
-  const ids = new Set([c.asset, c.visual?.id])
+  const wanted = Array.isArray(id) ? id : [id]
+  const byId = new Map(p.clips.map((c) => [c.id, c]))
+  if (
+    !wanted.length ||
+    new Set(wanted).size !== wanted.length ||
+    (wanted.length > 1 && request.type !== 'normalize')
+  )
+    throw Error('분석 대상을 확인하세요.')
+  const clips = wanted.map((key) => {
+    const c = byId.get(key)
+    if (!c || c.disabled || p.locks[c.lane]) throw Error('잠기지 않은 트랙에서 사용할 클립을 선택하세요.')
+    return { ...c, exit: undefined }
+  })
+  const ids = new Set(clips.flatMap((c) => [c.asset, c.visual?.id]))
   const src: Sources = {}
   for (const id of ids) if (id && files[id]) src[id] = files[id]
   const project = {
@@ -44,11 +61,12 @@ export function analyze(
     assets: p.assets
       .filter((a) => ids.has(a.id))
       .map((a) => ({ ...a, poster: '', strip: '', peaks: undefined })),
-    clips: [{ ...c, exit: undefined }],
+    clips,
+    looks: undefined,
     muted: {},
   }
   signal.throwIfAborted()
-  return new Promise<Op[]>((resolve, reject) => {
+  return new Promise<{ ops: Op[]; peaks?: PeakResult[] }>((resolve, reject) => {
     const w = new Worker(new URL('./analysis.worker.ts', import.meta.url), { type: 'module' })
     function close() {
       signal.removeEventListener('abort', cancel)
@@ -70,7 +88,7 @@ export function analyze(
       }
       close()
       if (data.error) reject(Error(data.error))
-      else resolve(data.ops)
+      else resolve({ ops: data.ops, peaks: data.peaks })
     }
     try {
       w.postMessage({ project, files: src, request })

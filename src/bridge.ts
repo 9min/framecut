@@ -90,14 +90,17 @@ export function connect(code: string, options: Options) {
       )
       try {
         const { analyze } = await import('./analyze.ts')
-        const ops = await analyze(s.state.project, args.clipId, s.files, args.analysis, job.signal)
+        const { ops, peaks } = await analyze(s.state.project, args.clipId, s.files, args.analysis, job.signal)
         check(args.projectId, args.revision)
+        const peak = peaks?.[0]
+        if (peak && !ops.length)
+          throw Error(peak.db === null ? '무음 클립입니다.' : '목표 피크와 게인 한도를 확인하세요.')
         const operations = ops.reverse()
         const preview = plan(s.state.project, operations)
         if (proposals.size >= 8) proposals.clear()
         proposals.set(preview.previewId, { ...preview, revision: args.revision })
         const { project: doc, ...info } = preview
-        return { ...info, operations, frames: duration(doc) }
+        return { ...info, operations, peak, frames: duration(doc) }
       } finally {
         clearTimeout(timer)
         analysis = undefined

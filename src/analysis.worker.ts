@@ -1,6 +1,7 @@
 import { isAudio } from './tracks.ts'
-import { Bank, frames, type Sources } from './media.ts'
-import { stop, type Project } from './model.ts'
+import { samplePeak, reading, peakPlan, possible } from './normalize.ts'
+import { Bank, mix, frames, type Sources } from './media.ts'
+import { stop, SPF, type Project } from './model.ts'
 import { silences } from './quick.ts'
 import type { Op, Analysis } from './commands.ts'
 
@@ -99,6 +100,33 @@ self.onmessage = async ({ data }: { data: { project: Project; files: Sources; re
   bank.files = data.files
   const { project, request } = data
   try {
+    if (request.type === 'normalize') {
+      const measured = []
+      let processed = 0,
+        last = 0
+      const total = project.clips.reduce((n, c) => n + c.len, 0) * SPF * 2
+      for (const c of project.clips) {
+        if (!possible(project, c)) throw Error('음소거되지 않은 소리 있는 클립을 선택하세요.')
+        const raw = { ...project, muted: {}, mixer: undefined, clips: [{ ...c, gain: 0 }] }
+        let max = 0
+        for await (const { samples } of mix(raw, bank, c.start, stop(c))) {
+          max = samplePeak(max, samples)
+          processed += samples.length
+          const percent = Math.floor((processed * 100) / total)
+          if (percent > last) {
+            last = percent
+            self.postMessage({ progress: percent / 100 })
+          }
+        }
+        measured.push(reading(c, max))
+      }
+      const peaks = peakPlan(measured, request.targetDb ?? -1)
+      const ops: Op[] = peaks
+        .filter((r) => r.db !== null && r.next !== r.gain)
+        .map((r) => ({ type: 'change', id: r.id, patch: { gain: r.next } }))
+      self.postMessage({ ops, peaks })
+      return
+    }
     const ops =
       request.type === 'scenes'
         ? await scenes(project, bank, request)

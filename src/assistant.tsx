@@ -4,6 +4,7 @@ import { duration, tc, type Project } from './model.ts'
 import type { Op } from './commands.ts'
 import type { Session } from './store.ts'
 import { analyze as detect, analysisRequest } from './analyze.ts'
+import { peakClips, summary as peakSummary } from './normalize.ts'
 import { AgentUI } from './agent-ui.tsx'
 import { Icon } from './ui.tsx'
 type Draft = {
@@ -80,8 +81,39 @@ export function Assistant({
             }
           : analysisRequest(text)
       if (request) {
+        if (request.type === 'normalize') {
+          const targets = peakClips(p, s.picked)
+          if (!targets.length) throw Error('잠기지 않은 트랙에서 소리가 켜진 클립을 선택하세요.')
+          const { ops, peaks } = await detect(
+            p,
+            targets.map((c) => c.id),
+            s.files,
+            request,
+            controller.signal,
+            setProgress,
+          )
+          if (revision !== s.state.revision) throw Error('프로젝트가 바뀌었습니다. 다시 분석하세요.')
+          if (!peaks) throw Error('피크를 측정할 수 없습니다.')
+          if (!ops.length)
+            throw Error((peaks.length === 1 ? peakSummary(peaks[0]) + ' · ' : '') + '변경할 값이 없습니다.')
+          const byId = new Map(peaks.map((r) => [r.id, r]))
+          const { plan } = await import('./commands.ts')
+          const result = plan(p, ops)
+          const changes = result.changes.map((line, i) => {
+            const op = ops[i]
+            return 'id' in op ? line + '\n클립 피크 ' + peakSummary(byId.get(op.id)!) : line
+          })
+          setProposal({
+            ...result,
+            changes,
+            message:
+              '피크 정규화 · ' + ops.length + '개 변경 · ' + (s.picked.length - ops.length) + '개 유지',
+            revision,
+          })
+          return
+        }
         if (!item || s.picked.length > 1) throw Error('분석할 클립 한 개를 선택하세요.')
-        const cuts = await detect(p, item.id, s.files, request, controller.signal, setProgress)
+        const { ops: cuts } = await detect(p, item.id, s.files, request, controller.signal, setProgress)
         if (revision !== s.state.revision) throw Error('프로젝트가 바뀌었습니다. 다시 분석하세요.')
         const { plan } = await import('./commands.ts')
         const result = plan(p, [...cuts].reverse())
@@ -315,6 +347,8 @@ export function Assistant({
                     '디졸브 18프레임',
                     '장면 찾아서 분할',
                     '자동 자막',
+                    '오디오 분리',
+                    '피크 정규화 -1dBFS',
                     '0.7초 이상 무음 앞뒤 0.1초 남기고 줄여',
                   ].map((x) => (
                     <button key={x} onClick={() => setText(text ? text + '\n' + x : x)}>
@@ -352,7 +386,13 @@ export function Assistant({
           </div>
         )}
         {error && (
-          <p role="alert" className="warning">
+          <p
+            role="alert"
+            className="warning"
+            ref={(el) => {
+              el?.scrollIntoView({ block: 'nearest' })
+            }}
+          >
             {error}
           </p>
         )}
