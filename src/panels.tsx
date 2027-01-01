@@ -65,6 +65,7 @@ export const ProxyManager = onDemand(() => import('./proxy-manager.tsx').then((m
 export const DuckPanel = onDemand(() => import('./duck-ui.tsx').then((m) => m.DuckPanel))
 export const PeakPanel = onDemand(() => import('./normalize-ui.tsx').then((m) => m.PeakPanel))
 export const TrackPanel = onDemand(() => import('./tracks-ui.tsx').then((m) => m.TrackPanel))
+export const MarkerList = onDemand(() => import('./marker-list.tsx').then((m) => m.MarkerList))
 export const MontagePanel = onDemand(() => import('./montage-ui.tsx').then((m) => m.MontagePanel))
 export const GapPanel = onDemand(() => import('./gaps-ui.tsx').then((m) => m.GapPanel))
 export const ZonePanel = onDemand(() => import('./zone-ui.tsx').then((m) => m.ZonePanel))

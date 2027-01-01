@@ -153,7 +153,17 @@ export function parseCommands(
     const arrange = s.match(
       /^(V[1-8])\s+(?:마커(?:에)?|(\d+(?:\.\d+)?)\s*BPM\s+(1|2|4|8|16)\s*박(?:마다)?)\s+(반복\s+)?(?:자동\s*)?배치\s+(.+)$/i,
     )
-    if (arrange) {
+    const markers = s.match(/^전체\s*마커\s*(?:([+-]?\d+)\s*프레임\s*이동|(\d+)\s*개마다\s*남기기|삭제)$/)
+    if (markers)
+      op = {
+        type: 'editMarkers',
+        mode: markers[1]
+          ? { kind: 'shift', frames: +markers[1] }
+          : markers[2]
+            ? { kind: 'thin', every: +markers[2] }
+            : { kind: 'remove' },
+      }
+    else if (arrange) {
       const sources = arrange[5].split('|').map((name) => {
         const matches = q.assets.filter((a) => a.name === name.trim() && a.kind !== 'audio')
         if (matches.length !== 1) throw Error('원본 이름이 하나만 일치해야 합니다 · ' + name.trim())

@@ -115,6 +115,7 @@ const jobs = group.length
       'large',
       'dense-timeline',
       'dense-markers',
+      'marker-list',
       'frame-index',
       'live',
       'shuttle',

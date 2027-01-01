@@ -22,6 +22,7 @@ import {
   TrackPanel,
   GapPanel,
   MontagePanel,
+  MarkerList,
   ZonePanel,
   AttributeDialog,
   Exchange,
@@ -1279,7 +1280,7 @@ function App({ s }: { s: Session }) {
         },
         KeyF: e.shiftKey ? matchFrame : toggleDirect,
         KeyN: () => (e.shiftKey ? open('nest') : setSnap(!snap)),
-        KeyM: e.shiftKey ? multicam : mark,
+        KeyM: e.altKey ? () => open('markerList') : e.shiftKey ? multicam : mark,
         KeyP: () => {
           if (e.shiftKey) changeRate(previewRate === 60 ? 30 : 60)
         },
@@ -1823,6 +1824,7 @@ function App({ s }: { s: Session }) {
             insert,
             addText: () => addText(),
             mark,
+            markerList: () => open('markerList'),
             openNotes,
             reviewing: !!noteRequest && right,
             range,
@@ -1859,6 +1861,20 @@ function App({ s }: { s: Session }) {
           targets={members(project, s.picked).filter((c) => c.id !== clipboard.current?.clips[0].id)}
           act={act}
           close={() => setModal('')}
+        />
+      )}
+      {modal === 'markerList' && (
+        <MarkerList
+          key={s.state.revision}
+          p={project}
+          range={region}
+          head={head}
+          close={() => setModal('')}
+          seek={seek}
+          apply={(op) => {
+            if (s.state.project !== project) return message('편집 내용이 바뀌었습니다. 다시 열어 주세요.')
+            if (act(op)) setModal('')
+          }}
         />
       )}
       {modal === 'montage' && (

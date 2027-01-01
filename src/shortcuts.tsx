@@ -13,6 +13,7 @@ const map: Record<string, Entry[]> = {
     ['이후 클립을 한 트랙에서 선택', 'A 후 Shift+클릭'],
     ['스냅 켜기 · 끄기', 'N', 'snap'],
     ['마커 추가', 'M', 'marker'],
+    ['마커 목록', 'Alt+M', 'marker list 이동 간격 정리'],
     ['자막 추가', 'T', 'text caption'],
     ['프레임 검토 메모', 'R', 'review'],
     ['편집 명령', 'Mod+K', 'AI Codex Claude 채팅'],

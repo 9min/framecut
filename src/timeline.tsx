@@ -25,6 +25,7 @@ import {
   LockOpen,
   Magnet,
   MapPin,
+  ListOrdered,
   MessageSquareText,
   Maximize,
   MousePointer2,
@@ -76,6 +77,7 @@ type Props = {
   insert: (a: Asset, lane?: Lane, f?: number) => void
   addText: () => void
   mark: () => void
+  markerList: () => void
   openNotes: (id?: string) => void
   reviewing: boolean
   range: { a?: number; b?: number }
@@ -459,6 +461,7 @@ export function Timeline({
   insert,
   addText,
   mark,
+  markerList,
   openNotes,
   reviewing,
   range,
@@ -887,6 +890,7 @@ export function Timeline({
         <i />
         <Icon icon={Magnet} label="스냅 (N)" active={snap} onClick={toggleSnap} />
         <Icon icon={MapPin} label="마커 (M)" onClick={mark} />
+        <Icon icon={ListOrdered} label="마커 목록 (Alt+M)" onClick={markerList} />
         <Icon
           icon={MessageSquareText}
           label="검토 메모 (R)"

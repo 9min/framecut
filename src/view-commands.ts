@@ -16,6 +16,7 @@ const panels = {
   queue: '렌더 대기열',
   gaps: '빈 구간 닫기',
   montage: '마커에 자동 배치',
+  markerList: '마커 목록',
   mask: '마스크 추적',
   colorPresets: '색상 프리셋',
   matchColor: '색 맞추기',

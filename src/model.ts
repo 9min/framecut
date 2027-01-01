@@ -1,3 +1,4 @@
+import { markerBatch, type MarkerEdit } from './marker-edits.ts'
 import { sourceColor, type SourceColorEdit } from './source-color.ts'
 import { blendModes, type BlendMode } from './blends.ts'
 import type { MediaInfo } from './media-info.ts'
@@ -294,6 +295,7 @@ export const actions = {
   mute: '트랙 표시 및 음소거',
   rename: '이름 변경',
   marker: '마커 전환',
+  editMarkers: '마커 편집',
   addNote: '검토 메모 추가',
   editNote: '검토 메모 수정',
   removeNote: '검토 메모 삭제',
@@ -362,6 +364,7 @@ export type Action =
   | { type: 'remove'; id: string }
   | { type: 'lock' | 'mute'; lane: Lane }
   | NoteEdit
+  | MarkerEdit
   | { type: 'marker'; frame: number }
   | { type: 'ratio'; ratio: Project['ratio'] }
   | { type: 'rename'; title: string }
@@ -538,6 +541,10 @@ export function edit(p: Project, a: Action): Project {
   ) {
     const notes = changeNotes(p.notes, a, duration(p))
     return reusePlayback(p, { ...p, notes })
+  }
+  if (a.type === 'editMarkers') {
+    const { markers } = markerBatch(p.markers, duration(p), a)
+    return reusePlayback(p, { ...p, markers })
   }
   const q: Project = { ...p, clips: p.clips.slice() }
   function writable(lane: Lane) {

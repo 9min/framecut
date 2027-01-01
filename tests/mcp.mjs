@@ -164,6 +164,18 @@ try {
     { ...scope, clipId: ctx.clips[0].id, analysis: { type: 'beats', minimumFrames: 0 } },
     true,
   )
+  const shiftMarkers = {
+    type: 'editMarkers',
+    target: { first: 75, last: 195 },
+    mode: { kind: 'shift', frames: 3 },
+  }
+  const shifted = await invoke('edit_preview', { ...scope, operations: [...beats.operations, shiftMarkers] })
+  assert.deepEqual(shifted.result.markers, [15, 78, 138, 198, 255])
+  await invoke(
+    'edit_preview',
+    { ...scope, operations: [...beats.operations, { ...shiftMarkers, mode: { kind: 'shift', frames: 60 } }] },
+    true,
+  )
   const montage = {
     type: 'montage',
     lane: 'V2',
@@ -413,6 +425,9 @@ try {
   await invoke('editor_seek', { ...scope, frame: 210, select: ctx.clips[1].id })
   await page.waitForSelector('canvas[data-frame="210"]')
   const command = (control) => invoke('editor_transport', { ...scope, control })
+  await command({ type: 'open_panel', name: 'markerList' })
+  await page.locator('dialog .mark-empty').waitFor()
+  await dismiss()
   await command({ type: 'open_panel', name: 'montage' })
   await page.locator('dialog .montage').waitFor()
   await dismiss()
