@@ -3199,3 +3199,33 @@ dialog:has(.track-panel) {
     display: none;
   }
 }
+
+.inspector .audio-actions ~ .property > span {
+  width: 64px;
+  white-space: nowrap;
+}
+.audio-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 7px 0 10px;
+}
+.audio-actions .icon,
+.audio-actions .secondary {
+  padding: 0 9px;
+  gap: 6px;
+  width: auto;
+  min-height: 29px;
+  font-size: 12px;
+}
+.audio-actions .icon {
+  background: #262930;
+  border: 1px solid #393c45;
+}
+.audio-actions .icon.active {
+  background: #283e3b;
+  color: var(--mint);
+}
+.audio-actions .secondary {
+  margin-left: auto;
+}

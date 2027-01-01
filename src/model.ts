@@ -1,3 +1,4 @@
+import { audioTarget, type DetachEdit } from './audio-edits.ts'
 import { transfer, type PasteAttributes } from './attributes.ts'
 import { checkGrade, checkLooks, grading, type Look, type Grade, type GradeEdit } from './grade.ts'
 import { checkStyle, styleClips, type TitleEdit, type TitleStyle } from './titles.ts'
@@ -200,6 +201,7 @@ export function demo(peaks: number[]): Project {
 }
 export const actions = {
   track: '트랙 관리',
+  detachAudio: '오디오 분리',
   pasteAttributes: '속성 붙여넣기',
   grade: '영상 효과',
   importLook: 'LUT 가져오기',
@@ -240,6 +242,7 @@ export const actions = {
 }
 export type Action =
   | TrackEdit
+  | DetachEdit
   | PasteAttributes
   | GradeEdit
   | TitleEdit
@@ -326,7 +329,12 @@ export function validate(p: Project) {
           '교체 영상의 길이를 벗어납니다.',
         )
       }
-      guard(isAudio(c.lane) === (src.kind === 'audio'), '트랙이 미디어와 맞지 않습니다.')
+      guard(
+        isAudio(c.lane)
+          ? src.kind === 'audio' || (src.kind === 'video' && src.hasSound)
+          : src.kind !== 'audio',
+        '트랙이 미디어와 맞지 않습니다.',
+      )
     } else guard(c.asset === '' && typeof c.text === 'string', '자막 트랙을 확인하세요.')
     guard(
       [c.gain, c.x, c.y, c.angle, c.opacity, c.scale, c.contrast, c.saturation, c.brightness, c.size].every(
@@ -390,6 +398,27 @@ export function edit(p: Project, a: Action): Project {
   switch (a.type) {
     case 'track':
       return validate(changeTracks(p, a))
+    case 'detachAudio': {
+      const source = find(a.id)
+      const { lane, project } = audioTarget(p, source, a.lane)
+      const asset = p.assets.find((x) => x.id === source.asset)!
+      const { offset, len, clock, muted, gain, fadeIn, fadeOut, color, disabled } = source
+      const sound = {
+        ...clip(asset, source.start, lane),
+        offset,
+        len,
+        clock,
+        muted,
+        gain,
+        fadeIn,
+        fadeOut,
+        color,
+        disabled,
+      }
+      update(source, { muted: true })
+      q.clips.push(sound)
+      return validate({ ...project, clips: q.clips })
+    }
     case 'pasteAttributes':
       q.clips = transfer(p, a)
       break

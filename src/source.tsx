@@ -35,7 +35,9 @@ export function AssetModal({
     [pos, setPos] = useState(0),
     [playing, setPlaying] = useState(false)
   const [destination, choose] = useState<Channel>(asset.kind === 'audio' ? 'A1' : 'V1')
-  const available = targets.filter((l) => isAudio(l) === (asset.kind === 'audio'))
+  const available = targets.filter((l) =>
+    isAudio(l) ? asset.hasSound || asset.kind === 'audio' : asset.kind !== 'audio',
+  )
   const count = asset.frames
   const [{ a, b }, set] = useState(() => marks.get(asset.id) || { a: 0, b: count })
   const media = useRef<HTMLMediaElement | null>(null)
@@ -249,7 +251,10 @@ export function AssetModal({
               onChange={(e) => choose(e.target.value as Channel)}
             >
               {available.map((l) => (
-                <option key={l}>{l}</option>
+                <option key={l} value={l}>
+                  {l}
+                  {isAudio(l) && asset.kind === 'video' ? ' · 소리만' : ''}
+                </option>
               ))}
             </select>
           </label>

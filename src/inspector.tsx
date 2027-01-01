@@ -1,4 +1,5 @@
 import { isAudio as isAudioTrack, layout, type Channel } from './tracks.ts'
+import type { DetachEdit } from './audio-edits.ts'
 import { GradeUI } from './grade-ui.tsx'
 import type { GradeEdit } from './grade.ts'
 import { Titles } from './titles-ui.tsx'
@@ -13,6 +14,7 @@ import { axes, pose, type MotionEdit } from './motion.ts'
 import { useState } from 'react'
 import {
   AudioLines,
+  Split,
   ChevronDown,
   ChevronRight,
   Move,
@@ -34,7 +36,9 @@ type Props = {
   copy: () => void
   pasteAttributes: () => void
   head: number
-  dispatch: (a: MotionEdit | FadeEdit | SpeedEdit | HoldEdit | TransitionEdit | TitleEdit | GradeEdit) => void
+  dispatch: (
+    a: MotionEdit | FadeEdit | DetachEdit | SpeedEdit | HoldEdit | TransitionEdit | TitleEdit | GradeEdit,
+  ) => void
   seek: (n: number) => void
   adjust: (mode: 'slip' | 'slide' | 'roll', delta: number) => void
   item?: Clip
@@ -215,14 +219,31 @@ export function Inspector({ copy, pasteAttributes, item, head, dispatch, seek, p
               {!fold.includes('오디오') && (
                 <>
                   {slider('gain', '음량', -60, 12, 'dB', 0)}
-                  <Icon
-                    icon={c.muted ? VolumeX : Volume2}
-                    label="클립 음소거"
-                    active={c.muted}
-                    onClick={() => patch({ muted: !c.muted })}
-                  >
-                    음소거
-                  </Icon>
+                  <div className="audio-actions">
+                    <Icon
+                      icon={c.muted ? VolumeX : Volume2}
+                      label="클립 음소거"
+                      active={c.muted}
+                      onClick={() => patch({ muted: !c.muted })}
+                    >
+                      음소거
+                    </Icon>
+                    {!isAudio && c.clock?.from !== 0 && (
+                      <button
+                        className="secondary detach-audio"
+                        title={
+                          c.muted
+                            ? '영상의 내장 소리가 꺼져 있습니다.'
+                            : '소리를 별도 트랙에 놓고 영상의 내장 소리를 끕니다.'
+                        }
+                        disabled={locked || c.muted}
+                        onClick={() => dispatch({ type: 'detachAudio', id: c.id })}
+                      >
+                        <Split size={14} />
+                        오디오 분리
+                      </button>
+                    )}
+                  </div>
                   {(['in', 'out'] as const).map((side) => {
                     const name = side === 'in' ? '페이드 인' : '페이드 아웃'
                     return (

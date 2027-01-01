@@ -263,7 +263,16 @@ function App({ s }: { s: Session }) {
       const keep = engine.running && samePlayback(before, next)
       if (!keep) pause()
       setTemp(undefined)
-      if (keep && a.type === 'split') sel = next.clips.at(-1)?.id
+      if ((keep && a.type === 'split') || a.type === 'detachAudio') sel = next.clips.at(-1)?.id
+      if (a.type === 'detachAudio') {
+        const lane = next.clips.at(-1)!.lane
+        message(lane + '에 소리를 분리하고 영상의 내장 소리를 껐습니다.')
+        requestAnimationFrame(() =>
+          document
+            .querySelector('[data-lane="' + lane + '"]')
+            ?.scrollIntoView({ block: 'nearest', inline: 'nearest' }),
+        )
+      }
       s.commit(next, sel, keep ? s.state.head : f, files)
       return true
     } catch (e) {

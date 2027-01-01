@@ -56,6 +56,13 @@ try {
   assert.ok(analysis.framesAfter < 600)
   assert.equal(analysis.operations[0].type, 'ripple')
   assert.equal((await invoke('editor_context')).frames, 600)
+  const audio = await invoke('edit_preview', {
+    ...scope,
+    operations: [{ type: 'detachAudio', id: ctx.clips[0].id }],
+  })
+  assert.equal(audio.result.clips[0].muted, true)
+  assert.equal(audio.result.clips.at(-1).lane, 'A1')
+  assert.equal(audio.result.clips.at(-1).asset, ctx.clips[0].asset)
   const rows = await invoke('edit_preview', {
     ...scope,
     operations: [

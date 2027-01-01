@@ -97,7 +97,12 @@ export function parseCommands(
     const addTrack = s.match(/^(영상|오디오|음향)\s*트랙\s*추가(?:\s+(.+))?$/)
     const opTrack = s.match(/^([AV][1-8])\s*(?:트랙\s*)?(위로|아래로|삭제|이름\s+(.+))$/i)
     const toLane = s.match(/^(?:선택한?\s*클립\s*)?([AV][1-8])(?:으)?로\s*이동$/i)
-    if (addTrack) {
+    const detach = s.match(/^(?:오디오|음향|소리)\s*분리(?:\s+(A[1-8]))?$/i)
+    if (detach) {
+      if (!selected || ids.length !== 1) throw Error('소리를 분리할 영상 클립 하나를 선택하세요.')
+      const lane = detach[1]?.toUpperCase()
+      op = { type: 'detachAudio', id: selected.id, lane: isAudioTrack(lane) ? lane : undefined }
+    } else if (addTrack) {
       const lane = nextLane(q, addTrack[1] === '영상' ? 'video' : 'audio')
       if (!lane) throw Error('종류별로 트랙을 여덟 개까지 만들 수 있습니다.')
       op = { type: 'track', lane, action: 'add', name: addTrack[2] }

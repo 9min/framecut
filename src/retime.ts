@@ -98,7 +98,7 @@ export function timing(p: Project, c: Clip, a: SpeedEdit | HoldEdit) {
     if (a.ripple !== false) delta = result.len - c.len
   } else {
     const cut = a.frame - c.start
-    if (kind !== 'video' || cut < 0 || cut >= c.len || !Number.isInteger(cut))
+    if (isAudioTrack(c.lane) || kind !== 'video' || cut < 0 || cut >= c.len || !Number.isInteger(cut))
       throw Error('영상 클립 안에 재생 헤드를 놓으세요.')
     if (!Number.isInteger(a.frames) || a.frames < 1 || a.frames > 1800)
       throw Error('정지 길이를 1프레임~60초로 지정하세요.')

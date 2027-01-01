@@ -1,3 +1,4 @@
+import { isAudio } from './tracks.ts'
 import { Bank, frames, type Sources } from './media.ts'
 import { stop, type Project } from './model.ts'
 import { silences } from './quick.ts'
@@ -31,7 +32,7 @@ function difference(a: Feature, b: Feature) {
 async function scenes(project: Project, bank: Bank, request: Extract<Analysis, { type: 'scenes' }>) {
   const c = project.clips[0],
     a = project.assets.find((a) => a.id === (c.visual?.id || c.asset))
-  if (a?.kind !== 'video') throw Error('분석할 동영상 클립을 선택하세요.')
+  if (isAudio(c.lane) || a?.kind !== 'video') throw Error('분석할 동영상 클립을 선택하세요.')
   const canvas = new OffscreenCanvas(width, height)
   const ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: true })!
   const raw = {
