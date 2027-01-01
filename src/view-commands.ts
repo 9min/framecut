@@ -131,6 +131,21 @@ export function viewRequest(text: string): Transport | undefined {
       lane: review[1]?.toUpperCase() as import('./tracks.ts').TextLane | undefined,
       show: true,
     }
+  const inspect = line.match(
+    /^(구간)?(?:(\d{2}(?:\.\d{1,3})?)fps)?(?:MP4)?출력(\d{1,9})(?:번|번째)?프레임확인$/i,
+  )
+  if (inspect) {
+    const fps = Number(inspect[2] ?? 30)
+    if (!isOutputRate(fps) || Number(inspect[3]) < 1) return
+    return {
+      type: 'prepare_export',
+      format: 'mp4',
+      size: 1080,
+      useRange: !!inspect[1],
+      fps,
+      inspectFrame: Number(inspect[3]),
+    }
+  }
   const movie = line.match(
     /^(구간)?(?:(언어|자막트랙)별)?(?:(\d{2}(?:\.\d{1,3})?)(?:fps|프레임))?(?:(\d{1,3}(?:\.\d)?)Mbps)?(?:MP4)?(?:일괄)?내보내기(?:준비)?$/i,
   )
@@ -269,6 +284,7 @@ export function describeView(c: Transport, p: Project, head: number): string {
         (c.format ?? 'mp4').toUpperCase(),
         c.format === 'wav' ? '오디오' : c.size + 'p',
         ...(c.fps ? [c.fps + ' fps'] : []),
+        ...(c.inspectFrame ? [c.inspectFrame + '번째 프레임 확인'] : []),
         ...(c.bitrateMbps ? [c.bitrateMbps + ' Mbps'] : []),
         c.useRange ? '선택 구간' : '전체',
         ...(c.editions

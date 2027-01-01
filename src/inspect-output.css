@@ -1,0 +1,146 @@
+.check-picture {
+  padding-top: 10px;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.check-heading {
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  padding: 0 10px;
+  height: 33px;
+  background: #292e36;
+  color: #e1e5ef;
+  font-size: 12px;
+}
+.check-heading svg:first-child {
+  color: var(--mint);
+}
+.check-heading svg:last-child {
+  margin-left: auto;
+}
+.check-heading[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+.check-heading:hover {
+  background: #343a46;
+}
+.check-canvas {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 5px;
+  background: #08090c;
+  margin: 8px 0 7px;
+}
+.check-canvas canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: min(32dvh, 265px);
+  object-fit: contain;
+}
+.check-canvas span {
+  position: absolute;
+  font-size: 12px;
+  line-height: 1.6;
+  max-width: 93%;
+  padding: 4px 9px;
+  border-radius: 6px;
+  background: #111317df;
+}
+.check-canvas canvas:not([data-output]) {
+  opacity: 0.35;
+}
+.check-canvas span[role='alert'] {
+  color: #ffc1b3;
+}
+.check-time,
+.check-step,
+.check-picture label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 11px;
+  color: #aab6c5;
+}
+.check-time {
+  flex-wrap: wrap;
+}
+.check-time b {
+  color: #e0e7f2;
+  font-weight: 500;
+}
+.check-picture input[type='range'] {
+  display: block;
+  width: 100%;
+  margin: 4px 0;
+}
+.check-step .icon {
+  flex: none;
+  width: 26px;
+  height: 26px;
+}
+.check-step input {
+  color: var(--mint);
+  width: 78px;
+  max-width: 32%;
+  min-width: 0;
+  flex: 1;
+  text-align: center;
+  padding: 4px 0;
+  font-size: 12px;
+}
+.check-step span {
+  white-space: nowrap;
+  min-width: 0;
+}
+.check-picture label {
+  margin-top: 7px;
+}
+.check-picture select {
+  margin: 0;
+}
+.check-picture small {
+  font-size: 11px;
+  color: #a9b4c3;
+  line-height: 1.45;
+  display: block;
+  margin-top: 6px;
+}
+@media (min-width: 720px) {
+  dialog:has(.check-canvas) {
+    width: min(840px, 95vw);
+  }
+  .export-body:has(.check-canvas) {
+    display: grid;
+    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.15fr);
+    align-items: start;
+    column-gap: 22px;
+  }
+  .export-body:has(.check-canvas) .output-name {
+    grid-column: 1/-1;
+  }
+  .export-body:has(.check-canvas) .export-options {
+    margin-top: 0;
+  }
+  .export-body:has(.check-canvas) .check-picture {
+    padding-top: 0;
+    order: -2;
+  }
+}
+@media (max-width: 400px) {
+  .check-step {
+    gap: 1px;
+  }
+  .check-step .icon {
+    width: 23px;
+  }
+  .check-step span {
+    font-size: 10px;
+  }
+}

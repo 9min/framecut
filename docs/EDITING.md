@@ -937,6 +937,16 @@
 
 [Kdenlive의 렌더 대기열](https://docs.kdenlive.org/en/exporting/render.html)과 [Adobe Media Encoder의 작업 순서와 출력](https://helpx.adobe.com/bg/media-encoder/desktop/encoding-and-exporting/encode-export-video-audio.html)을 참고했습니다.
 
+### 출력할 화면을 한 장씩 확인하기
+
+**내보내기 → MP4 영상**에서 출력할 구간, 해상도와 프레임 속도를 정하고 **출력 프레임 확인**을 펼칩니다. [Kdenlive의 프로젝트 모니터](https://docs.kdenlive.org/en/user_interface/monitors/project_monitor.html)와 [Premiere 내보내기 설정](https://helpx.adobe.com/premiere/desktop/render-and-export/export-files/overview-of-export-settings.html)을 참고했습니다.
+
+- 가운데 숫자에 **1**을 입력하면 첫 화면입니다. 양쪽 화살표로 한 장씩 살펴보고 맨 바깥 버튼으로 처음과 끝을 확인합니다. 선택 구간만 출력할 때는 구간의 시작이 1번입니다. 탐색 막대에서 방향키로 이동할 수도 있습니다.
+- **출력**은 파일 시작부터의 시간입니다. **편집**은 30fps 타임라인의 위치입니다. 예를 들어 60fps로 출력할 때 첫 화면 다음에는 편집 위치에 **+0.5f**가 붙습니다. 속도를 바꿔도 편집 타임라인의 재생 헤드는 움직이지 않습니다.
+- **언어별 일괄 출력**에서는 확인할 자막을 바꿀 수 있습니다. 자막 없는 버전을 고르면 현재 시퀀스의 자막만 빠지고 중첩 안의 제목은 유지됩니다.
+- 원본과 선택한 해상도로 합성하고 확인용 화면은 축소해서 표시합니다. 프록시나 미리보기 색상 우회는 적용되지 않습니다. 압축 손상과 최종 음질은 저장한 파일을 확인하세요.
+- 빠른 명령으로 `구간 23.976fps MP4 출력 19번째 프레임 확인`을 요청할 수 있습니다. 확인 중에는 파일을 저장하지 않습니다.
+
 ### MP4 출력 프레임 속도
 
 **내보내기 → MP4 영상 → 프레임 속도**에서 납품 규격을 선택합니다. **언어별 일괄 출력**에도 같은 속도를 적용합니다. 기본값은 30fps입니다.

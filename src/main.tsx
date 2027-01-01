@@ -47,6 +47,7 @@ import { PlaybackHealth, playbackReport } from './playback-health.tsx'
 import { LocateFixed } from 'lucide-react'
 import { matchSource, sourceUses, type Match } from './match.ts'
 import { isAudio, isVideo, layout, followers, captionTarget, textRows } from './tracks.ts'
+import { outputTiming } from './output-rates.ts'
 import { checkEditions, editions } from './delivery-settings.ts'
 import { Meter } from './meter.tsx'
 
@@ -1160,6 +1161,15 @@ function App({ s }: { s: Session }) {
         return { awaitingSelection: true }
       case 'prepare_export':
         if (!total || (control.useRange && !region)) throw Error('내보내기 구간을 먼저 설정하세요.')
+        if (control.inspectFrame !== undefined) {
+          if (control.format && control.format !== 'mp4')
+            throw Error('출력 프레임 확인은 MP4에서 사용하세요.')
+          const count = outputTiming(
+            control.fps ?? 30,
+            control.useRange ? region!.b - region!.a : total,
+          ).count
+          if (control.inspectFrame > count) throw Error('출력 프레임 번호는 1부터 ' + count + '까지입니다.')
+        }
         if (control.bitrateMbps !== undefined && control.format && control.format !== 'mp4')
           throw Error('비트레이트는 MP4에서만 설정하세요.')
         if (control.fps !== undefined && control.format && control.format !== 'mp4')

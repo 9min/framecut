@@ -66,6 +66,7 @@ const jobs = group.length
       'paired-rate',
       'stretch-edge',
       'rate-export',
+      'inspect-output',
       'bitrate',
       'pitch',
       'audio-plan',
