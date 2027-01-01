@@ -320,7 +320,7 @@
 
 지금 연 상위 시퀀스 자체가 여러 곳에서 공유된다면 그 안의 변경도 함께 반영됩니다. 그중 한 곳만 바꾸려면 메인 타임라인에서 이 기능을 사용하세요. [Premiere의 중첩 편집 동작](https://helpx.adobe.com/premiere/desktop/edit-projects/edit-nested-sequences/about-nested-sequences.html)과 [Kdenlive의 시퀀스](https://docs.kdenlive.org/en/cutting_and_assembling/sequence.html)를 참고했습니다.
 
-최대 8단계까지 중첩할 수 있습니다. 배속과 클립 사이 전환은 내부 클립에서 조절하세요. 시퀀스가 스스로를 포함하는 편집, 전환을 반으로 가르는 선택, 믹서 솔로 중의 중첩은 차단합니다. OTIO·EDL 컷 목록을 저장할 때는 원본 컷이 놓인 시퀀스를 여세요. [Premiere의 중첩 시퀀스](https://helpx.adobe.com/ca/premiere/desktop/edit-projects/edit-nested-sequences/nest-a-sequence-in-another-sequence.html)와 [Kdenlive의 시퀀스 메뉴](https://docs.kdenlive.org/en/user_interface/menu/sequence_menu.html)를 참고했습니다.
+최대 8단계까지 중첩할 수 있습니다. 배속과 클립 사이 전환은 내부 클립에서 조절하세요. 시퀀스가 스스로를 포함하는 편집, 전환을 반으로 가르는 선택, 믹서 솔로 중의 중첩은 차단합니다. OTIO로는 중첩을 유지한 채 컷 목록을 전달할 수 있습니다. EDL로 전달하려면 V1의 시퀀스를 펼치거나 원본 컷이 놓인 시퀀스를 여세요. [Premiere의 중첩 시퀀스](https://helpx.adobe.com/ca/premiere/desktop/edit-projects/edit-nested-sequences/nest-a-sequence-in-another-sequence.html)와 [Kdenlive의 시퀀스 메뉴](https://docs.kdenlive.org/en/user_interface/menu/sequence_menu.html)를 참고했습니다.
 
 #### 시퀀스를 개별 컷으로 펼치기
 
@@ -537,5 +537,13 @@
 ### 컷 목록 전달하기
 
 **프로젝트 → 다른 편집기와 교환**에서 OTIO 또는 EDL을 엽니다. 현재 프로젝트에 원본을 먼저 가져오세요. 파일명으로 연결하고 목록 안의 외부 주소에는 접속하지 않습니다. 같은 이름의 원본이 여러 개라면 구별되는 이름을 지정해 다시 가져옵니다. 시퀀스는 30fps의 단순 컷에 한정됩니다. 속도나 정지 화면이 적용된 구간은 먼저 영상으로 출력해 원본으로 사용하세요. 전환·자막·모션·믹스·색 보정은 컷 목록에 유지되지 않으므로 원본 포함 백업을 함께 보관하세요.
+
+#### 중첩을 유지해 컷 목록 전달하기
+
+**OTIO 컷 목록 저장**을 누르면 지금 열려 있는 시퀀스가 최상위가 됩니다. 다른 시퀀스를 포함하는 컷은 [OpenTimelineIO의 중첩 스택](https://opentimelineio.readthedocs.io/en/latest/tutorials/otio-timeline-structure.html)으로 기록합니다. 내부의 단순 영상·오디오 컷, 소스 시작점, 빈 구간과 마커가 들어가며 배치마다 자른 길이를 유지합니다. 중첩은 8단계, 반복 배치까지 펼친 컷은 10,000개, 파일은 16MiB까지 지원합니다.
+
+다시 열 때 같은 공유 표시와 같은 내부 컷을 가진 배치는 한 시퀀스를 함께 사용합니다. 원본에서 잘라 낸 길이와 시작점이 다른 경우에도 공유됩니다. 한 배치의 내부 컷이나 마커가 달라진 경우, 또는 외부 편집기가 공유 표시를 지운 경우에는 별도 시퀀스로 불러옵니다. 다른 프로그램에서 가져온 파일은 영상 트랙의 중첩 스택과 그 안의 30fps 단순 트랙을 지원합니다. 트랙 자체를 자르거나 효과가 들어간 구성은 지원하지 않습니다.
+
+중첩 구조와 내부 소리의 처리는 프로그램마다 다를 수 있습니다. 받는 편집기에서 시퀀스 길이, 연결 소리와 마커를 확인하세요. 조정 레이어, 자막, LUT, 모션, 전환과 음량 자동화까지 유지하려면 원본 포함 백업도 보내세요.
 
 [OpenTimelineIO 직렬화 형식](https://opentimelineio.readthedocs.io/en/v0.18.0/tutorials/otio-serialized-schema.html)과 [Premiere EDL 내보내기](https://helpx.adobe.com/premiere/desktop/render-and-export/export-files/export-a-project-as-an-edl-file.html)를 참고했습니다. OTIO SDK로 결과 파일을 읽는 검사를 수행했습니다. Premiere에서의 왕복 호환은 별도 검수가 필요합니다.

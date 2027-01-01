@@ -44,14 +44,21 @@ export function Exchange({
         <p>
           30fps 기준으로 컷 위치와 원본 구간을 저장합니다. 받는 편집기에서 같은 이름의 원본 파일을 연결하세요.
         </p>
-        {p.clips.some((c) => c.adjustment) && (
+        {(p.clips.some((c) => c.adjustment) ||
+          p.sequences?.some((s) => s.clips.some((c) => c.adjustment))) && (
           <p className="warning">조정 레이어는 컷 목록에서 제외됩니다.</p>
         )}
         <button className="secondary wide" onClick={() => save('otio')}>
           <FileOutput size={16} />
           OTIO 컷 목록 저장
         </button>
-        <small>영상 8트랙 · 오디오 8트랙 · 연결 오디오 · 마커</small>
+        <small>영상·오디오 각 8트랙 · 연결 오디오 · 마커 · 중첩 시퀀스</small>
+        {p.clips.some((c) => c.sequence) && (
+          <p>
+            OTIO는 중첩된 컷과 원본 구간을 유지합니다. 다른 편집기에서 중첩과 내부 소리를 확인하세요. EDL로
+            전달하려면 먼저 V1의 시퀀스를 펼치세요.
+          </p>
+        )}
         <button className="secondary wide" onClick={() => save('edl')}>
           <FileOutput size={16} />
           EDL 컷 목록 저장

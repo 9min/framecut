@@ -35,4 +35,26 @@ if multi.exists():
         expected = 'B.mp4' if track.name.startswith('V2') else 'A.mp4'
         assert clips[0].media_reference.target_url == expected
     results['stack'] = dict(frames=300, video=video, audio=audio, order=list(tracks['order']))
+nested = folder/'nested.otio'
+if nested.exists():
+    timeline=otio.adapters.read_from_file(str(nested),adapter_name='otio_json')
+    assert timeline.duration().to_frames(30)==240
+    track=timeline.video_tracks()[0]
+    assert len(track)==3
+    assert isinstance(track[1],otio.schema.Gap)
+    assert track[1].duration().to_frames(30)==30
+    placements=[]
+    for i in (0,2):
+        outer=track[i]
+        assert isinstance(outer,otio.schema.Stack)
+        inner=outer[0][0]
+        assert isinstance(inner,otio.schema.Stack)
+        assert inner.available_range().duration.to_frames(30)==120
+        assert [t.kind for t in inner]==['Video','Audio']
+        for t in inner:
+            assert [c.media_reference.target_url for c in t.find_clips()]==['A.mp4','B.mp4']
+        placements.append([outer.range_in_parent().start_time.to_frames(30),outer.source_range.start_time.to_frames(30),outer.duration().to_frames(30)])
+    assert placements==[[0,0,120],[150,30,90]],placements
+    assert track[0].metadata['Framecut']['ref']==track[2].metadata['Framecut']['ref']
+    results['nested']=dict(placements=placements,depth=2,frames=240)
 print(json.dumps(dict(version=otio.__version__,results=results),indent=2))

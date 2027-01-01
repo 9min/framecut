@@ -21,6 +21,7 @@ const total = (key) => results.reduce((s, r) => s + r[key], 0)
 const pairs = proxy.before.samples.map((ms, i) => [ms, proxy.after.samples[i]])
 const max = Math.ceil(Math.max(...pairs.flat()) / 50) * 50
 const labels = {
+  'nested-otio': 'OTIO 중첩 스택과 공유 배치의 원본·음향 비교',
   'track-mask': '양방향 영역 추적 · 경로 보정과 120프레임 원본·MCP 대조',
   mosaic: '부분 모자이크 · 조정 레이어 안팎 120장 검증',
   'render-playback': '렌더링 도중 재생 우선 처리 · MP4 1,200장 보존',
