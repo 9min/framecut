@@ -78,6 +78,7 @@ export const agentInput = z.strictObject({
             from: scalar,
             to: scalar,
             reverse: z.boolean(),
+            preservePitch: z.boolean().optional(),
           })
           .optional(),
         asset: z.string(),

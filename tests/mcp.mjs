@@ -65,6 +65,12 @@ try {
   assert.equal(peak.operations[0].patch.gain, peak.peak.next)
   assert.ok(Math.abs(peak.peak.db - peak.peak.gain + peak.peak.next + 6) < 0.002)
   assert.equal((await invoke('editor_context')).revision, revision)
+  const pitch = await invoke('edit_preview', {
+    ...scope,
+    operations: [{ type: 'speed', id: ctx.clips[0].id, from: 125, preservePitch: true }],
+  })
+  assert.match(pitch.changes[0], /음높이 유지/)
+  assert.equal(pitch.framesAfter, 540)
   const linked = await invoke('edit_preview', {
     ...scope,
     operations: [

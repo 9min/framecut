@@ -4,13 +4,22 @@ import { pose, type Point } from './motion.ts'
 import type { Clip, Project, Range } from './model.ts'
 
 // The virtual clock stays anchored to the original edit when a clip is split or trimmed.
-export type Clock = { lo: number; hi: number; duration: number; from: number; to: number; reverse: boolean }
+export type Clock = {
+  lo: number
+  hi: number
+  duration: number
+  from: number
+  to: number
+  reverse: boolean
+  preservePitch?: boolean
+}
 export type SpeedEdit = {
   type: 'speed'
   id: string
   from: number
   to?: number
   reverse?: boolean
+  preservePitch?: boolean
   ripple?: boolean
 }
 export type HoldEdit = { type: 'hold'; id: string; frame: number; frames: number }
@@ -46,6 +55,7 @@ export function checkClock(c: Clip, frames: number) {
     r.hi > frames ||
     r.lo >= frames ||
     typeof r.reverse !== 'boolean' ||
+    (r.preservePitch !== undefined && (r.from === 0 || typeof r.preservePitch !== 'boolean')) ||
     (r.from === 0
       ? r.to !== 0 || r.hi !== r.lo || r.reverse || isAudioTrack(c.lane)
       : !valid(r.from) ||
@@ -60,13 +70,22 @@ export function retimed(c: Clip, a: SpeedEdit): Clip {
   if (c.clock?.from === 0) throw Error('정지 프레임에는 속도를 지정할 수 없습니다.')
   const { from, to = from, reverse = false } = a
   if (!valid(from) || !valid(to)) throw Error('재생 속도를 25~400%로 지정하세요.')
+  // A pitch-only edit on a trimmed ramp must keep the original clock and phase.
+  if (c.clock && c.clock.from === from && c.clock.to === to && c.clock.reverse === reverse) {
+    if (a.preservePitch === undefined) return c
+    const clock = { ...c.clock }
+    if (a.preservePitch) clock.preservePitch = true
+    else delete clock.preservePitch
+    return { ...c, clock }
+  }
   const left = sourceTime(c, c.offset),
     right = sourceTime(c, c.offset + c.len)
   const lo = Math.min(left, right),
     hi = Math.max(left, right)
   const len = Math.max(1, Math.round(((hi - lo) * 200) / (from + to)))
   const regular = !reverse && from === 100 && to === 100 && Number.isInteger(lo) && Number.isInteger(hi)
-  const clock = regular ? undefined : { lo, hi, duration: len, from, to, reverse }
+  const clock: Clock | undefined = regular ? undefined : { lo, hi, duration: len, from, to, reverse }
+  if (clock && (a.preservePitch ?? c.clock?.preservePitch)) clock.preservePitch = true
   const offset = regular ? lo : 0
   const shift = (pos: number) => offset + Math.round(((pos - c.offset) * len) / c.len)
   function fade(f?: Range) {

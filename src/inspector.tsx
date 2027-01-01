@@ -176,7 +176,13 @@ export function Inspector({
           {!isAudio && !isText && <GradeUI key={c.id} c={c} p={p} dispatch={dispatch} />}
           {!isAudio && !isText && <TransitionUI c={c} p={p} dispatch={dispatch} seek={seek} />}
           {(src?.kind === 'video' || src?.kind === 'audio') && (
-            <SpeedUI key={c.id + ':' + String(c.clock?.from === 0)} c={c} head={head} dispatch={dispatch} />
+            <SpeedUI
+              sound={src.hasSound}
+              key={c.id + ':' + String(c.clock?.from === 0)}
+              c={c}
+              head={head}
+              dispatch={dispatch}
+            />
           )}
           {isText && (
             <section>

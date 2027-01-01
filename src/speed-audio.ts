@@ -1,9 +1,11 @@
 import type { AudioSampleSink } from 'mediabunny'
 import { SR, SPF, type Clip } from './model.ts'
+import { stretchRange, stretch } from './stretch.ts'
 import { sourceTime } from './retime.ts'
 import { fadeLevel } from './fades.ts'
 
-// One short, ascending read per output block, including reverse. The normal 1x path stays streaming.
+export type PitchBuffer = { start: number; samples: Float32Array }
+// A single ascending PCM read works for reverse playback too.
 export async function timedAudio(
   c: Clip,
   sink: AudioSampleSink,
@@ -12,16 +14,56 @@ export async function timedAudio(
   end: number,
   out: Float32Array,
   gain: [number, number],
+  cache: Map<string, PitchBuffer>,
 ) {
   const first = Math.max(from, c.start),
     last = Math.min(end, c.start + c.len)
   const a = c.offset + first - c.start,
     b = a + last - first
+  const withGain = c.volume || c.fadeIn || c.fadeOut
+  if (c.clock!.preservePitch && (c.clock!.from !== 100 || c.clock!.to !== 100)) {
+    for (let pos = a * SPF; pos < b * SPF;) {
+      const start = Math.floor(pos / SR) * SR
+      let entry = cache.get(c.id)
+      if (entry?.start !== start) {
+        const range = stretchRange(c, start)
+        const data = await readPcm(sink, origin, range.begin, range.end - range.begin)
+        entry = { start, samples: stretch(range, data) }
+        cache.set(c.id, entry)
+      }
+      const pcm = entry.samples
+      const end = Math.min(b * SPF, start + pcm.length / 2)
+      for (; pos < end; pos++) {
+        const index = ((first - from) * SPF + pos - a * SPF) * 2
+        const level = withGain ? fadeLevel(c, pos / SPF) : 1
+        out[index] += pcm[(pos - start) * 2] * gain[0] * level
+        out[index + 1] += pcm[(pos - start) * 2 + 1] * gain[1] * level
+      }
+    }
+    return
+  }
   const lo = Math.min(sourceTime(c, a), sourceTime(c, b)),
     hi = Math.max(sourceTime(c, a), sourceTime(c, b))
   const begin = Math.floor(lo * SPF),
     length = Math.ceil(hi * SPF) - begin + 3
-  const pcm = new Float32Array(length * 2)
+  const pcm = await readPcm(sink, origin, begin, length)
+  const reverse = c.clock!.reverse
+  for (let i = 0; i < (last - first) * SPF; i++) {
+    const t = a + i / SPF
+    const x = Math.max(0, sourceTime(c, t) * SPF - begin - (reverse ? 1 : 0)),
+      j = Math.floor(x)
+    const level = withGain ? fadeLevel(c, t) : 1
+    for (let ch = 0; ch < 2; ch++) {
+      const v = pcm[j * 2 + ch]
+      out[((first - from) * SPF + i) * 2 + ch] +=
+        gain[ch] * level * (v + (pcm[(j + 1) * 2 + ch] - v) * (x - j))
+    }
+  }
+}
+
+async function readPcm(sink: AudioSampleSink, origin: number, begin: number, length: number) {
+  const pcm = new Float32Array(Math.max(0, length) * 2)
+  if (length <= 0) return pcm
   for await (const s of sink.samples(
     Math.max(0, origin + begin / SR - 0.05),
     origin + (begin + length) / SR,
@@ -42,16 +84,5 @@ export async function timedAudio(
       s.close()
     }
   }
-  const reverse = c.clock!.reverse
-  for (let i = 0; i < (last - first) * SPF; i++) {
-    const t = a + i / SPF
-    const x = Math.max(0, sourceTime(c, t) * SPF - begin - (reverse ? 1 : 0)),
-      j = Math.floor(x)
-    const level = c.volume || c.fadeIn || c.fadeOut ? fadeLevel(c, t) : 1
-    for (let ch = 0; ch < 2; ch++) {
-      const v = pcm[j * 2 + ch]
-      out[((first - from) * SPF + i) * 2 + ch] +=
-        gain[ch] * level * (v + (pcm[(j + 1) * 2 + ch] - v) * (x - j))
-    }
-  }
+  return pcm
 }

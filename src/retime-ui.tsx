@@ -5,10 +5,12 @@ import { at, tc, type Clip } from './model.ts'
 import { sourceTime, rateLabel, type SpeedEdit, type HoldEdit } from './retime.ts'
 import { NumberBox } from './ui.tsx'
 export function SpeedUI({
+  sound,
   c,
   head,
   dispatch,
 }: {
+  sound: boolean
   c: Clip
   head: number
   dispatch: (a: SpeedEdit | HoldEdit) => void
@@ -17,6 +19,7 @@ export function SpeedUI({
     [to, setTo] = useState(c.clock?.to ?? 100)
   const [ramp, setRamp] = useState(from !== to),
     [reverse, setReverse] = useState(!!c.clock?.reverse)
+  const [pitch, setPitch] = useState(!!c.clock?.preservePitch)
   const [ripple, setRipple] = useState(true),
     [hold, setHold] = useState(2)
   useLayoutEffect(() => {
@@ -26,8 +29,10 @@ export function SpeedUI({
     setTo(last)
     setRamp(first !== last)
     setReverse(!!c.clock?.reverse)
+    setPitch(!!c.clock?.preservePitch)
   }, [c.clock])
   const width = Math.abs(sourceTime(c, c.offset + c.len) - sourceTime(c, c.offset))
+  const unchanged = c.clock?.from === from && c.clock.to === (ramp ? to : from) && c.clock.reverse === reverse
   if (c.clock?.from === 0)
     return (
       <section className="retime">
@@ -82,7 +87,9 @@ export function SpeedUI({
                   change={(n) => setTo(Math.round(n))}
                 />
               )}
-              <time>{tc(Math.max(1, Math.round((width * 200) / (from + (ramp ? to : from)))))}</time>
+              <time>
+                {tc(unchanged ? c.len : Math.max(1, Math.round((width * 200) / (from + (ramp ? to : from)))))}
+              </time>
             </div>
             <div className="rate-switch">
               <label>
@@ -101,6 +108,12 @@ export function SpeedUI({
                 역재생
               </label>
             </div>
+            {sound && (
+              <label>
+                <input type="checkbox" checked={pitch} onChange={(e) => setPitch(e.target.checked)} />
+                음높이 유지
+              </label>
+            )}
             <label>
               <input type="checkbox" checked={ripple} onChange={() => setRipple(!ripple)} />
               같은 트랙의 다음 클립 함께 이동
@@ -108,12 +121,26 @@ export function SpeedUI({
             <button
               className="secondary wide"
               onClick={() =>
-                dispatch({ type: 'speed', id: c.id, from, to: ramp ? to : from, reverse, ripple })
+                dispatch({
+                  type: 'speed',
+                  id: c.id,
+                  from,
+                  to: ramp ? to : from,
+                  reverse,
+                  ripple,
+                  preservePitch: pitch,
+                })
               }
             >
               속도 적용
             </button>
-            <small>속도에 따라 음높이도 바뀝니다.</small>
+            {sound && (
+              <small>
+                {pitch
+                  ? '대사에 권장합니다. 큰 속도 차이에서는 울림이 생길 수 있습니다.'
+                  : '속도에 따라 음높이도 바뀝니다.'}
+              </small>
+            )}
           </>
         ) : (
           <small>속도는 A/B 교체 전 원본에서 설정하세요.</small>

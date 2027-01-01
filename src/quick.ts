@@ -87,7 +87,9 @@ export function parseCommands(
     )
     const vertical = s.match(/^(?:선택(?:한)?(?: 클립)?\s*)?(위|아래)\s*트랙(?:으)?로\s*이동$/)
     const move = s.match(/^선택(?:한)?(?: 클립)?\s*([+-]?\d+)\s*(초|프레임)\s*이동$/)
-    const speed = s.match(/^속도\s*(\d+)\s*%?(?:\s*(?:에서|→|~)\s*(\d+)\s*%?)?(?:\s*(역재생))?$/)
+    const speed = s.match(
+      /^속도\s*(\d+)\s*%?(?:\s*(?:에서|→|~)\s*(\d+)\s*%?)?(?:\s*(역재생))?(?:\s*(?:음높이|음정)\s*(유지|해제))?$/,
+    )
     const hold = s.match(/^(?:정지\s*(?:화면|프레임)|프레임 고정)\s*([\d.]+)\s*초$/)
     const transition = s.match(
       /^(?:크로스\s*)?(디졸브|검정 딥|흰색 딥|와이프)(?:\s*([\d.]+)\s*(초|프레임))?$/,
@@ -211,6 +213,7 @@ export function parseCommands(
             from: speed ? +speed[1] : (selected.clock?.from ?? 100),
             to: speed ? (speed[2] ? +speed[2] : undefined) : selected.clock?.to,
             reverse: speed ? !!speed[3] : s === '역재생',
+            preservePitch: speed?.[4] ? speed[4] === '유지' : undefined,
           }
     } else if (s === '앞 리플 트림' || s === '뒤 리플 트림')
       op = rippleTrim(q, selected, head, s.startsWith('앞') ? 'left' : 'right')

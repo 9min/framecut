@@ -33,6 +33,7 @@ const jobs = group.length
       'source',
       'match',
       'retime',
+      'pitch',
       'transition',
       'analysis',
       'mixer',

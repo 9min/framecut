@@ -4,7 +4,7 @@ import { titlePaint } from './titles.ts'
 import { activeBus, channelGains } from './mixer.ts'
 import { seams, type Seam } from './transitions.ts'
 import { pictureTime } from './retime.ts'
-import { timedAudio } from './speed-audio.ts'
+import { timedAudio, type PitchBuffer } from './speed-audio.ts'
 import { ImageCache, inspectStill, type Drawable } from './stills.ts'
 import { fadeLevel } from './fades.ts'
 import { pose } from './motion.ts'
@@ -394,6 +394,7 @@ export const audible = (p: Project) =>
 export async function* mix(p: Project, bank: Bank, from: number, end = duration(p)) {
   const readers = new Map<string, Reader>()
   const clips = audible(p)
+  const cache = new Map<string, PitchBuffer>()
   try {
     for (let f = from; f < end; f += 6) {
       const next = Math.min(end, f + 6),
@@ -403,7 +404,8 @@ export async function* mix(p: Project, bank: Bank, from: number, end = duration(
         if (c.start >= next || stop(c) <= f) continue
         if (c.clock) {
           const src = await bank.get(p.assets.find((a) => a.id === c.asset)!)
-          await timedAudio(c, src.audio!, src.origin, f, next, samples, channelGains(p, c))
+          await timedAudio(c, src.audio!, src.origin, f, next, samples, channelGains(p, c), cache)
+          if (stop(c) <= next) cache.delete(c.id)
           continue
         }
         let r = readers.get(c.id)

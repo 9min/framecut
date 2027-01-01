@@ -79,7 +79,23 @@ await project(
     assert.notEqual(before, after)
     await click('실행 취소')
     assert.equal(await duration(), before)
-    return { lines, before, after, undo: true, denied: denied.status }
+    await click('클립 voice.mp4')
+    if (!(await page.getByLabel('편집 지시').isVisible())) await click('편집 명령')
+    await page.getByLabel('편집 지시').fill('속도 125% 음높이 유지')
+    await click('변경 미리보기')
+    await page
+      .getByText(/125% · 음높이 유지/)
+      .first()
+      .waitFor()
+    await click('한 번에 적용')
+    await click('명령 닫기')
+    await click('텍스트')
+    await click('음성으로 편집 · 자동 자막')
+    await click('이 기기에서 음성 인식')
+    await first.waitFor({ timeout: 35000 })
+    const stretched = await page.locator('.speech-lines textarea').evaluateAll((a) => a.map((x) => x.value))
+    assert.ok(/바다|장면|하늘/.test(stretched.join(' ')), JSON.stringify(stretched))
+    return { lines, before, after, undo: true, denied: denied.status, stretched }
   },
   [file],
 )
