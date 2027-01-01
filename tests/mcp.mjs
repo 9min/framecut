@@ -434,6 +434,14 @@ try {
     { type: 'prepare_export', format: 'wav', size: 1080, useRange: false, fps: 60 },
   ])
     await invoke('editor_transport', { projectId, revision: again.revision, control }, true)
+  const film = await invoke('editor_transport', {
+    projectId,
+    revision: again.revision,
+    control: { type: 'prepare_export', format: 'mp4', size: 720, useRange: false, fps: 23.976 },
+  })
+  assert.equal(film.awaitingSave, true)
+  assert.equal(await page.getByLabel('출력 프레임 속도').inputValue(), '23.976')
+  await dismiss()
   const bundle = await invoke('editor_transport', {
     projectId,
     revision: again.revision,

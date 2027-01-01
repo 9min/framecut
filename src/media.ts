@@ -4,7 +4,7 @@ import { titlePaint } from './titles.ts'
 import { childProject } from './sequences.ts'
 import { audioPlan } from './audio-plan.ts'
 import { seams, type Seam } from './transitions.ts'
-import { pictureTime } from './retime.ts'
+import { pictureTime, sampleMargin } from './retime.ts'
 import { timedAudio, type PitchBuffer } from './speed-audio.ts'
 export { inspect } from './inspect.ts'
 import { ImageCache, type Drawable } from './stills.ts'
@@ -12,6 +12,7 @@ import { fadeLevel } from './fades.ts'
 import { pose } from './motion.ts'
 import type { Input, AudioSampleSink, VideoSampleSink, AudioSample, VideoSample } from 'mediabunny'
 import { at, clamp, duration, FPS, SR, SPF, stop, type Asset, type Clip, type Project } from './model.ts'
+import { editTicks, strideTicks } from './output-rates.ts'
 export type Sources = Record<string, Blob>
 type Source = { input: Input; video?: VideoSampleSink; audio?: AudioSampleSink; origin: number }
 export class Bank {
@@ -174,11 +175,18 @@ function paint(ctx: Context, c: Clip, bank: Bank, p: Project, sample?: Drawable 
   ctx.restore()
 }
 function* stamps(c: Clip, first: number, end: number, origin: number, step: number, limit?: number) {
-  for (let f = first; f < Math.min(stop(c), end); f += step) {
+  const stride = strideTicks(step),
+    until = Math.round(Math.min(stop(c), end) * editTicks)
+  for (let t = Math.round(first * editTicks); t < until; t += stride) {
+    const f = t / editTicks
     let pos = c.offset + f - c.start
     if (limit !== undefined && c.clock && !c.visual) pos = clamp(pos, 0, c.clock.duration - step)
     const source = pictureTime(c, pos, step)
-    yield origin + (limit === undefined ? source : clamp(source, 0, limit - step)) / FPS + 0.00001
+    yield (
+      origin +
+      (limit === undefined ? source : clamp(source, 0, limit - Math.min(step, 1))) / FPS +
+      sampleMargin
+    )
   }
 }
 type VS = AsyncGenerator<VideoSample | null, void, unknown>
@@ -193,7 +201,10 @@ async function* reverseFrames(
   limit?: number,
 ): VS {
   const batch = clamp(Math.floor(24_000_000 / (asset.width * asset.height)), 2, 16)
-  for (let start = first; start < Math.min(stop(c), end); start += batch * step) {
+  const stride = batch * strideTicks(step),
+    until = Math.round(Math.min(stop(c), end) * editTicks)
+  for (let t = Math.round(first * editTicks); t < until; t += stride) {
+    const start = t / editTicks
     const times = Array.from(
       stamps(c, start, Math.min(end, start + batch * step), origin, step, limit),
     ).reverse()
@@ -223,9 +234,8 @@ export async function* frames(
   first: number,
   end = duration(p),
   transparent = false,
-  // The edit clock stays at 30 fps. A 60p export also samples halfway
-  // between ticks, including inside nested timelines and transitions.
-  step: 1 | 0.5 = 1,
+  // Fractional positions follow the output cadence inside every sequence.
+  step = 1,
 ): AsyncGenerator<Frame> {
   type Child = { source: AsyncGenerator<Frame, void>; buffer?: OffscreenCanvas }
   const children = new Map<Clip, Child>()
@@ -247,7 +257,7 @@ export async function* frames(
     const item = await reader.source.next()
     if (item.done) throw Error('중첩 시퀀스의 프레임이 부족합니다.')
     l.nested = { reader, frame: item.value }
-    if (i + step === stop(c)) {
+    if (i + step >= stop(c) - 1e-8) {
       children.delete(c)
       await reader.source.return()
     }
@@ -292,7 +302,7 @@ export async function* frames(
   }
   function transition(ctx: Context, s: Seam, base: Layer, extra: Layer | undefined, f: number) {
     const { width: w, height: h } = ctx.canvas
-    const t = (f - s.start + step / 2) / (s.end - s.start)
+    const t = Math.min(1, (f - s.start + step / 2) / (s.end - s.start))
     if (!extra) {
       draw(ctx, base, f)
       ctx.save()
@@ -361,7 +371,7 @@ export async function* frames(
     }
     const value = (await read.next()).value
     if (!value) throw Error('프레임을 읽을 수 없습니다 · ' + asset.name + ' / ' + i)
-    if (i === stop(c) - step) {
+    if (i + step >= stop(c) - 1e-8) {
       readers.delete(c)
       try {
         await read.return()
@@ -373,7 +383,10 @@ export async function* frames(
     layer.sample = value
   }
   try {
-    for (let i = first; i < end; i += step) {
+    const stride = strideTicks(step),
+      until = Math.round(end * editTicks)
+    for (let tick = Math.round(first * editTicks); tick < until; tick += stride) {
+      const i = tick / editTicks
       const layers: (Layer & { seam?: Seam; extra?: Layer })[] = []
       const close = () =>
         layers.forEach((l) => {

@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useRef, type RefObject } from 'react'
+import { outputRates, outputTiming, editTicks, displayDuration, videoTicks } from './output-rates.ts'
 import { Download } from 'lucide-react'
 import { Modal } from './ui.tsx'
 import type { Receipt } from './delivery-review.tsx'
@@ -74,11 +75,14 @@ export function ExportDialog({
   const exportName =
     project.title +
     (span ? '_' + span.a + (format === 'png' ? '' : '-' + span.b) : '') +
-    (fps === 60 ? '_60fps' : '') +
+    (fps !== 30 ? '_' + fps + 'fps' : '') +
     (batch ? '_자막별' : '') +
     '.' +
     extension
   const exportFrames = b - a
+  const timing = outputTiming(fps, exportFrames)
+  const videoLength = timing.count * timing.ticks
+  const rounded = videoLength !== exportFrames * editTicks
   const estimate = videoSize(exportFrames, size, fps)
   const empty = batch && !selected.length
   function message(e: unknown) {
@@ -266,8 +270,11 @@ export function ExportDialog({
                 setToast('')
               }}
             >
-              <option value="30">30 fps · 기본</option>
-              <option value="60">60 fps</option>
+              {outputRates.map((n) => (
+                <option key={n} value={n}>
+                  {n} fps{n === 30 ? ' · 기본' : ''}
+                </option>
+              ))}
             </select>
           </label>
         )}
@@ -294,12 +301,10 @@ export function ExportDialog({
           </div>
         ) : (
           <div>
-            재생 시간
+            {rounded ? '영상 길이' : '재생 시간'}
             <span>
-              {tc(exportFrames).slice(0, 8) +
-                '.' +
-                String(Math.round(((exportFrames % 30) * 1000) / 30)).padStart(3, '0')}
-              {format === 'mp4' ? ' · ' + ((exportFrames * fps) / 30).toLocaleString('ko-KR') + '프레임' : ''}
+              {displayDuration(videoLength)}
+              {format === 'mp4' ? ' · ' + timing.count.toLocaleString('ko-KR') + '프레임' : ''}
             </span>
           </div>
         )}
@@ -330,10 +335,16 @@ export function ExportDialog({
           )
         )}
       </div>
-      {fps === 60 && (
+      {fps !== 30 && (
         <p className="frame-rate-note">
-          편집은 30 fps 기준입니다. 60 fps로 출력해도 원본의 프레임 속도가 낮으면 같은 화면이 반복될 수
-          있습니다.
+          {rounded
+            ? '편집 구간 ' +
+              displayDuration(exportFrames * editTicks) +
+              ' · 마지막 화면을 ' +
+              (((videoLength - exportFrames * editTicks) * 1000) / videoTicks).toFixed(1) +
+              'ms 더 표시합니다. '
+            : '편집은 30 fps 기준입니다. '}
+          원본과 출력 속도에 따라 화면을 건너뛰거나 반복할 수 있습니다.
         </p>
       )}
       {batch && (

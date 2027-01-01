@@ -1,3 +1,4 @@
+import { FPS } from './primitives.ts'
 import { scaleVolume } from './volume.ts'
 import { isAudio as isAudioTrack } from './tracks.ts'
 import { pose, type Point } from './motion.ts'
@@ -35,10 +36,17 @@ export function sourceTime(c: Clip, position: number) {
   const span = (r.hi - r.lo) * x
   return r.reverse ? r.hi - span : r.lo + span
 }
+// Resolve boundary ties at microsecond precision, below the smallest video tick.
+export const sampleMargin = 1e-6
 export function pictureTime(c: Clip, position: number, step = 1) {
   if (c.visual) return position + c.visual.delta
   const s = sourceTime(c, position)
-  return c.clock?.reverse ? Math.max(c.clock.lo, (Math.ceil(s / step - 1e-8) - 1) * step) : s
+  if (!c.clock?.reverse) return s
+  // At a reverse cut use the frame immediately before the mapped source
+  // boundary. A different export cadence must not quantize the source grid.
+  const before =
+    step === 1 || step === 0.5 ? (Math.ceil(s / step - 1e-8) - 1) * step : s - 2 * FPS * sampleMargin
+  return Math.max(c.clock.lo, before)
 }
 const valid = (n: number) => Number.isInteger(n) && n >= 25 && n <= 400
 export function checkClock(c: Clip, frames: number) {

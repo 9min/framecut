@@ -1,3 +1,4 @@
+import { outputTiming, videoTicks, editTicks, isOutputRate } from './output-rates.ts'
 import { videoBitrate, type FrameRate, type Edition } from './language-delivery.ts'
 import {
   Output,
@@ -46,7 +47,7 @@ self.onmessage = async ({
     }
 
     const fps = data.fps ?? 30
-    if (fps !== 30 && fps !== 60) throw Error('지원하지 않는 출력 프레임 속도입니다.')
+    if (!isOutputRate(fps)) throw Error('지원하지 않는 출력 프레임 속도입니다.')
     const span = { a, b }
     const variants = data.editions
     if (variants) {
@@ -99,12 +100,11 @@ async function mp4(
   meter?: LoudnessMeter,
 ) {
   const [width, height] = fitAspect(p.ratio, size)
-  const samplesPerTick = fps / FPS
-  const count = (b - a) * samplesPerTick,
-    plan = audioPlan(p, a, b),
+  const { rate, count, ticks, step } = outputTiming(fps, b - a)
+  const plan = audioPlan(p, a, b),
     hasAudio = plan.count > 0
   const bitrate = videoBitrate(size, fps)
-  if (!(await canEncodeVideo('avc', { width, height, bitrate, frameRate: fps })))
+  if (!(await canEncodeVideo('avc', { width, height, bitrate, frameRate: rate })))
     throw Error(
       '이 브라우저는 ' +
         width +
@@ -126,26 +126,31 @@ async function mp4(
   const canvas = new OffscreenCanvas(width, height)
   const ctx = canvas.getContext('2d', { alpha: false })!
   const video = new CanvasSource(canvas, { codec: 'avc', bitrate, keyFrameInterval: 2 })
-  out.addVideoTrack(video, { frameRate: fps })
+  out.addVideoTrack(video, { frameRate: rate })
   const audio = hasAudio ? new AudioSampleSource({ codec: 'aac', bitrate: 192000 }) : null
   if (audio) out.addAudioTrack(audio)
   await out.start()
   const sound = mix(p, bank, a, b, plan)
   try {
-    for await (const frame of frames(p, bank, a, b, false, fps === 60 ? 0.5 : 1)) {
-      const outputFrame = (frame.index - a) * samplesPerTick
+    let outputFrame = 0,
+      audioFrame = 0
+    const interval = Math.round(rate / 6)
+    for await (const frame of frames(p, bank, a, b, false, step)) {
       try {
         frame.draw(ctx)
       } finally {
         frame.close()
       }
-      await video.add(outputFrame / fps, 1 / fps)
-      if (audio && outputFrame % (6 * samplesPerTick) === 0) {
+      await video.add((outputFrame * ticks) / videoTicks, ticks / videoTicks)
+      outputFrame++
+      // A packet covers up to six edit frames. Feed it as soon as its
+      // start is inside the output interval, even for short trailing cuts.
+      if (audio && audioFrame < b - a && audioFrame * editTicks < outputFrame * ticks) {
         const chunk = (await sound.next()).value
         if (!chunk) throw Error('오디오 구간이 비어 있습니다.')
         meter?.push(chunk.samples)
         const sample = new AudioSample({
-          timestamp: outputFrame / fps,
+          timestamp: audioFrame / FPS,
           format: 'f32',
           data: chunk.samples,
           sampleRate: SR,
@@ -153,12 +158,15 @@ async function mp4(
         })
         try {
           await audio.add(sample)
+          audioFrame += (chunk.samples.length * FPS) / (2 * SR)
         } finally {
           sample.close()
         }
       }
-      if (outputFrame % (5 * samplesPerTick) === 0) progress((outputFrame + 1) / count)
+      if (outputFrame % interval === 0 || outputFrame === count) progress(outputFrame / count)
     }
+    if (outputFrame !== count || (audio && audioFrame !== b - a))
+      throw Error('출력 구간의 영상과 소리 길이를 확인하세요.')
   } finally {
     await sound.return()
   }

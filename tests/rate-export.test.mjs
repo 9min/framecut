@@ -1,3 +1,11 @@
+import {
+  outputRates,
+  outputTiming,
+  editTicks,
+  videoTicks,
+  displayDuration,
+  strideTicks,
+} from '../src/output-rates.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { blank, clip, edit } from '../src/model.ts'
@@ -19,7 +27,7 @@ test('MP4 frame rate stays explicit in chat, API, bitrate and ZIP limits', () =>
     editions: 'all',
   })
   assert.equal(transport.safeParse(action).success, true)
-  assert.equal(transport.safeParse({ ...action, fps: 50 }).success, false)
+  assert.equal(transport.safeParse({ ...action, fps: 48 }).success, false)
   assert.match(describeView(action, blank(), 1), /60 fps/)
   assert.equal(videoBitrate(1080), 12000000)
   assert.equal(videoBitrate(1080, 60), 18000000)
@@ -82,4 +90,67 @@ test('nested 60p dissolve samples both handles and closes every frame', async ()
   )
   assert.equal(opened, 12 + 8)
   assert.equal(closed, opened)
+})
+
+test('integer timestamps remain exact across 24-hour edits and fractional frame rates', () => {
+  const rates = [
+    [24000, 1001],
+    [24, 1],
+    [25, 1],
+    [30000, 1001],
+    [30, 1],
+    [50, 1],
+    [60000, 1001],
+    [60, 1],
+  ]
+  for (const [index, label] of outputRates.entries()) {
+    const [num, den] = rates[index]
+    const command = viewRequest('구간 ' + label + 'fps MP4 내보내기')
+    assert.equal(command.fps, label)
+    assert.ok(transport.safeParse(command).success)
+    for (const length of [1, 3, 19, 87, 299, 1001, 3600 * 30, 24 * 3600 * 30]) {
+      const { ticks, count, step, rate } = outputTiming(label, length)
+      assert.equal(ticks * num, den * videoTicks)
+      assert.equal(rate, num / den)
+      assert.equal(strideTicks(step), ticks)
+      assert.equal(count, Math.ceil((length * num) / (30 * den)))
+      assert.ok(count * ticks >= length * editTicks && (count - 1) * ticks < length * editTicks)
+    }
+  }
+  assert.equal(displayDuration(videoTicks * 86400), '24:00:00.000')
+  assert.equal(displayDuration(videoTicks * 59 + 119999), '00:01:00.000')
+  assert.throws(() => outputTiming(23.98, 60))
+  assert.throws(() => strideTicks(0))
+  assert.equal(viewRequest('48fps MP4 내보내기'), undefined)
+})
+test('odd-length nested timelines finish without a stray frame across large source offsets', async () => {
+  const p = blank()
+  const video = { id: 'v', kind: 'video', name: 'cut.mp4', width: 1280, height: 720, frames: 108300 }
+  p.assets = [video]
+  const cut = { ...clip(video, 0), offset: 108000, len: 300 }
+  p.clips = [cut]
+  const nested = edit(p, { type: 'nest', ids: [cut.id], name: 'Interviews' })
+  const bank = {
+    video: async () => ({
+      origin: 0,
+      video: {
+        async *samplesAtTimestamps(stamps) {
+          for (const t of stamps) {
+            assert.ok(t >= 3600 && t < 3610)
+            yield { close() {} }
+          }
+        },
+      },
+    }),
+  }
+  for (const label of outputRates) {
+    const { ticks, step, count } = outputTiming(label, 299)
+    let n = 0
+    for await (const frame of frames(nested, bank, 1, 300, false, step)) {
+      assert.equal(frame.index, (editTicks + n * ticks) / editTicks)
+      frame.close()
+      n++
+    }
+    assert.equal(n, count)
+  }
 })

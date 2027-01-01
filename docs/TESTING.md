@@ -76,6 +76,7 @@ node scripts/verify_release.mjs local
 | 트랙 추가·세로 이동·원본 포함 백업과 OTIO | `RUN=tracks npm run test:browser -- tracks track-move exchange` |
 | 타임라인과 원본 프레임 양방향 검사, 속도 램프와 MCP | `RUN=sources npm run test:browser -- source match retime mcp` |
 | 트랙별 구간 편집과 두 MP4의 프레임 번호, 독립 오디오 비교 | `RUN=zone npm run test:browser -- zone` |
+| MP4 프레임 속도 8종, 60fps 원본의 화면 번호, 역재생, AAC, 자막 ZIP | `RUN=rates npm run test:browser -- rate-export view-commands mcp` |
 | 멀티캠 재생 중 두 번째 프록시 완료, UHD 두 트랙 편집 중 영상·음향 동기 | `RUN=multi npm run test:browser -- proxy-multicam live-uhd` |
 | 구간 반복, 실시간 트림과 실제 출력 직전 음향 | `RUN=continuous npm run test:browser -- loop live-edit` |
 | 분리 음원 싱크·재결합, 리플·삽입 동기화 | `RUN=sync npm run test:browser -- pair sync` |

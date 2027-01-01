@@ -30,13 +30,22 @@ execFileSync('ffmpeg', [
   'copy',
   source,
 ])
+const clock = {
+  23.976: [24000, 1001],
+  24: [24, 1],
+  25: [25, 1],
+  29.97: [30000, 1001],
+  50: [50, 1],
+  59.94: [60000, 1001],
+}
 function verify(path, fps, expected) {
-  const { streams } = JSON.parse(
+  const [num, den] = clock[fps] || [fps, 1]
+  const { streams, packets } = JSON.parse(
     execFileSync('ffprobe', [
       '-v',
       'error',
       '-show_entries',
-      'stream=codec_name,nb_frames,width,height,avg_frame_rate,duration,start_time',
+      'stream=index,codec_name,nb_frames,width,height,avg_frame_rate,duration,start_time,time_base:packet=stream_index,pts,duration',
       '-of',
       'json',
       path,
@@ -45,9 +54,16 @@ function verify(path, fps, expected) {
   const video = streams.find((s) => s.codec_name === 'h264'),
     audio = streams.find((s) => s.codec_name === 'aac')
   assert.equal(+video.nb_frames, expected.length)
-  assert.equal(video.avg_frame_rate, fps + '/1')
-  assert.ok(Math.abs(+video.duration - expected.length / fps) < 0.00002)
+  assert.equal(video.avg_frame_rate, num + '/' + den)
+  assert.ok(Math.abs(+video.duration - (expected.length * den) / num) < 0.00002)
   assert.equal(+video.start_time, 0)
+  const [baseNum, baseDen] = video.time_base.split('/').map(Number)
+  const frames = packets.filter((p) => p.stream_index === video.index).sort((a, b) => a.pts - b.pts)
+  assert.equal(frames.length, expected.length)
+  for (const [i, p] of frames.entries()) {
+    assert.equal(p.pts * baseNum * num, i * den * baseDen, path + ' frame ' + i)
+    assert.equal(p.duration * baseNum * num, den * baseDen, path + ' duration ' + i)
+  }
   assert.ok(Math.abs(+audio.duration - +video.duration) < 0.05)
   const pixels = execFileSync(
     'ffmpeg',
@@ -83,6 +99,11 @@ await project(
       await page.getByLabel('해상도', { exact: true }).selectOption('720')
       if (region) await page.getByLabel('내보내기 범위').selectOption('region')
       if (zip) await page.getByLabel('영상의 자막').selectOption('batch')
+      if (tag === 'nested-25') {
+        await page.getByText('00:00:02.920 · 73프레임', { exact: true }).waitFor()
+        await page.getByText(/편집 구간 00:00:02.900 · 마지막 화면을 20.0ms/).waitFor()
+        await shot('-25')
+      }
       if (tag === 'nested') {
         await page.getByText('00:00:02.900 · 174프레임', { exact: true }).waitFor()
         assert.equal(
@@ -94,7 +115,7 @@ await project(
       const pending = page.waitForEvent('download', { timeout: 40000 })
       await click(zip ? 'ZIP으로 저장 · 영상 1개' : 'MP4로 저장')
       const dl = await pending
-      assert.equal(dl.suggestedFilename().includes('_60fps'), fps === 60)
+      if (fps !== 30) assert.ok(dl.suggestedFilename().includes('_' + fps + 'fps'), dl.suggestedFilename())
       const path = folder + '/rate-' + tag + '.mp4'
       if (zip) {
         await dl.saveAs(path + '.zip')
@@ -111,6 +132,11 @@ await project(
     await page.getByLabel('역재생', { exact: true }).check()
     await click('속도 적용')
     const reverse = verify(await save('reverse', 60), 60, ramp(300, 299, -1))
+    const reversed25 = verify(
+      await save('reverse25', 25),
+      25,
+      ramp(125).map((i) => 299 - Math.floor((i * 60) / 25)),
+    )
     await click('실행 취소')
     await jump(49)
     await key('s')
@@ -130,6 +156,15 @@ await project(
     const nested = verify(film, 60, ramp(174, 22))
     const pcm = audio(film)
     assert.ok(audio(original).equals(pcm), 'AAC output changed with video frame rate')
+    const rates = []
+    for (const [label, [num, den]] of Object.entries(clock)) {
+      const path = await save('nested-' + label, +label, true)
+      const wanted = ramp(Math.ceil((87 * num) / (30 * den))).map(
+        (i) => 22 + Math.floor((i * 60 * den) / num),
+      )
+      rates.push(verify(path, +label, wanted))
+      assert.ok(audio(path).equals(pcm), 'AAC output changed at ' + label + 'fps')
+    }
     const samples = new Float32Array(pcm.buffer, pcm.byteOffset, pcm.length / 4)
     const offsets = [0, 1, 2].map((second) => {
       const center = Math.round((second + 0.525) * 48000) - 11 * 1600
@@ -153,7 +188,23 @@ await project(
     await jump(98)
     await key('o')
     const batch = verify(await save('batch', 60, true, true), 60, ramp(174, 22))
-    return { fixture, reverse, standard, nested, batch, offsets, audioSamples: pcm.length / 4 }
+    const zipFilm = verify(
+      await save('fractional-batch', 23.976, true, true),
+      23.976,
+      ramp(70).map((i) => 22 + Math.floor((i * 60 * 1001) / 24000)),
+    )
+    return {
+      fixture,
+      reverse,
+      reversed25,
+      standard,
+      nested,
+      rates,
+      batch,
+      zipFilm,
+      offsets,
+      audioSamples: pcm.length / 4,
+    }
   },
   [source],
 )

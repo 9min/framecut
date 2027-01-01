@@ -27,7 +27,7 @@ const labels = {
   inspector: '접힌 속성 패널과 키보드 입력 유지',
   'duck-captions': '대사 자막 기준 덕킹·WAV 검증',
   'agent-stream': 'AI 점진 응답과 요청 중지·승인',
-  'rate-export': '60fps MP4 역재생·자막별 ZIP과 오디오 비교',
+  'rate-export': 'MP4 프레임 속도 8종과 역재생·자막별 ZIP 및 오디오 비교',
   'archive-scope': '타임라인만 백업하고 중첩·멀티캠 복원',
   relink: '누락된 원본 찾기와 다른 탭 충돌 복구',
   'live-repeat': '재생 중 IN·OUT과 반복 변경 신호',

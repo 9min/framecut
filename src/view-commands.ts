@@ -1,3 +1,4 @@
+import { isOutputRate } from './output-rates.ts'
 import type { Transport } from './commands.ts'
 import { tc, FPS, type Project } from './model.ts'
 import { sourceUses } from './match.ts'
@@ -68,15 +69,16 @@ export function viewRequest(text: string): Transport | undefined {
       show: true,
     }
   const movie = line.match(
-    /^(구간)?(?:(언어|자막트랙)별)?(30|60)(?:fps|프레임)(?:MP4)?(?:일괄)?내보내기(?:준비)?$/i,
+    /^(구간)?(?:(언어|자막트랙)별)?(\d{2}(?:\.\d{1,3})?)(?:fps|프레임)(?:MP4)?(?:일괄)?내보내기(?:준비)?$/i,
   )
-  if (movie)
+  const rate = Number(movie?.[3])
+  if (movie && isOutputRate(rate))
     return {
       type: 'prepare_export',
       size: 1080,
       format: 'mp4',
       useRange: !!movie[1],
-      fps: Number(movie[3]) as 30 | 60,
+      fps: rate,
       ...(movie[2] ? { editions: 'all' as const } : {}),
     }
   const out = line.match(/^(구간)?(MP4|WAV|PNG)내보내기(?:준비)?$/i)

@@ -1,3 +1,4 @@
+import { type FrameRate, outputTiming, videoTicks } from './output-rates.ts'
 import { FPS, stop, type Project, type Range } from './model.ts'
 import { layout, textRows, isText, type TextLane } from './tracks.ts'
 import { serializeCaptions } from './captions.ts'
@@ -23,12 +24,13 @@ export function checkEditions(p: Project, span: Range, ids: Edition[]) {
   }
 }
 
-export type FrameRate = 30 | 60
+export type { FrameRate } from './output-rates.ts'
 export function videoBitrate(size: number, fps: FrameRate = 30) {
-  return (size >= 2160 ? 40 : size >= 1080 ? 12 : 6) * (fps === 60 ? 1.5 : 1) * 1_000_000
+  return (size >= 2160 ? 40 : size >= 1080 ? 12 : 6) * (fps > 30 ? 1.5 : 1) * 1_000_000
 }
 export function videoSize(frames: number, size: number, fps: FrameRate = 30) {
-  return ((frames / FPS) * (videoBitrate(size, fps) + 192000)) / 8
+  const { ticks, count } = outputTiming(fps, frames)
+  return (((count * ticks) / videoTicks) * videoBitrate(size, fps) + (frames / FPS) * 192000) / 8
 }
 export function checkBundleSize(bytes: number, count: number, direct: boolean) {
   if (bytes > perVideoLimit)
