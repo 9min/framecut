@@ -12,7 +12,13 @@ try {
   page.on('pageerror', (e) => errors.push(e.message))
   page.setDefaultTimeout(5000)
   const click = (name) => page.getByRole('button', { name, exact: true }).click()
-  const lazy = { source: 0, mixer: 0, nest: 0 }
+  const lazy = { source: 0, mixer: 0, nest: 0, captions: 0 }
+  let failText = true
+  await page.route(/\/assets\/caption-bin-[^/]+\.js(\?.*)?$/, async (route) => {
+    lazy.captions++
+    if (failText) return route.abort('internetdisconnected')
+    await route.continue()
+  })
   const offline = new Set(['source', 'mixer', 'nest'])
   await page.route(/\/assets\/(?:source|mixer-ui|sequence-dialogs)-[^/]+\.js(\?.*)?$/, async (route) => {
     const mode = route.request().url().includes('/mixer-ui-')
@@ -99,6 +105,19 @@ try {
     await click('닫기')
     assert.equal(lazy[tool], failed + 1)
   }
+  assert.equal(lazy.captions, 0)
+  await click('텍스트')
+  await page.getByRole('button', { name: '텍스트 다시 열기' }).waitFor()
+  const failed = lazy.captions
+  assert.ok(failed > 0)
+  failText = false
+  await click('텍스트 다시 열기')
+  await page.getByLabel('자막 검색').waitFor()
+  await click('미디어')
+  await click('텍스트')
+  await page.getByLabel('자막 검색').waitFor()
+  assert.equal(lazy.captions, failed + 1)
+  assert.equal(await labels(), before + 1)
   assert.deepEqual(errors, [])
   const summary = { before, after: await labels(), count, assistant, lazy, errors }
   writeFileSync(dir + '/panels.json', JSON.stringify(summary, null, 2))
