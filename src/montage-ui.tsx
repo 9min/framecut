@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react'
 import { ChevronUp, ChevronDown, Film, Plus, Search, Trash2 } from 'lucide-react'
+import { MontagePreview } from './montage-preview.tsx'
+import type { Bank } from './media.ts'
 import { montage, montagePoints, shotFor } from './montage.ts'
 import { tc, duration, stop, type Project, type Range, type Asset } from './model.ts'
 import { layout, isVideo, nextLane, type Lane } from './tracks.ts'
@@ -8,13 +10,15 @@ import './montage.css'
 
 type Props = {
   p: Project
+  bank: Bank
   range?: Range
   marks: Map<string, Range>
   close: () => void
   apply: (next: Project, id: string, frame: number) => void
 }
 const still = (a: Asset) => (a.poster ? <img src={a.poster} alt="" loading="lazy" /> : <Film size={18} />)
-export function MontagePanel({ p, range, marks, close, apply }: Props) {
+export function MontagePanel({ p, range, marks, bank, close, apply }: Props) {
+  const [review, watch] = useState(false)
   const tracks = layout(p)
   const existing = tracks.order.filter(isVideo)
   const extra = nextLane(p, 'video')
@@ -76,6 +80,21 @@ export function MontagePanel({ p, range, marks, close, apply }: Props) {
     update(next)
   }
   const last = result?.clips.at(-1)
+  function commit() {
+    if (result) apply(result.project, result.clips[0].id, result.clips[0].start)
+  }
+  if (review && result)
+    return (
+      <Modal key="review" title="자동 배치 미리보기" close={() => watch(false)}>
+        <MontagePreview
+          p={result.project}
+          cuts={result.clips}
+          bank={bank}
+          back={() => watch(false)}
+          apply={commit}
+        />
+      </Modal>
+    )
   return (
     <Modal title="마커에 자동 배치" close={close}>
       <div className="montage">
@@ -300,13 +319,10 @@ export function MontagePanel({ p, range, marks, close, apply }: Props) {
           <button className="secondary" onClick={close}>
             취소
           </button>
-          <button
-            className="primary"
-            disabled={!result}
-            onClick={() => {
-              if (result) apply(result.project, result.clips[0].id, result.clips[0].start)
-            }}
-          >
+          <button className="secondary" disabled={!result} onClick={() => watch(true)}>
+            미리 재생
+          </button>
+          <button className="primary" disabled={!result} onClick={commit}>
             {result ? result.clips.length + '컷 배치' : '자동 배치'}
           </button>
         </div>

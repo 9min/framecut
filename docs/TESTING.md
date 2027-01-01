@@ -131,6 +131,7 @@ node scripts/verify_release.mjs local
 | 멀티캠 컷 드래그와 교체, 매 프레임 전환하는 240컷 | `RUN=cam npm run test:browser -- multicam-trim multicam-dense` |
 | 멀티캠 재생 중 두 번째 프록시 완료, UHD 두 트랙 편집 중 영상·음향 동기 | `RUN=multi npm run test:browser -- proxy-multicam live-uhd` |
 | 두 트랙의 컷을 한 장씩 왕복하며 프레임 번호, 연속 읽기, 방향 전환과 연속 입력 확인 | `RUN=step npm run test:browser -- stepping inspector-bundle` |
+| 내장 음악과 영상 6개로 배치 전 재생, 위치 보존, 복원과 MP4 대조 | `RUN=music npm run test:browser -- montage-preview` |
 | 강세 마커 10개 사이에 9컷 자동 배치, 소스 구간·충돌·실행 취소·채팅, 300프레임과 WAV 대조 | `RUN=cuts npm run test:browser -- montage panels mcp` |
 | 영상 속 타격음, 기존 마커 보존과 선택 적용, 채팅과 MCP | `RUN=beats npm run test:browser -- beats analysis mcp` |
 | 셔틀 재생의 앞뒤 프레임 순서와 배속, 음향 전환과 반복, 모듈 로드 실패 복구 | `RUN=review npm run test:browser -- shuttle inspector-bundle mcp` |

@@ -1859,6 +1859,7 @@ function App({ s }: { s: Session }) {
       )}
       {modal === 'montage' && (
         <MontagePanel
+          bank={engine.bank}
           p={project}
           range={region}
           marks={marks.current}

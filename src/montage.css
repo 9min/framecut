@@ -277,3 +277,83 @@ dialog .montage-warning {
     width: 100%;
   }
 }
+
+dialog:has(.montage-review) {
+  width: min(880px, 95vw);
+  max-height: 94dvh;
+}
+.montage-review {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+  font-size: 12px;
+}
+.montage-now,
+.montage-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.montage-now b {
+  color: var(--mint);
+}
+.montage-now span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+}
+.montage-now strong {
+  font-variant-numeric: tabular-nums;
+  font-weight: 560;
+}
+.montage-review canvas {
+  width: 100%;
+  height: min(49dvh, 488px);
+  object-fit: contain;
+  cursor: pointer;
+  background: #0d0f11;
+  border-radius: 7px;
+}
+.montage-rail input[type='range'] {
+  width: 100%;
+}
+.montage-rail > div {
+  display: flex;
+  gap: 2px;
+  height: 6px;
+}
+.montage-rail span {
+  background: #4a515f;
+  border-radius: 2px;
+}
+.montage-rail span[data-current='true'] {
+  background: var(--mint);
+}
+.montage-controls {
+  justify-content: center;
+}
+.montage-controls .icon {
+  width: 38px;
+  height: 36px;
+}
+@media (max-width: 720px) {
+  dialog:has(.montage-review) section {
+    padding: 14px;
+  }
+  .montage-review canvas {
+    height: clamp(146px, 40dvh, 355px);
+  }
+  .montage-controls {
+    gap: 3px;
+  }
+  .montage-now {
+    font-size: 11px;
+    gap: 6px;
+  }
+  .montage-footer .primary,
+  .montage-footer .secondary {
+    padding-inline: 10px;
+  }
+}

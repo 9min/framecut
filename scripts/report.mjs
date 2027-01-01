@@ -21,6 +21,7 @@ const total = (key) => results.reduce((s, r) => s + r[key], 0)
 const pairs = proxy.before.samples.map((ms, i) => [ms, proxy.after.samples[i]])
 const max = Math.ceil(Math.max(...pairs.flat()) / 50) * 50
 const labels = {
+  'montage-preview': '내장 음악과 6개 영상의 8컷 조립, 확정 전 재생·복원과 32초 MP4 대조',
   montage: '강세 마커에 순서대로 자동 배치하고 MP4 전체 프레임과 WAV를 대조',
   beats: '선택한 소리의 강세 위치, 마커 보존과 선택 적용, 실행 취소와 채팅',
   stepping: '방향키로 두 트랙의 컷을 왕복해 원본 번호, 연속 읽기 수와 정지 확인',
