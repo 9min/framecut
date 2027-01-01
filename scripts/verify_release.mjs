@@ -121,7 +121,7 @@ try {
     }
   }
 
-  for (const task of ['paused', 'stepping']) {
+  for (const task of ['paused', 'stepping', 'dense-markers', 'startup']) {
     const measurement = join(root, task + '-paired.json')
     const hasComparison = existsSync(measurement)
     assert.equal(await page.locator('#' + task + '-result').count(), hasComparison ? 1 : 0)
@@ -132,9 +132,21 @@ try {
       const rows = page.locator('#' + task + '-result tbody tr')
       assert.equal(await rows.count(), 2)
       for (const [i, version] of ['baseline', 'current'].entries()) {
-        const values = ['reads', 'p50', 'p95', 'input95'].map((key) => {
+        const keys =
+          task === 'dense-markers'
+            ? ['groups', 'loadMs', 'p50', 'p95']
+            : task === 'startup'
+              ? ['firstUI', 'firstFrame', 'js']
+              : ['reads', 'p50', 'p95', 'input95']
+        const values = keys.map((key) => {
           const value = medians.find((row) => row.key === key)[version]
-          return key === 'reads' ? value + '회' : value.toFixed(1) + 'ms'
+          return key === 'groups'
+            ? value + '개'
+            : key === 'js'
+              ? value + 'B'
+              : key === 'reads'
+                ? value + '회'
+                : value.toFixed(1) + 'ms'
         })
         assert.deepEqual(await rows.nth(i).locator('td').allTextContents(), [sha[i].slice(0, 7), ...values])
       }
@@ -275,6 +287,25 @@ try {
       exportsChecked.push(summary)
     }
   }
+  let musicCuts
+  if (suite.some((t) => t.name === 'montage-preview')) {
+    for (const name of ['Altitude.mp4', 'Altitude.framecut', 'montage-preview.json']) {
+      assert.ok(links.includes(name))
+      assert.ok(readFileSync(join(files, 'report', name)).equals(readFileSync(join(root, name))))
+    }
+    const { summary } = JSON.parse(readFileSync(join(files, 'report', 'montage-preview.json'), 'utf8'))
+    assert.equal(summary.frames, 960)
+    assert.ok(
+      summary.worst < 6 && summary.windows.length === 5 && summary.windows.every((w) => w.correlation > 0.97),
+    )
+    await page.getByTestId('archive').setInputFiles(join(files, 'report', 'Altitude.framecut'))
+    const cuts = page.locator('.V1 .clip')
+    await cuts.nth(7).waitFor({ timeout: 30000 })
+    await page.locator('.saved[title="저장됨"]').waitFor()
+    musicCuts = await cuts.evaluateAll((ns) => ns.map((n) => Number(n.dataset.start)).sort((a, b) => a - b))
+    assert.deepEqual(musicCuts, summary.starts)
+    assert.equal(await page.locator('.marker').count(), 8)
+  }
   let studioCuts
   if (suite.some((t) => t.name === 'studio')) {
     for (const name of ['Studio.mp4', 'Studio.framecut']) {
@@ -304,6 +335,7 @@ try {
     passed: suite.length,
     staticProject: 'Dolomiti',
     studioCuts,
+    musicCuts,
     frame,
     remote,
     errors,

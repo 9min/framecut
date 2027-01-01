@@ -69,6 +69,10 @@ BASE_REF=37f8c19 RUN=dev-memory npm run bench:recheck -- retained
 
 ## ZIP과 결과 검수
 
+전체 검사에 `montage-preview`가 있으면 보고서에 32초짜리 음악 편집본 `Altitude.mp4`와 다시 열 수 있는 `Altitude.framecut`이 들어갑니다. ZIP 검수는 두 파일과 `montage-preview.json`을 원자료와 대조한 뒤 정적 편집기에서 프로젝트를 복원해 컷 8개의 시작 위치와 마커 8개를 확인합니다.
+
+정지 화면과 프레임 이동 외에 `startup-paired.json`과 `dense-markers-paired.json`이 같은 결과 폴더에 있으면 첫 화면을 그리는 시간과 마커가 밀집된 타임라인의 확대 지연 표도 포함합니다. 표의 커밋과 실제 수치를 해당 비교 파일과 대조하세요. 각 표는 해당 커밋 쌍에서 따로 측정한 결과입니다.
+
 전체 검사와 성능 보고서를 마친 동일 회차에서 다음 명령을 실행합니다. Python 3, Chrome과 FFmpeg를 사용합니다. 소스 ZIP, 정적 웹 ZIP과 결과 보고서 ZIP을 만듭니다. `Framecut-report.zip`은 폴더째 압축을 풀고 `performance.html`을 열면 동영상 및 음량 비교를 포함한 결과를 볼 수 있습니다. 검수 스크립트는 5197·5198번 포트에 임시 로컬 서버를 열어 구간 편집 영상 두 개의 같은 4초 지점과 성능 그래프의 세 회차를 확인합니다. 웹 ZIP에서는 예제 프로젝트를 복원하고 다시 열어 재생합니다. 전체 검사에 `studio`가 포함되면 보고서 ZIP의 실습 MP4와 백업을 원본 바이트와 대조합니다. 정적 편집기에서 이 백업을 열어 활성 언어와 중첩 시퀀스 안의 컷 5개를 확인합니다. 전체 검사에 `postflight`가 포함되면 복원한 30초 필름을 WAV와 MP4로 다시 내보냅니다. 검수 창의 통합 음량과 트루 피크를 FFmpeg 결과와 대조하고 `release.json`에 기록합니다. 검사 후 임시 서버와 압축을 푼 검사 사본을 정리합니다.
 
 ```sh

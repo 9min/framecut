@@ -10,6 +10,9 @@ const proxy = read('proxy'),
   suite = read('suite'),
   check = read('verify'),
   bench = JSON.parse(readFileSync(folder + fullFile, 'utf-8'))
+const music = suite.some((s) => s.name === 'montage-preview' && s.status === 0)
+  ? read('montage-preview').summary
+  : undefined
 const studio = suite.some((s) => s.name === 'studio' && s.status === 0) ? read('studio') : undefined
 const live = existsSync(folder + 'live.json') ? read('live') : null
 const large = read('large'),
@@ -247,30 +250,57 @@ function denseTable() {
   <div class="table-wrap"><table><thead><tr><th>동작</th><th>표본</th><th>중앙값</th><th>p95</th><th>최대</th></tr></thead><tbody>${rows}</tbody></table></div>
   <a href="dense-timeline.json">타임라인 입력 원자료</a></section>`
 }
+const measurements = {
+  'dense-markers': {
+    title: '마커 12,000개가 있는 타임라인 확대',
+    description:
+      '1시간 시퀀스에 9프레임마다 마커를 추가하고 확대를 24회 측정했습니다. 개발 서버에서 입력부터 다음 애니메이션 프레임 콜백까지의 시간입니다.',
+    columns: [
+      ['groups', '표시 버튼', '개'],
+      ['loadMs', '첫 프레임'],
+      ['p50', '확대 중앙값'],
+      ['p95', '확대 p95'],
+    ],
+  },
+  startup: {
+    title: '정적 빌드의 첫 화면과 전송량',
+    description:
+      '새 페이지를 다섯 개씩 열었습니다. 매번 첫 영상까지 받은 압축된 JS 응답 본문 크기도 비교했습니다. 네트워크 지연과 캐시 상태에 따라 결과가 달라집니다.',
+    columns: [
+      ['firstUI', '도구 표시'],
+      ['firstFrame', '첫 프레임'],
+      ['js', 'JS 응답 본문', 'B'],
+    ],
+  },
+}
 function navigationTable(task) {
   const data = optional(task + '-paired')
   if (!data) return ''
   const step = task === 'stepping'
-  const title = step ? '컷 경계를 한 프레임씩 왕복하기' : '정지 화면에서 연달아 색온도 바꾸기'
+  const { title, description, columns } = measurements[task] ?? {
+    title: step ? '컷 경계를 한 프레임씩 왕복하기' : '정지 화면에서 연달아 색온도 바꾸기',
+    description:
+      (step
+        ? '1080p 두 트랙에서 컷 경계를 넘어 오른쪽 48회, 왼쪽 48회 이동했습니다. 각 입력 뒤 그린 화면을 확인하고 다음 프레임으로 이동했습니다.'
+        : '같은 위치의 1080p 두 트랙에서 색온도를 33회 바꿨습니다. 첫 회를 제외한 32회로 시간을 계산했습니다.') +
+      ' 미리보기 요청부터 그리기까지 측정했습니다. 입력 응답은 입력 이벤트부터 그린 뒤 처음 실행한 화면 갱신 콜백까지입니다. 임의 위치 탐색과 실제 모니터 표시 지연은 포함하지 않습니다.',
+    columns: [
+      ['reads', '원본 요청 ' + (step ? '96' : '33') + '회 합계', '회'],
+      ['p50', '그리기 중앙값'],
+      ['p95', '그리기 p95'],
+      ['input95', '입력 응답 p95'],
+    ],
+  }
   const rows = data.sha
     .map((sha, i) => {
-      const get = (key) => {
-        const row = data.medians.find((item) => item.key === key)
-        return i ? row.current : row.baseline
-      }
-      return (
-        '<tr><td>' +
-        esc(sha.slice(0, 7)) +
-        '</td><td>' +
-        Number(get('reads')) +
-        '회</td><td>' +
-        n(get('p50')) +
-        'ms</td><td>' +
-        n(get('p95')) +
-        'ms</td><td>' +
-        n(get('input95')) +
-        'ms</td></tr>'
-      )
+      const values = columns
+        .map(([key, , unit]) => {
+          const row = data.medians.find((x) => x.key === key)
+          const v = Number(i ? row.current : row.baseline)
+          return '<td>' + (unit ? v + unit : n(v) + 'ms') + '</td>'
+        })
+        .join('')
+      return '<tr><td>' + esc(sha.slice(0, 7)) + '</td>' + values + '</tr>'
     })
     .join('')
   return (
@@ -278,21 +308,16 @@ function navigationTable(task) {
     task +
     '-result"><h2>' +
     title +
-    '</h2>' +
-    '<p>' +
-    (step
-      ? '1080p 두 트랙에서 컷 경계를 넘어 오른쪽 48회, 왼쪽 48회 이동했습니다. 각 입력 뒤 그린 화면을 확인하고 다음 프레임으로 이동했습니다.'
-      : '같은 위치의 1080p 두 트랙에서 색온도를 33회 바꿨습니다. 첫 회를 제외한 32회로 시간을 계산했습니다.') +
-    ' 미리보기 요청부터 그리기까지 측정했습니다. 입력 응답은 입력 이벤트부터 그린 뒤 처음 실행한 화면 갱신 콜백까지입니다. 개발 서버에서 버전별 세 차례의 중앙값을 비교합니다. 임의 위치 탐색과 실제 모니터 표시 지연은 포함하지 않습니다.</p>' +
-    '<div class="table-wrap"><table><thead><tr><th>커밋</th><th>원본 요청 ' +
-    (step ? '96' : '33') +
-    '회 합계</th><th>그리기 중앙값</th><th>그리기 p95</th><th>입력 응답 p95</th></tr></thead><tbody>' +
+    '</h2><p>' +
+    description +
+    ' 버전별 세 차례의 중앙값을 비교합니다.</p><div class="table-wrap"><table><thead><tr><th>커밋</th>' +
+    columns.map(([, label]) => '<th>' + label + '</th>').join('') +
+    '</tr></thead><tbody>' +
     rows +
-    '</tbody></table></div>' +
-    '<a href="' +
+    '</tbody></table></div><a href="' +
     task +
     '-paired.json">' +
-    (step ? '한 장씩 이동' : '정지 화면') +
+    title +
     ' 비교 원자료</a></section>'
   )
 }
@@ -340,6 +365,8 @@ const productionSection =
     '두 영상 위에 V3 조정 레이어를 올려 색온도와 색조, 노출, 명암을 조절하고 17³ LUT를 적용했습니다.',
   ) +
   denseTable() +
+  navigationTable('dense-markers') +
+  navigationTable('startup') +
   navigationTable('stepping') +
   navigationTable('paused') +
   retainedTable()
@@ -442,6 +469,7 @@ ${live ? '<p>재생 중 클립을 ' + live.count + '회 선택했습니다. 마�
 <p>18초 영상에서 자막은 ${check.caption[0]}~${check.caption[1]}프레임에 표시됐습니다. AAC를 독립 디코딩한 신호와 플래시의 최대 오차는 ${Math.max(...check.clickOffsetMs.map(Math.abs))}ms입니다.</p>
 <div class="tests">${suite.map((t) => '<span class="' + (t.status === 0 ? 'ok' : 'bad') + '">' + (t.status === 0 ? '✓ ' : '× ') + esc(labels[t.name] || t.name) + '</span>').join('')}</div>
 <p>AI 응답은 모의 모델을 사용했습니다. MCP는 실제 로컬 SDK끼리 통신했습니다. 실계정, 실사용자 평가와 장시간 실사 소스의 성능은 미검증입니다.</p>
+${music ? `<p id="music-proof"><a href="Altitude.mp4">음악에 맞춘 여행 영상 32초</a>　<a href="Altitude.framecut" download>편집할 수 있는 백업</a>　<a href="montage-preview.json">검사 원자료</a><br>강세에 맞춘 ${Number(music.starts.length)}컷입니다. 원본과 출력의 ${Number(music.frames)}프레임을 64×36으로 축소한 뒤 프레임별 RGB 절대 오차 평균의 최댓값은 ${Number(music.worst).toFixed(3)}/255였습니다. 음악을 대조한 다섯 지점의 최소 상관계수는 ${Math.min(...music.windows.map((w) => Number(w.correlation))).toFixed(5)}입니다.</p>` : ''}
 ${studio ? `<p id="studio-proof"><a href="Studio.mp4">멀티캠 실습 결과 30초</a>　<a href="Studio.framecut" download>편집 가능한 실습 백업</a><br>백업에서 복원한 4개 시점의 영상입니다. 2초 9프레임에 4번 카메라로 전환합니다. 영어 자막을 넣고 미리보기와 출력의 ${studio.frames.length}개 지점, 음악의 ${studio.music.length}개 지점을 대조했습니다.</p>` : ''}
 ${existsSync(folder + 'Dolomiti.mp4') ? '<a href="Dolomiti.mp4">편집 예제 30초</a>　<a href="Dolomiti.framecut" download>프로젝트 백업</a>　' : ''}<a href="showcase.mp4">가로 30초</a>　<a href="portrait.mp4">세로 30초</a>　<a href="m1.mp4">프레임 검사용 18초</a>　<a href="${esc(fullFile)}">원자료</a></section>
 <script>
