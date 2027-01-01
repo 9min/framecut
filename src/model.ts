@@ -15,7 +15,7 @@ import { validAngle, validSpan, sameAngle } from './camera-time.ts'
 import { cameraAudio, type CameraAudioEdit } from './camera-audio.ts'
 import { checkAngles, cutCameras, type CameraEdit, type CameraRefine, type Angle } from './multicam.ts'
 import { checkVolume, volumeEdit, type VolumePoint, type VolumeEdit } from './volume.ts'
-import { audioTarget, joinAudio, type DetachEdit, type PairEdit } from './audio-edits.ts'
+import { speedPartner, audioTarget, joinAudio, type DetachEdit, type PairEdit } from './audio-edits.ts'
 import { transfer, type PasteAttributes } from './attributes.ts'
 import { validTone, type Tone } from './tone.ts'
 import { checkGrade, checkLooks, grading, type Look, type Grade, type GradeEdit } from './grade.ts'
@@ -574,7 +574,15 @@ export function edit(p: Project, a: Action): Project {
       break
     }
     case 'fitDuration':
-    case 'speed':
+    case 'speed': {
+      const c = find(a.id)
+      const partner = a.linked === false ? undefined : speedPartner(p, c)
+      if (!partner && a.linked) throw Error('위치와 길이가 같은 영상과 분리 오디오를 연결하세요.')
+      if (partner) writable(partner.lane)
+      q.clips = timing(p, c, a)
+      if (partner) q.clips = timing(q, partner, { ...a, id: partner.id })
+      break
+    }
     case 'hold':
       q.clips = timing(p, find(a.id), a)
       break

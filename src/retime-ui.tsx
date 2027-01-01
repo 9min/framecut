@@ -1,20 +1,25 @@
 import { isAudio as isAudioTrack } from './tracks.ts'
-import { useState, useLayoutEffect } from 'react'
+import { speedPartner } from './audio-edits.ts'
+import { useMemo, useState, useLayoutEffect } from 'react'
 import { Frame } from 'lucide-react'
-import { at, tc, type Clip } from './model.ts'
+import { at, tc, type Project, type Clip } from './model.ts'
 import { speedForFrames, sourceTime, type SpeedEdit, type HoldEdit } from './retime.ts'
 import { NumberBox } from './ui.tsx'
 export function SpeedFields({
+  p,
   sound,
   c,
   head,
   dispatch,
 }: {
+  p: Project
   sound: boolean
   c: Clip
-  head: number
+  head?: number
   dispatch: (a: SpeedEdit | HoldEdit) => void
 }) {
+  const partner = useMemo(() => speedPartner(p, c), [p, c.id])
+  const [linked, link] = useState(true)
   const [from, setFrom] = useState(c.clock?.from ?? 100),
     [to, setTo] = useState(c.clock?.to ?? 100)
   const [ramp, setRamp] = useState(from !== to),
@@ -120,12 +125,22 @@ export function SpeedFields({
                 음높이 유지
               </label>
             )}
+            {partner && (
+              <label>
+                <input type="checkbox" checked={linked} onChange={(e) => link(e.target.checked)} />
+                연결된 {partner.lane}도 함께 변경{p.locks[partner.lane] ? ' · 잠김' : ''}
+              </label>
+            )}
             <label>
               <input type="checkbox" checked={ripple} onChange={() => setRipple(!ripple)} />
-              같은 트랙의 다음 클립 함께 이동
+              {partner && linked ? '두 트랙의 다음 클립 함께 이동' : '같은 트랙의 다음 클립 함께 이동'}
             </label>
+            {partner && !linked && (
+              <small>{c.lane}만 변경합니다. 연결된 소리와 영상이 어긋날 수 있습니다.</small>
+            )}
             <button
               className="secondary wide"
+              disabled={!!partner && linked && !!p.locks[partner.lane]}
               onClick={() =>
                 dispatch({
                   type: 'speed',
@@ -135,6 +150,7 @@ export function SpeedFields({
                   reverse,
                   ripple,
                   preservePitch: pitch,
+                  linked: partner ? linked : undefined,
                 })
               }
             >
@@ -151,7 +167,7 @@ export function SpeedFields({
         ) : (
           <small>속도는 A/B 교체 전 원본에서 설정하세요.</small>
         )}
-        {!isAudioTrack(c.lane) && (
+        {head !== undefined && !partner && !isAudioTrack(c.lane) && (
           <>
             <div className="property">
               <NumberBox label="정지 시간" value={hold} min={1 / 30} max={60} unit="초" change={setHold} />

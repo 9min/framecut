@@ -85,6 +85,7 @@ node scripts/verify_release.mjs local
 | 5개 화면 폭에서 미리보기·소스 모니터·구간 편집 폭 확인 | `RUN=layout npm run test:browser -- screens` |
 | 2단계 중첩과 공유 배치, 트림, 내부 컷 변경, 복원 후 MP4 240장·음향 비교 | `RUN=nested npm run test:browser -- nested-otio tracks exchange` |
 | 트랙 추가·세로 이동·원본 포함 백업과 OTIO | `RUN=tracks npm run test:browser -- tracks track-move exchange` |
+| 연결된 영상과 분리 오디오 동시 배속, 역재생·재결합 WAV 대조 | `RUN=pair npm run test:browser -- paired-rate pair fine-speed mcp` |
 | 소수점 배속과 길이 지정, 역재생·가속 MP4의 전체 원본 번호 대조 | `RUN=rate npm run test:browser -- fine-speed retime pitch rate-export mcp` |
 | 3점·4점 편집, 120→90프레임, 두 WAV와 MP4 원본 위치 확인 | `RUN=fit npm run test:browser -- fit-source source patch mcp` |
 | 타임라인과 원본 프레임 양방향 검사, 속도 램프와 MCP | `RUN=sources npm run test:browser -- source match retime mcp` |

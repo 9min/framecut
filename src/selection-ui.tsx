@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import {
   Copy,
   AudioLines,
@@ -14,6 +15,8 @@ import {
 import { tc, type Project, type Action } from './model.ts'
 import { recordingPair } from './recording.ts'
 import { AudioPairPanel } from './pair-ui.tsx'
+import { SpeedUI } from './inspector-tools.tsx'
+import { speedPartner } from './audio-edits.ts'
 import { members } from './selection.ts'
 import { Icon } from './ui.tsx'
 
@@ -48,9 +51,11 @@ export function SelectionPanel({
   copy: () => void
   duplicate: () => void
 }) {
-  const clips = members(p, ids).sort((x, y) => x.start - y.start)
+  const clips = useMemo(() => members(p, ids).sort((x, y) => x.start - y.start), [p, ids])
   const locked = clips.some((c) => p.locks[c.lane])
   const grouped = clips[0].group && clips.every((c) => c.group === clips[0].group)
+  const primary = grouped && clips.length === 2 ? clips.find((c) => c.id === ids[0]) : undefined
+  const paired = useMemo(() => primary && speedPartner(p, primary), [p, primary])
   const enable = clips.some((c) => c.disabled)
   return (
     <aside className="inspector panel">
@@ -74,6 +79,13 @@ export function SelectionPanel({
             </section>
           )}
           {clips.length === 2 && <AudioPairPanel first={clips[0]} other={clips[1]} p={p} act={act} />}
+        </fieldset>
+        {primary && paired && (
+          <fieldset disabled={!!p.locks[primary.lane]}>
+            <SpeedUI p={p} c={primary} sound key={primary.id} dispatch={act} />
+          </fieldset>
+        )}
+        <fieldset disabled={locked}>
           <section className="batch-actions">
             <button className="secondary" onClick={nest}>
               <Layers size={14} />

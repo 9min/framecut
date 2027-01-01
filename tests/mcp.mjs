@@ -172,6 +172,17 @@ try {
   assert.equal(exactLength.framesAfter, 497)
   assert.equal(exactLength.result.clips[0].clock.from, 30000 / 197)
   assert.match(exactLength.changes[0], /197프레임.*152.2843% · 역재생 · 음높이 유지/)
+  await invoke(
+    'edit_preview',
+    { ...scope, operations: [{ type: 'fitDuration', id: ctx.clips[0].id, frames: 197, linked: true }] },
+    true,
+  )
+  const independent = await invoke('edit_preview', {
+    ...scope,
+    operations: [{ type: 'speed', id: ctx.clips[0].id, from: 150, linked: false }],
+  })
+  assert.equal(independent.framesAfter, 500)
+  assert.doesNotMatch(independent.changes[0], /연결 클립/)
   const fractional = await invoke('edit_preview', {
     ...scope,
     operations: [{ type: 'speed', id: ctx.clips[0].id, from: 125.5 }],

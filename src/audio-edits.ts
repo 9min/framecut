@@ -93,6 +93,25 @@ export function audioPairs(p: Project, chosen: Clip[]) {
   return pairs
 }
 
+// Speed changes only follow a complete, unambiguous linked pair. A J/L
+// cut or a manually grouped montage must keep its independent boundaries.
+export function speedPartner(p: Project, c: Clip) {
+  if (!c.group || c.rig || c.visual) return
+  const set = p.clips.filter((x) => x.group === c.group)
+  if (set.length !== 2) return
+  const other = set.find((x) => x.id !== c.id)
+  if (
+    !other ||
+    other.rig ||
+    other.visual ||
+    other.start !== c.start ||
+    c.len !== other.len ||
+    c.offset !== other.offset
+  )
+    return
+  if (audioPairs(p, [c, other]).length === 1) return other
+}
+
 export type AudioPair = ReturnType<typeof audioPairs>[number]
 export function pairLimits(p: Project, { video: v, audio: a, aligned, drift }: AudioPair) {
   const busV = p.mixer?.[v.lane as Bus] ?? flat

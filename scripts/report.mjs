@@ -21,6 +21,7 @@ const total = (key) => results.reduce((s, r) => s + r[key], 0)
 const pairs = proxy.before.samples.map((ms, i) => [ms, proxy.after.samples[i]])
 const max = Math.ceil(Math.max(...pairs.flat()) / 50) * 50
 const labels = {
+  'paired-rate': '두 트랙 동시 속도 조절과 잠금, 실행 취소 및 재결합 전후 WAV 대조',
   'fine-speed': '소수점 속도·목표 길이와 역방향·가속 램프 원본 번호 대조',
   'fit-source': '3점·4점 구간 편집 · 120프레임을 90프레임으로 맞추고 분리 음향과 동기 확인',
   balance: '화이트 밸런스 표본, 비교, 레이어, 채팅과 좁은 화면',

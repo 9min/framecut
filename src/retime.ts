@@ -25,6 +25,7 @@ export type SpeedEdit = {
   reverse?: boolean
   preservePitch?: boolean
   ripple?: boolean
+  linked?: boolean
 }
 export type DurationEdit = {
   type: 'fitDuration'
@@ -33,6 +34,7 @@ export type DurationEdit = {
   preservePitch?: boolean
   reverse?: boolean
   ripple?: boolean
+  linked?: boolean
 }
 export type HoldEdit = { type: 'hold'; id: string; frame: number; frames: number }
 export function rateLabel(r: Clock) {

@@ -367,6 +367,7 @@ export function Inspector({
           )}
           {(src?.kind === 'video' || src?.kind === 'audio') && (
             <SpeedUI
+              p={p}
               sound={src.hasSound}
               key={c.id + ':' + String(c.clock?.from === 0)}
               c={c}
