@@ -35,6 +35,7 @@ import {
   MaskTracker,
   PolygonPanel,
   SequencePath,
+  SequenceUses,
   RecordingDialog,
   DeliveryReview,
   FrameNotes,
@@ -46,6 +47,7 @@ import { QueueButton } from './queue-button.tsx'
 import { renders } from './render-queue.ts'
 import { PlaybackHealth, playbackReport } from './playback-health.tsx'
 import { LocateFixed } from 'lucide-react'
+import { sequenceUsagePage } from './sequence-uses.ts'
 import { matchSource, sourceUses, type Match } from './match.ts'
 import { isAudio, isVideo, layout, followers, captionTarget, textRows } from './tracks.ts'
 import { outputTiming } from './output-rates.ts'
@@ -873,6 +875,14 @@ function App({ s }: { s: Session }) {
       message(e)
     }
   }
+  const [usage, setUsage] = useState<{ id: string; frame: number }>()
+  function showUses(clip?: Clip, position = head) {
+    const id = clip?.sequence ?? project.focus?.path.at(-1)?.seq
+    if (!id) throw Error('중첩 시퀀스를 선택하거나 열어 주세요.')
+    const frame = clip?.sequence ? clip.offset + (at(clip, position) ? position - clip.start : 0) : position
+    setUsage({ id, frame })
+    open('sequenceUses')
+  }
   function open(m: string) {
     pause()
     setModal(m)
@@ -1116,6 +1126,10 @@ function App({ s }: { s: Session }) {
           !p.clips.some((c) => isVideo(c.lane) && s.picked.includes(c.id))
         )
           throw Error('영상을 선택하세요.')
+        if (control.name === 'sequenceUses') {
+          showUses(item)
+          return { awaitingSelection: true }
+        }
         if (control.name === 'sequencePath' && !p.focus) throw Error('중첩 시퀀스 안에서 경로를 확인하세요.')
         if (control.name === 'cameraAudio' && !item?.rig) throw Error('멀티캠을 적용한 컷을 선택하세요.')
         if (
@@ -1127,6 +1141,8 @@ function App({ s }: { s: Session }) {
         if (control.name === 'mask' && !item?.adjustment) throw Error('조정 레이어를 먼저 선택하세요.')
         open(control.name)
         return { awaitingSelection: true }
+      case 'find_sequence':
+        return sequenceUsagePage(project, control.sequence, control.sourceFrame, control.offset)
       case 'find_source': {
         const uses = sourceUses(project, control.asset, control.sourceFrame)
         const offset = control.offset ?? 0
@@ -1793,6 +1809,7 @@ function App({ s }: { s: Session }) {
           ) : (
             <Inspector
               nest={() => open('nest')}
+              uses={() => showUses(item)}
               independent={() => open('independent')}
               expand={() => open('expandSequence')}
               inside={() => item && act({ type: 'openSequence', id: item.id })}
@@ -1993,8 +2010,27 @@ function App({ s }: { s: Session }) {
           }}
         />
       )}
+      {modal === 'sequenceUses' && usage && (
+        <SequenceUses
+          key={revision}
+          p={project}
+          sequence={usage.id}
+          initial={usage.frame}
+          close={() => setModal('')}
+          go={(id, f) => {
+            if (project.focus) {
+              if (!act({ type: 'closeSequence', depth: 0 }, id, f)) return
+            } else {
+              select(id)
+              seek(f)
+            }
+            setModal('')
+          }}
+        />
+      )}
       {modal === 'sequencePath' && project.focus && (
         <SequencePath
+          uses={(f) => showUses(undefined, f)}
           key={revision}
           p={project}
           sources={s.files}

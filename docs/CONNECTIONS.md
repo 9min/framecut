@@ -207,6 +207,7 @@ claude mcp add --transport stdio framecut -- "$(command -v node)" "$PWD/scripts/
 | `grade`로 모자이크 | `patch`에 `{"pixelSize":36}`을 넣고 적용합니다. 4~216 사이 정수, 해제는 `null`입니다. 빠른 명령은 `모자이크 72`, `모자이크 끄기`입니다. |
 | `adjustment` | `a`부터 `b` 직전까지 적용합니다. `preset`은 `neutral`, `mono`, `soft`, `vivid` 중 하나입니다. `opacity`는 0~100, `lane`을 생략하면 위쪽 영상 트랙에 배치합니다. |
 | `nest` | `ids`와 선택 사항인 `name`으로 시퀀스를 만듭니다. |
+| 시퀀스 사용 위치 | `editor_transport`의 `control`에 `{"type":"find_sequence","sequence":"시퀀스 ID","sourceFrame":91,"offset":0}`을 주면 각 단계의 트림을 거쳐 메인에 놓인 구간을 최대 100개 반환합니다. `sourceFrame` 생략 시 전체 배치를 검색합니다. `a`와 `b`는 메인 구간, `from`과 `to`는 내부 구간으로 끝은 제외합니다. `at`은 해당 장면의 메인 프레임입니다. `clipId`는 메인 배치, `via`는 단계별 클립 ID입니다. `hidden`은 트랙 숨김과 클립 비활성화를 반영합니다. `시퀀스 사용 위치 열기` 또는 `open_panel`의 `name`에 `sequenceUses`를 지정해 목록을 엽니다. |
 | 시퀀스 경로 확인 | 중첩 안에서 `시퀀스 경로 열기` 또는 `editor_transport`의 `control`에 `{"type":"open_panel","name":"sequencePath"}`를 지정합니다. 브라우저에서 상위 합성 화면을 비교할 수 있습니다. 이미지가 모델에 전달되지 않습니다. |
 | `openSequence`, `closeSequence` | 열 때는 타임라인 배치의 `id`를 넣습니다. 닫을 때는 기본 한 단계씩 이동합니다. `{"type":"closeSequence","depth":0}`은 메인으로 돌아갑니다. `depth`는 메인을 0으로 하는 절대 단계이고 현재보다 작은 정수만 받습니다. 돌아갈 때 실제로 열었던 클립을 선택하고 각 배치에서 잘라낸 시간만큼 재생 위치를 보정합니다. `path`에서 현재 단계, `sequences`에서 재사용 가능한 소스 정보를 확인합니다. |
 | `independentSequence` | `id`에 선택한 중첩 클립 ID를 넣고 `name`으로 새 이름을 지정할 수 있습니다. 클립 ID와 배치, 원본 파일은 유지합니다. 사본 안의 시퀀스와 클립 ID는 새로 부여하므로 `editor_context`를 다시 읽으세요. |

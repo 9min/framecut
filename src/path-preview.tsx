@@ -8,13 +8,14 @@ import type { Sources } from './media.ts'
 import './path-preview.css'
 
 type Props = {
+  uses: (frame: number) => void
   p: Project
   head: number
   sources: Sources
   close: () => void
   go: (depth: number, head: number, selection: string) => void
 }
-export function SequencePath({ p, head, sources, close, go }: Props) {
+export function SequencePath({ p, head, sources, close, go, uses }: Props) {
   const path = p.focus!.path
   const name = p.sequences!.find((s) => s.id === path.at(-1)!.seq)!.name
   const [compare, toggle] = useState(false)
@@ -155,6 +156,10 @@ export function SequencePath({ p, head, sources, close, go }: Props) {
           <small>잘라낸 구간에 있을 때는 가장 가까운 끝점으로 맞춥니다.</small>
         )}
       </div>
+
+      <button className="secondary wide" style={{ marginTop: 12 }} onClick={() => uses(position)}>
+        현재 시퀀스 사용 위치
+      </button>
     </Modal>
   )
 }

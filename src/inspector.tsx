@@ -44,6 +44,7 @@ import { fill, Icon, NumberBox } from './ui.tsx'
 type Props = {
   nest: () => void
   inside: () => void
+  uses: () => void
   independent: () => void
   expand: () => void
   presets: () => void
@@ -82,6 +83,7 @@ export function Inspector({
   nest,
   inside,
   independent,
+  uses,
   expand,
   multicam,
   microphones,
@@ -384,6 +386,10 @@ export function Inspector({
                 <small>
                   {seq.clips.length}컷 · {tc(seq.frames)}
                 </small>
+              </button>
+              <button className="secondary wide seq-open" onClick={uses}>
+                <Layers size={15} />
+                시퀀스 사용 위치
               </button>
               <button
                 className="secondary wide seq-open"

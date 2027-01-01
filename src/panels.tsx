@@ -77,6 +77,7 @@ export const CameraAudio = onDemand(() => import('./camera-audio-ui.tsx').then((
 export const ColorPresetDialog = onDemand(() => import('./preset-ui.tsx').then((m) => m.ColorPresetDialog))
 export const MatchColorDialog = onDemand(() => import('./match-color-ui.tsx').then((m) => m.MatchColorDialog))
 export const BalanceDialog = onDemand(() => import('./balance-ui.tsx').then((m) => m.BalanceDialog))
+export const SequenceUses = onDemand(() => import('./sequence-uses-ui.tsx').then((m) => m.SequenceUses))
 export const SequencePath = onDemand(() => import('./path-preview.tsx').then((m) => m.SequencePath))
 export const PolygonPanel = onDemand(() => import('./polygon-ui.tsx').then((m) => m.PolygonPanel))
 export const MaskTracker = onDemand(() => import('./mask-tracker.tsx').then((m) => m.MaskTracker))

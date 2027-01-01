@@ -99,6 +99,18 @@ await project('sequence-nav', async ({ page, click, key, jump, btn, input, shot 
     const inner = await apply(parent, { type: 'openSequence', id: parent.clips.find((c) => c.sequence).id })
     assert.equal(inner.head, 91)
     assert.equal(inner.path.length, 2)
+    const positions = await call('editor_transport', {
+      projectId: inner.projectId,
+      revision: inner.revision,
+      control: { type: 'find_sequence', sequence: inner.path.at(-1), sourceFrame: 91 },
+    })
+    assert.equal(positions.total, 2)
+    assert.deepEqual(
+      positions.uses.map((x) => x.at),
+      [91, 331],
+    )
+    assert.equal(positions.uses[1].clipId, id)
+    assert.equal((await call('editor_context')).head, 91)
     await call('editor_transport', {
       projectId: inner.projectId,
       revision: inner.revision,

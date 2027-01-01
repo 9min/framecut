@@ -156,6 +156,7 @@ node scripts/verify_release.mjs local
 | 일반 클립과 조정 레이어의 반전·페더 경계, 다시 열기와 60프레임 출력 | `RUN=edges npm run test:browser -- soft-mask track-mask mosaic` |
 | 조정 레이어 안팎의 모자이크와 120프레임 MP4 세부 무늬 변화 | `RUN=pixels npm run test:browser -- mosaic grade adjustment` |
 | 중첩과 메인의 같은 장면 비교, 상위 흑백 레이어와 잘라낸 경계, 이동·취소와 MCP | `RUN=compare npm run test:browser -- path-preview sequence-nav sequence` |
+| 세 번 배치한 시퀀스의 잘린 구간 제외, 내부 장면의 사용 위치, 메인 이동·취소와 MCP | `RUN=uses npm run test:browser -- sequence-uses sequence-nav path-preview` |
 | 같은 시퀀스의 두 번째 배치, 깊이 두 단계에서 이동·트림·복원, 채팅과 MCP의 재생 위치 | `RUN=nav npm run test:browser -- sequence-nav sequence independent mcp` |
 | 중첩 시퀀스 하나만 펼치고 저장·복원 후 240프레임과 스테레오 오디오 대조 | `RUN=expand npm run test:browser -- unpack sequence-volume sequence transition` |
 | 중첩 시퀀스의 페이드·음량 키, 공유 배치와 분할 후 WAV·AAC 대비 | `RUN=nested npm run test:browser -- sequence-volume sequence independent` |

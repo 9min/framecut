@@ -2,6 +2,7 @@ import { scopeNames, type ScopeMode } from './scope-types.ts'
 import { isOutputRate, isBitrateMbps } from './output-rates.ts'
 import type { Transport } from './commands.ts'
 import { tc, FPS, type Project } from './model.ts'
+import { sequenceUsagePage } from './sequence-uses.ts'
 import { sourceUses } from './match.ts'
 
 const panels = {
@@ -20,6 +21,7 @@ const panels = {
   mask: '마스크 추적',
   polygon: '다각형 마스크',
   sequencePath: '시퀀스 경로',
+  sequenceUses: '시퀀스 사용 위치',
   colorPresets: '색상 프리셋',
   matchColor: '색 맞추기',
   whiteBalance: '화이트 밸런스',
@@ -230,6 +232,13 @@ export function describeView(c: Transport, p: Project, head: number): string {
       return '타임라인 확대 · ' + c.factor + '배'
     case 'open_panel':
       return panels[c.name] + ' 열기'
+    case 'find_sequence': {
+      const page = sequenceUsagePage(p, c.sequence, c.sourceFrame, c.offset)
+      return [
+        page.name + ' · 메인 사용 구간 ' + page.total + '개',
+        ...page.uses.map((x) => x.lane + ' ' + span(x.a, x.b) + (x.hidden ? ' · 숨김' : '')),
+      ].join('\n')
+    }
     case 'open_source':
     case 'find_source': {
       const asset = p.assets.find((a) => a.id === c.asset)

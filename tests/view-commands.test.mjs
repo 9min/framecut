@@ -2,12 +2,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { viewRequest, describeView } from '../src/view-commands.ts'
 import { agentReply, transport } from '../src/commands.ts'
-import { blank, clip } from '../src/model.ts'
+import { blank, clip, edit } from '../src/model.ts'
 
 test('viewer preview covers every transport command with an explicit action', () => {
   const p = blank()
   p.assets = [{ id: 'a', name: '기준', kind: 'video', frames: 600 }]
   p.clips = [clip(p.assets[0], 0)]
+  const nested = edit(p, { type: 'nest', ids: [p.clips[0].id], name: '인터뷰' })
   const samples = [
     '3.5초로 이동',
     '미디어에만 가져오기',
@@ -60,11 +61,12 @@ test('viewer preview covers every transport command with an explicit action', ()
     { type: 'zoom', factor: 2 },
     { type: 'open_source', asset: 'a' },
     { type: 'find_source', asset: 'a', sourceFrame: 5 },
+    { type: 'find_sequence', sequence: nested.clips[0].sequence, sourceFrame: 5 },
     { type: 'transcribe' },
   )
   for (const x of samples) {
     assert.ok(transport.safeParse(x).success, JSON.stringify(x))
-    assert.ok(describeView(x, p, 0).length)
+    assert.ok(describeView(x, x.type === 'find_sequence' ? nested : p, 0).length)
   }
   assert.deepEqual(
     new Set(samples.map((x) => x.type)),
