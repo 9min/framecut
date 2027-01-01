@@ -65,6 +65,20 @@ try {
   assert.equal(peak.operations[0].patch.gain, peak.peak.next)
   assert.ok(Math.abs(peak.peak.db - peak.peak.gain + peak.peak.next + 6) < 0.002)
   assert.equal((await invoke('editor_context')).revision, revision)
+  for (const type of ['lift', 'ripple']) {
+    const zone = await invoke('edit_preview', {
+      ...scope,
+      operations: [{ type, a: 30, b: 60, lanes: ['V1'] }],
+    })
+    assert.equal(zone.framesAfter, type === 'lift' ? 600 : 570)
+    assert.match(zone.changes[0], /V1/)
+  }
+  await invoke(
+    'edit_preview',
+    { ...scope, operations: [{ type: 'lift', a: 30, b: 60, lanes: ['A2'] }] },
+    true,
+  )
+  assert.equal((await invoke('editor_context')).revision, revision)
   const audio = await invoke('edit_preview', {
     ...scope,
     operations: [

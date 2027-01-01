@@ -1,5 +1,6 @@
 import { DuckPanel } from './duck-ui.tsx'
 import { PeakPanel } from './normalize-ui.tsx'
+import { ZonePanel } from './zone-ui.tsx'
 import { TrackPanel } from './tracks-ui.tsx'
 import { isAudio, isVideo, layout } from './tracks.ts'
 import { AttributeDialog } from './attributes-ui.tsx'
@@ -331,6 +332,13 @@ function App({ s }: { s: Session }) {
       return
     }
     act({ type: 'split', id: c.id, frame: f }, c.id, f)
+  }
+  function zone(ripple = false) {
+    if (!region) {
+      message('I와 O로 편집할 구간을 먼저 지정하세요.')
+      return
+    }
+    open(ripple ? 'extract' : 'lift')
   }
   function rippleEdge(side: 'left' | 'right') {
     try {
@@ -773,6 +781,8 @@ function App({ s }: { s: Session }) {
           else message('전환을 적용할 앞쪽 클립을 선택하세요.')
         },
         KeyK: pause,
+        Semicolon: () => zone(),
+        Quote: () => zone(true),
         KeyQ: () => rippleEdge('left'),
         KeyW: () => rippleEdge('right'),
         KeyL: () => {
@@ -1199,6 +1209,7 @@ function App({ s }: { s: Session }) {
       <div className="timeline-zone" style={{ height: tlHeight }}>
         <Timeline
           manage={() => open('tracks')}
+          editRegion={() => zone()}
           files={s.files}
           {...{
             p,
@@ -1238,6 +1249,20 @@ function App({ s }: { s: Session }) {
       )}
       {modal === 'duck' && <DuckPanel s={s} act={act} close={() => setModal('')} />}
       {modal === 'normalize' && <PeakPanel s={s} close={() => setModal('')} />}
+      {(modal === 'lift' || modal === 'extract') && region && (
+        <ZonePanel
+          p={project}
+          {...region}
+          mode={modal === 'lift' ? 'lift' : 'ripple'}
+          close={() => setModal('')}
+          apply={(op) => {
+            if (act(op, '', region.a)) {
+              setRange({})
+              setModal('')
+            }
+          }}
+        />
+      )}
       {modal === 'tracks' && <TrackPanel p={project} act={act} close={() => setModal('')} />}
       {modal === 'mixer' && (
         <MixerPanel
@@ -1278,6 +1303,7 @@ function App({ s }: { s: Session }) {
               '위·아래 트랙으로 이동': 'Alt + ↑ ↓',
               '클립 켜기 · 끄기': '⌘·Ctrl + U',
               '삭제 · 리플 삭제': 'Delete · Shift + Delete',
+              '구간 들어내기 · 리플 미리보기': "I O 후 ; / '",
               '구간 시작 · 끝': 'I O',
               '앞 · 뒤 리플 트림': 'Q W',
               '이후 선택 · 현재 트랙만': 'A / A 후 Shift+클릭',

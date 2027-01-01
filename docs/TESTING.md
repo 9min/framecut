@@ -33,6 +33,7 @@ node scripts/verify_release.mjs local
 | 확인할 작업 | 실행 명령 |
 | --- | --- |
 | 트랙 추가·세로 이동·원본 포함 백업과 OTIO | `RUN=tracks npm run test:browser -- tracks track-move exchange` |
+| 트랙별 구간 편집과 두 MP4의 프레임 번호, 독립 오디오 비교 | `RUN=zone npm run test:browser -- zone` |
 | 게인, 페이드, 정규화, 덕킹과 내장 음향 분리 | `RUN=sound npm run test:browser -- detach normalize volume duck mixer fades` |
 | 재생 중 선택·분할·취소와 네 화면 탐색 | `RUN=playback npm run test:browser -- live live-cuts layers` |
 

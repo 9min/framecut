@@ -53,6 +53,17 @@
 
 [Premiere 소스 모니터](https://helpx.adobe.com/premiere/desktop/get-started/source-and-program-monitor-adjustments/set-in-and-out-points-in-the-source-monitor.html), [그룹 편집](https://helpx.adobe.com/uk/premiere/desktop/edit-projects/change-clip-sequence/group-clips.html), [키보드 단축키](https://helpx.adobe.com/premiere/desktop/get-started/keyboard-shortcuts/default-keyboard-shortcuts.html)의 작업 순서를 참고했습니다. 위 표와 편집기 단축키 창에서 Framecut에 배정된 키를 확인하세요.
 
+### 음악을 유지하면서 영상 2초만 비우거나 당기기
+
+1. 3초 지점에서 I를, 5초 지점에서 O를 누릅니다. 아웃 지점은 편집 범위에서 빠집니다.
+2. **구간 편집**에서 **해제**를 누른 다음 V1만 체크합니다. 잠긴 트랙은 고를 수 없습니다.
+3. **들어내기**를 선택하면 3초부터 5초 직전까지 영상이 비고 뒤 클립은 그대로 남습니다. **리플 삭제**는 V1의 뒤 클립을 2초 당깁니다. 미리보기에서 트랙별 결과와 전체 시퀀스 길이를 확인합니다.
+4. **1개 트랙에 적용**을 누릅니다. 실수하면 한 번에 실행 취소할 수 있습니다.
+
+구간을 잡은 다음 세미콜론 키로 들어내기, 작은따옴표 키로 리플 삭제 미리보기를 엽니다. 이 창에서는 체크한 트랙에만 적용되며 시퀀스 마커가 움직이지 않습니다. 빈 구간이 맨 끝에 오면 시퀀스 길이는 마지막 남은 클립의 끝으로 줄어듭니다. 음악과 영상이 같은 클립이라면 먼저 **오디오 분리**로 소리를 별도 트랙에 놓으세요.
+
+[Kdenlive의 구간 들어내기와 추출](https://docs.kdenlive.org/en/user_interface/menu/sequence_menu.html), [Premiere의 대상 트랙 선택](https://helpx.adobe.com/ca/premiere/desktop/edit-projects/intro-to-editing/work-with-clips-on-the-timeline-using-track-targeting.html)을 참고했습니다.
+
 ### 여러 컷에 같은 속성 붙여넣기
 
 효과를 맞춘 클립 하나를 선택하고 ⌘ 또는 Ctrl과 C를 누릅니다. Shift를 누른 채 대상 클립들을 고릅니다. 복사한 원본이 선택에 남아 있어도 적용 대상에서 빠집니다. **속성 붙여넣기** 아이콘을 누르거나 macOS에서는 ⌘+Option+V, Windows에서는 Ctrl+Alt+V를 사용합니다. [Premiere 효과 붙여넣기](https://helpx.adobe.com/premiere/desktop/add-video-effects/apply-video-effects/copy-and-paste-clip-effects.html)의 조작을 참고했습니다.

@@ -1,5 +1,5 @@
 import { isAudio as isAudioTrack } from './tracks.ts'
-import { nextLane, type Channel } from './tracks.ts'
+import { nextLane, type Channel, type Lane } from './tracks.ts'
 import { themes } from './titles.ts'
 import { rippleTrim } from './model.ts'
 import { type Op, plan } from './commands.ts'
@@ -222,10 +222,19 @@ export function parseCommands(
       const a = frame(span[1]),
         b = frame(span[2]),
         what = span[3]
-      if (/^(?:리플\s*)?삭제$/.test(what)) op = { type: 'ripple', a, b }
+      const zone = what.match(
+        /^(?:((?:[VA][1-8]|T1)(?:\s+(?:[VA][1-8]|T1))*)\s+)?(들어내기|리프트|(?:리플\s*)?삭제)$/i,
+      )
+      if (zone)
+        op = {
+          type: /들어내기|리프트/.test(zone[2]) ? 'lift' : 'ripple',
+          a,
+          b,
+          lanes: zone[1]?.toUpperCase().split(/\s+/) as Lane[] | undefined,
+        }
       else if (/^자막\s+./.test(what))
         op = { type: 'caption', a, b, text: what.replace(/^자막\s+/, '').replace(/^["“]|["”]$/g, '') }
-      else throw Error('구간 뒤에 “리플 삭제” 또는 “자막 내용”을 입력하세요.')
+      else throw Error('구간 뒤에 “V1 들어내기”, “리플 삭제” 또는 “자막 내용”을 입력하세요.')
     } else if (cut || s === '분할' || s === '마커') {
       const f = cut ? frame(cut[1]) : head
       if ((cut?.[2] || s) === '마커') op = { type: 'marker', frame: f }

@@ -47,6 +47,7 @@ import {
 import { layout, isVideo, isAudio } from './tracks.ts'
 import { Icon, fill } from './ui.tsx'
 type Props = {
+  editRegion: () => void
   manage: () => void
   files: Sources
   follow: React.RefObject<(f: number) => void>
@@ -268,6 +269,7 @@ type Drag = {
   dirty: boolean
 }
 export function Timeline({
+  editRegion,
   manage,
   files,
   follow,
@@ -624,9 +626,14 @@ export function Timeline({
           onClick={() => setRange({ ...range, b: range.b === current() ? undefined : current() })}
         />
         {range.a !== undefined && range.b !== undefined && (
-          <button className="range-label" title="구간 해제" onClick={() => setRange({})}>
-            {tc(range.a)} – {tc(range.b)} ×
-          </button>
+          <>
+            <button className="zone-open" onClick={editRegion} title="구간 편집 · 들어내기 또는 리플 삭제">
+              구간 편집
+            </button>
+            <button className="range-label" title="구간 해제" onClick={() => setRange({})}>
+              {tc(range.a)} – {tc(range.b)} ×
+            </button>
+          </>
         )}
         <div className="zoom right">
           <Icon icon={ZoomOut} label="축소 (-)" onClick={() => zoomTo(zoom / 1.4)} />

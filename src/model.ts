@@ -231,6 +231,7 @@ export const actions = {
   split: '분할',
   remove: '삭제',
   ripple: '리플 삭제',
+  lift: '구간 들어내기',
   lock: '트랙 잠금',
   mute: '트랙 표시 및 음소거',
   rename: '이름 변경',
@@ -262,7 +263,7 @@ export type Action =
   | { type: 'import'; assets: Asset[]; clips: Clip[] }
   | { type: 'change'; id: string; patch: Partial<Clip> }
   | { type: 'split'; id: string; frame: number }
-  | { type: 'ripple'; a: number; b: number }
+  | { type: 'ripple' | 'lift'; a: number; b: number; lanes?: Lane[] }
   | { type: 'remove'; id: string }
   | { type: 'lock' | 'mute'; lane: Lane }
   | { type: 'marker'; frame: number }
@@ -620,15 +621,36 @@ export function edit(p: Project, a: Action): Project {
       update(r, { start: r.start + a.delta, len: r.len - a.delta, offset: r.offset + a.delta })
       break
     }
+    case 'lift':
     case 'ripple': {
-      const d = a.b - a.a
-      guard(d > 0 && a.a >= 0 && a.b <= duration(p), '리플 삭제할 구간을 선택하세요.')
+      const d = a.b - a.a,
+        ripple = a.type === 'ripple'
+      guard(
+        Number.isSafeInteger(a.a) && Number.isSafeInteger(a.b) && d > 0 && a.a >= 0 && a.b <= duration(p),
+        '편집할 인·아웃 구간을 확인하세요.',
+      )
+      const selected = a.lanes && new Set(a.lanes)
+      if (selected) {
+        guard(selected.size > 0 && selected.size === a.lanes!.length, '대상 트랙을 중복 없이 선택하세요.')
+        const available = new Set<Lane>(['T1', ...layout(p).order])
+        for (const lane of selected) {
+          guard(available.has(lane), lane + ' 트랙이 없습니다.')
+          writable(lane)
+        }
+      }
       q.clips = []
+      let changed = false
       for (const c of p.clips) {
-        if (stop(c) <= a.a || p.locks[c.lane]) {
+        if (
+          stop(c) <= a.a ||
+          p.locks[c.lane] ||
+          (selected && !selected.has(c.lane)) ||
+          (!ripple && c.start >= a.b)
+        ) {
           q.clips.push(c)
           continue
         }
+        changed = true
         if (c.start >= a.b) {
           q.clips.push({ ...c, start: c.start - d })
           continue
@@ -639,11 +661,15 @@ export function edit(p: Project, a: Action): Project {
             ...c,
             id: c.start < a.a ? id() : c.id,
             offset: c.offset + a.b - c.start,
-            start: a.a,
+            start: ripple ? a.a : a.b,
             len: stop(c) - a.b,
           })
       }
-      q.markers = p.markers.filter((f) => f < a.a || f >= a.b).map((f) => (f >= a.b ? f - d : f))
+      // Sequence-wide ripple has always carried the sequence markers with the edit.
+      // A track-scoped edit leaves them anchored to the other lanes.
+      if (ripple && !selected)
+        q.markers = p.markers.filter((f) => f < a.a || f >= a.b).map((f) => (f >= a.b ? f - d : f))
+      if (selected || !ripple) guard(changed, '대상 트랙에서 편집할 클립을 찾지 못했습니다.')
       break
     }
   }
