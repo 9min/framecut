@@ -17,4 +17,22 @@ for ext, adapter in [('otio','otio_json'),('edl','cmx_3600')]:
         assert len(timeline.audio_tracks())==1
         assert timeline.tracks.markers[0].marked_range.start_time.value==180
     results[ext]=dict(frames=540, cuts=cuts, adapter=adapter)
+# Validate the stack exported by the browser after a full archive restore.
+# Legacy evidence directories only contain the two simple cut lists.
+multi = folder / 'tracks.otio'
+if multi.exists():
+    timeline = otio.adapters.read_from_file(str(multi), adapter_name='otio_json')
+    video = [track.name for track in timeline.video_tracks()]
+    audio = [track.name for track in timeline.audio_tracks()]
+    tracks = timeline.metadata['Framecut']['tracks']
+    assert video == ['V1', 'V3', 'V2'], video
+    assert audio == [lane + ' sound' for lane in video], audio
+    assert list(tracks['order']) == ['V2', 'V3', 'V1', 'A1', 'A2']
+    assert tracks['names']['V3'] == '인서트' and tracks['names']['A2'] == '대사'
+    for track in timeline.tracks:
+        clips = list(track.find_clips())
+        assert len(clips) == 1 and clips[0].duration().to_frames(30) == 300
+        expected = 'B.mp4' if track.name.startswith('V2') else 'A.mp4'
+        assert clips[0].media_reference.target_url == expected
+    results['stack'] = dict(frames=300, video=video, audio=audio, order=list(tracks['order']))
 print(json.dumps(dict(version=otio.__version__,results=results),indent=2))
