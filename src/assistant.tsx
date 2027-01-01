@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowUp, AudioLines, Check, Command, Undo2, X } from 'lucide-react'
 import { duration, tc, type Project } from './model.ts'
-import type { Op } from './commands.ts'
+import type { Op, Transport } from './commands.ts'
+import { describeView, viewRequest } from './view-commands.ts'
 import type { Session } from './store.ts'
 import { loudnessGain, measurement, unit } from './loudness.ts'
 import { analyze as detect, analysisRequest, measureMaster } from './analyze.ts'
@@ -16,9 +17,11 @@ type Draft = {
   message?: string
   resolved?: (applied: boolean) => void
   detected?: Op[]
+  view?: { control: Transport; context: string }
 }
 export function Assistant({
   s,
+  runControl,
   range,
   seek,
   speech,
@@ -27,6 +30,7 @@ export function Assistant({
   undo,
 }: {
   range?: { a: number; b: number }
+  runControl: (control: Transport) => void
   s: Session
   speech: () => void
   seek: (n: number) => void
@@ -55,7 +59,37 @@ export function Assistant({
     asset = p.assets.find((a) => a.id === item?.asset)
   const selected =
     s.picked.length > 1 ? s.picked.length + '개 클립' : asset?.name || item?.text || '선택한 클립 없음'
+  function viewContext(control: Transport) {
+    return JSON.stringify([
+      s.picked,
+      range,
+      control.type === 'match_frame' || (control.type === 'prepare_export' && control.format === 'png')
+        ? s.state.head
+        : null,
+    ])
+  }
+  function previewView(control: Transport, message?: string, resolved?: Draft['resolved']) {
+    setError('')
+    setProposal({
+      project: p,
+      changes: [describeView(control, p, s.state.head)],
+      revision,
+      view: { control, context: viewContext(control) },
+      message,
+      resolved,
+    })
+  }
   async function analyze() {
+    if (!ai && !audio && !scene) {
+      const view = viewRequest(text)
+      if (view) {
+        const { transport } = await import('./commands.ts')
+        const parsed = transport.safeParse(view)
+        if (parsed.success) previewView(parsed.data)
+        else setError('조작할 시각이나 범위를 확인하세요.')
+        return
+      }
+    }
     if (
       !audio &&
       !scene &&
@@ -252,6 +286,24 @@ export function Assistant({
       setProposal(undefined)
       return
     }
+    if (proposal.view) {
+      const { control, context } = proposal.view
+      try {
+        if (viewContext(control) !== context) throw Error('선택이나 구간이 변경되었습니다. 다시 요청하세요.')
+        runControl(control)
+        setLog([
+          ...log.slice(-1),
+          control.type === 'prepare_import' ? '파일 선택 요청' : proposal.changes[0].split('\n')[0],
+        ])
+        proposal.resolved?.(true)
+        setText('')
+        setError('')
+      } catch (e) {
+        setError(e instanceof Error ? e.message : String(e))
+      }
+      setProposal(undefined)
+      return
+    }
     pause()
     s.commit(proposal.project)
     proposal.resolved?.(true)
@@ -278,9 +330,13 @@ export function Assistant({
         {proposal ? (
           <>
             {proposal.message && <div className="agent-answer">{proposal.message}</div>}
-            <p>
-              예상 길이 {tc(duration(p))} → {tc(duration(proposal.project))}
-            </p>
+            {proposal.view ? (
+              <p>화면 조작 미리보기</p>
+            ) : (
+              <p>
+                예상 길이 {tc(duration(p))} → {tc(duration(proposal.project))}
+              </p>
+            )}
             {proposal.detected && (
               <div className="scan-count">
                 <strong>
@@ -446,6 +502,9 @@ export function Assistant({
                     '디졸브 18프레임',
                     '장면 찾아서 분할',
                     '자동 자막',
+                    '미디어에만 가져오기',
+                    '미리보기 540p',
+                    'MP4 내보내기 준비',
                     '오디오 분리',
                     '피크 정규화 -1dBFS',
                     '0.7초 이상 무음 앞뒤 0.1초 남기고 줄여',
@@ -474,7 +533,7 @@ export function Assistant({
         )}
         {ai && (
           <div hidden={!!proposal}>
-            <AgentUI key={p.id} s={s} range={range} pause={pause} onPlan={setProposal} />
+            <AgentUI key={p.id} s={s} range={range} pause={pause} onPlan={setProposal} onView={previewView} />
           </div>
         )}
         {loading && (
@@ -513,7 +572,11 @@ export function Assistant({
               disabled={revision !== proposal.revision || (!!proposal.detected && !checked.some(Boolean))}
               onClick={apply}
             >
-              한 번에 적용
+              {proposal.view
+                ? proposal.view.control.type === 'prepare_import'
+                  ? '파일 선택'
+                  : '화면 조작 실행'
+                : '한 번에 적용'}
             </button>
           </>
         ) : (

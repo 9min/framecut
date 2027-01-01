@@ -1,0 +1,53 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { viewRequest, describeView } from '../src/view-commands.ts'
+import { agentReply, transport } from '../src/commands.ts'
+import { blank, clip } from '../src/model.ts'
+
+test('viewer preview covers every transport command with an explicit action', () => {
+  const p = blank()
+  p.assets = [{ id: 'a', name: '기준', kind: 'video', frames: 600 }]
+  p.clips = [clip(p.assets[0], 0)]
+  const samples = [
+    '3.5초로 이동',
+    '미디어에만 가져오기',
+    '타임라인에 가져오기',
+    '0.5초부터 2초까지 구간 설정',
+    '구간 해제',
+    '구간 반복 켜기',
+    '미리보기 720p',
+    '안전 영역 끄기',
+    '스냅 켜기',
+    '오디오 믹서 열기',
+    '원본 프레임 찾기',
+    '재생',
+    '일시 정지',
+    '세로 버전 비교',
+    '구간 WAV 내보내기',
+    'PNG 내보내기',
+  ].map(viewRequest)
+  assert.deepEqual(samples[0], { type: 'seek', frame: 105 })
+  assert.deepEqual(samples[3], { type: 'range', a: 15, b: 60 })
+  assert.equal(viewRequest('미디어 가져오기\n재생'), undefined)
+  samples.push(
+    { type: 'zoom', factor: 2 },
+    { type: 'open_source', asset: 'a' },
+    { type: 'find_source', asset: 'a', sourceFrame: 5 },
+    { type: 'transcribe' },
+  )
+  for (const x of samples) {
+    assert.ok(transport.safeParse(x).success, JSON.stringify(x))
+    assert.ok(describeView(x, p, 0).length)
+  }
+  assert.deepEqual(
+    new Set(samples.map((x) => x.type)),
+    new Set(transport.options.map((x) => x.shape.type.value)),
+  )
+})
+test('model messages must isolate playback and editing, and cannot supply file locations', () => {
+  const ask = { message: '화면', operations: [], control: { type: 'prepare_import', destination: 'media' } }
+  assert.ok(agentReply.safeParse(ask).success)
+  assert.ok(!agentReply.safeParse({ ...ask, operations: [{ type: 'marker', frame: 35 }] }).success)
+  for (const key of ['path', 'url', 'code'])
+    assert.ok(!agentReply.safeParse({ ...ask, control: { ...ask.control, [key]: 'unused' } }).success)
+})

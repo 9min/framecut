@@ -11,6 +11,18 @@ const { srv, code } = await serve(
     if (input.prompt === '그 마커가 어디였지?') return { message: '3초에 마커가 있습니다.', operations: [] }
     if (input.prompt === '조금 더 뒤에')
       return { message: '4초로 제안합니다.', operations: [{ type: 'marker', frame: 120 }] }
+    if (input.prompt === '재생 위치 옮겨줘')
+      return { message: '2초로 이동을 제안합니다.', operations: [], control: { type: 'seek', frame: 60 } }
+    if (input.prompt === '화면 작게')
+      return { message: '540p', operations: [], control: { type: 'quality', size: 540 } }
+    if (input.prompt === '섞인 응답')
+      return { message: 'invalid', operations: [{ type: 'marker', frame: 30 }], control: { type: 'play' } }
+    if (input.prompt === '파일 모으기')
+      return {
+        message: '원본 후보를 선택하세요.',
+        operations: [],
+        control: { type: 'prepare_import', destination: 'media' },
+      }
     if (input.prompt === 'bad')
       return { message: 'invalid', operations: [{ type: 'execute', command: 'invalid' }] }
     return {
@@ -110,6 +122,32 @@ try {
   await btn('기록 지우기').click()
   assert.equal(await history.count(), 0)
   assert.equal(calls.length, 5)
+  await request('재생 위치 옮겨줘')
+  await btn('화면 조작 실행').waitFor()
+  assert.notEqual(await page.locator('.stage canvas').getAttribute('data-frame'), '60')
+  await btn('취소').click()
+  await request('재생 위치 옮겨줘')
+  await btn('화면 조작 실행').click()
+  await page.locator('.stage canvas[data-frame="60"]').waitFor()
+  await request('섞인 응답')
+  await page.locator('.agent-ui [role=alert]').waitFor()
+  await btn('지시 수정').click()
+  assert.equal(await page.locator('.marker').count(), 1)
+  await btn('Claude').click()
+  await request('화면 작게')
+  await btn('화면 조작 실행').click()
+  assert.equal(await page.getByLabel('미리보기 해상도').inputValue(), '540')
+  const received = await request('파일 모으기')
+  assert.equal(received.project.head, 60)
+  await btn('파일 선택').waitFor()
+  await page.screenshot({ path: folder + '/import-approval.png' })
+  const count = await page.locator('.clip').count()
+  const next = page.waitForEvent('filechooser')
+  await btn('파일 선택').click()
+  await (await next).setFiles('.loop/media/B.mp4')
+  await btn('B.mp4 미리보기').waitFor()
+  assert.equal(await page.locator('.clip').count(), count)
+  assert.equal(calls.length, 10)
   assert.deepEqual(errors, [])
   writeFileSync(
     folder + '/agent.json',
@@ -117,7 +155,9 @@ try {
       {
         testMode: 'fake model, actual loopback HTTP',
         providers: calls.map((x) => x.provider),
-        rejectedInvalid: 1,
+        rejectedInvalid: 2,
+        approvedControls: 3,
+        declinedControls: 1,
         approved: 2,
         undo: 1,
         rawMediaSent: false,

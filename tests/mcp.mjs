@@ -18,7 +18,8 @@ const btn = (name) => page.getByRole('button', { name, exact: true })
 const tools = []
 const invoke = async (name, args = {}, expectError = false) => {
   const r = await client.callTool({ name, arguments: args })
-  const value = JSON.parse(r.content[0].text)
+  const text = r.content[0].text
+  const value = r.isError && text.startsWith('Input validation error:') ? { error: text } : JSON.parse(text)
   assert.equal(!!r.isError, expectError, value.error || 'unexpected response')
   tools.push([name, r.isError ? 'rejected' : 'ok'])
   return value
@@ -184,6 +185,25 @@ try {
   await invoke('editor_seek', { ...scope, frame: 210, select: ctx.clips[1].id })
   await page.waitForSelector('canvas[data-frame="210"]')
   const command = (control) => invoke('editor_transport', { ...scope, control })
+  let picked = 0
+  page.on('filechooser', () => picked++)
+  const awaiting = await command({ type: 'prepare_import', destination: 'media' })
+  assert.equal(awaiting.awaitingSelection, true)
+  assert.equal(awaiting.destination, 'media')
+  await btn('파일 선택').waitFor()
+  assert.equal(picked, 0)
+  await page.keyboard.press('Escape')
+  const invalidPath = await invoke(
+    'editor_transport',
+    { ...scope, control: { type: 'prepare_import', destination: 'media', path: '/not-a-user-selection' } },
+    true,
+  )
+  assert.match(invalidPath.error, /path/)
+  assert.equal((await invoke('editor_context')).revision, revision)
+  await command({ type: 'seek', frame: 175 })
+  await page.locator('.stage canvas[data-frame="175"]').waitFor()
+  await command({ type: 'seek', frame: 210 })
+  await page.locator('.stage canvas[data-frame="210"]').waitFor()
   await command({ type: 'zoom', factor: 2 })
   await page.waitForFunction(
     () =>

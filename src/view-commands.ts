@@ -1,0 +1,113 @@
+import type { Transport } from './commands.ts'
+import { tc, FPS, type Project } from './model.ts'
+import { sourceUses } from './match.ts'
+
+const panels = {
+  project: '프로젝트',
+  keys: '키보드 단축키',
+  mixer: '오디오 믹서',
+  exchange: '컷 목록 교환',
+  tracks: '트랙 관리',
+  normalize: '피크 정규화',
+  duck: '오디오 덕킹',
+}
+
+export function viewRequest(text: string): Transport | undefined {
+  if (text.trim().includes('\n')) return
+  const line = text.trim().replace(/\s+/g, '').replace(/해줘$/, '')
+  const seconds = '(\\d+(?:\\.\\d+)?)초'
+  const head = line.match(new RegExp('^' + seconds + '(?:로|에)(?:이동|탐색)$'))
+  if (head) return { type: 'seek', frame: Math.round(+head[1] * FPS) }
+  const mark = line.match(new RegExp('^' + seconds + '부터' + seconds + '까지구간(?:설정|지정)$'))
+  if (mark) return { type: 'range', a: Math.round(+mark[1] * FPS), b: Math.round(+mark[2] * FPS) }
+  const quality = line.match(/^미리보기(?:해상도)?(360|540|720|1080)p?$/i)
+  if (quality) return { type: 'quality', size: +quality[1] as 360 | 540 | 720 | 1080 }
+  const toggle = line.match(/^(구간반복|반복|안전영역|스냅)(켜기|끄기)$/)
+  if (toggle)
+    return {
+      type: toggle[1] === '스냅' ? 'snap' : toggle[1] === '안전영역' ? 'guides' : 'repeat',
+      on: toggle[2] === '켜기',
+    }
+  if (/^(미디어(?:에만)?|원본|파일)가져오기$/.test(line))
+    return { type: 'prepare_import', destination: 'media' }
+  if (/^타임라인에?가져오기$/.test(line)) return { type: 'prepare_import', destination: 'timeline' }
+  if (line === '구간해제') return { type: 'clear_range' }
+  if (line === '재생') return { type: 'play' }
+  if (line === '일시정지' || line === '재생정지') return { type: 'pause' }
+  if (line === '원본프레임찾기') return { type: 'match_frame' }
+  if (line === '세로버전비교') return { type: 'compare_vertical' }
+  const out = line.match(/^(구간)?(MP4|WAV|PNG)내보내기(?:준비)?$/i)
+  if (out)
+    return {
+      type: 'prepare_export',
+      size: 1080,
+      format: out[2].toLowerCase() as 'mp4' | 'wav' | 'png',
+      useRange: !!out[1],
+    }
+  for (const [key, label] of Object.entries(panels)) {
+    if (line === label.replaceAll(' ', '') + '열기')
+      return { type: 'open_panel', name: key as keyof typeof panels }
+  }
+}
+
+export function describeView(c: Transport, p: Project, head: number): string {
+  const span = (a: number, b: number) => tc(a) + ' → ' + tc(b)
+  switch (c.type) {
+    case 'seek':
+      return '재생 위치 · ' + tc(c.frame)
+    case 'range':
+      return '구간 설정 · ' + span(c.a, c.b)
+    case 'clear_range':
+      return '재생 구간 해제'
+    case 'guides':
+    case 'repeat':
+    case 'snap':
+      return { guides: '안전 영역', repeat: '반복 재생', snap: '스냅' }[c.type] + (c.on ? ' 켜기' : ' 끄기')
+    case 'quality':
+      return '미리보기 해상도 · ' + c.size + 'p'
+    case 'zoom':
+      return '타임라인 확대 · ' + c.factor + '배'
+    case 'open_panel':
+      return panels[c.name] + ' 열기'
+    case 'open_source':
+    case 'find_source': {
+      const asset = p.assets.find((a) => a.id === c.asset)
+      if (!asset) throw Error('지정한 미디어를 찾을 수 없습니다.')
+      if (c.type === 'open_source')
+        return '소스 모니터 · ' + asset.name + (c.span ? '\n원본 구간 ' + span(c.span.a, c.span.b) : '')
+      const uses = sourceUses(p, c.asset, c.sourceFrame)
+      const offset = c.offset ?? 0
+      return [
+        asset.name + ' ' + tc(c.sourceFrame) + ' · 사용 구간 ' + uses.length + '개',
+        ...uses.slice(offset, offset + 100).map((u) => u.lane + ' ' + span(u.a, u.b)),
+      ].join('\n')
+    }
+    case 'match_frame':
+      return (
+        '원본 프레임 열기 · ' +
+        tc(c.frame ?? head) +
+        (c.clipId ? ' · ' + (p.clips.find((x) => x.id === c.clipId)?.lane ?? '클립 없음') : '')
+      )
+    case 'play':
+      return '미리보기 재생'
+    case 'pause':
+      return '미리보기 일시 정지'
+    case 'transcribe':
+      return '음성으로 편집 창 열기'
+    case 'compare_vertical':
+      return '세로 버전 비교 열기'
+    case 'prepare_import':
+      return c.destination === 'media'
+        ? '직접 파일을 선택해 미디어에만 추가'
+        : '직접 파일을 선택해 V1과 A1 끝에 추가'
+    case 'prepare_export':
+      if (c.format === 'png') return '저장 창 열기 · PNG · ' + c.size + 'p · 현재 프레임 ' + tc(head)
+      return [
+        '저장 창 열기',
+        (c.format ?? 'mp4').toUpperCase(),
+        c.format === 'wav' ? '오디오' : c.size + 'p',
+        c.useRange ? '선택 구간' : '전체',
+        ...(c.checkAudio ? ['음량 검수'] : []),
+      ].join(' · ')
+  }
+}

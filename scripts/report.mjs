@@ -21,6 +21,7 @@ const pairs = proxy.before.samples.map((ms, i) => [ms, proxy.after.samples[i]])
 const max = Math.ceil(Math.max(...pairs.flat()) / 50) * 50
 const labels = {
   m1: '기본 편집과 백업',
+  'view-commands': '채팅 화면 조작과 구간 WAV 저장',
   commands: '한국어 편집 명령',
   mcp: 'MCP 편집 승인',
   host: '외부 MCP 도구',

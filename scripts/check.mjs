@@ -14,6 +14,7 @@ const jobs = group.length
   : [
       'm1',
       'commands',
+      'view-commands',
       'mcp',
       'host',
       'agent',

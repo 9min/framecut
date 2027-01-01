@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowUp, ShieldCheck } from 'lucide-react'
+import type { Transport } from './commands.ts'
 import type { Session } from './store.ts'
 import type { ChatTurn } from './agent-input.ts'
 import type { Project } from './model.ts'
@@ -19,10 +20,12 @@ export function AgentUI({
   s,
   range,
   onPlan,
+  onView,
   pause,
 }: {
   range?: { a: number; b: number }
   s: Session
+  onView: (control: Transport, message: string, resolved: (applied: boolean) => void) => void
   onPlan: (p: {
     project: Project
     changes: string[]
@@ -32,6 +35,10 @@ export function AgentUI({
   }) => void
   pause: () => void
 }) {
+  const activeRange = useRef(range)
+  useLayoutEffect(() => {
+    activeRange.current = range
+  }, [range])
   const [code, setCode] = useState('')
   const [connection, setConnection] = useState<Connection>()
   const [provider, setProvider] = useState<Provider>('codex')
@@ -98,26 +105,25 @@ export function AgentUI({
         setProvider(enabled[0])
         setCode('')
       } else if (request) {
-        const { plan } = await import('./commands.ts')
+        const { plan, agentReply } = await import('./commands.ts')
         if (
           s.state.revision !== request.revision ||
           s.state.head !== request.head ||
+          activeRange.current?.a !== request.range?.a ||
+          activeRange.current?.b !== request.range?.b ||
           JSON.stringify(s.picked) !== JSON.stringify(request.selectedIds)
         ) {
           setRequest(undefined)
           throw Error('답변을 기다리는 동안 프로젝트가 바뀌었습니다. 다시 요청하세요.')
         }
-        if (
-          !Array.isArray(data.operations) ||
-          data.operations.length > 60 ||
-          typeof data.message !== 'string'
-        )
-          throw Error('제안을 해석할 수 없습니다.')
-        const draft = data.operations.length ? plan(s.state.project, data.operations) : undefined
+        const checked = agentReply.safeParse(data)
+        if (!checked.success) throw Error('제안을 해석할 수 없습니다.')
+        const { operations, control, message } = checked.data
+        const draft = operations.length ? plan(s.state.project, operations) : undefined
         const remember = (disposition: ChatTurn['disposition']) => {
           const turn: ChatTurn = {
             prompt: JSON.parse(request.json).prompt,
-            answer: data.message,
+            answer: message,
             disposition,
             revision: request.revision,
           }
@@ -125,11 +131,12 @@ export function AgentUI({
           setPrompt('')
         }
         setRequest(undefined)
-        if (draft)
+        if (control) onView(control, message, (applied) => remember(applied ? 'applied' : 'declined'))
+        else if (draft)
           onPlan({
             ...draft,
             revision: request.revision,
-            message: data.message,
+            message,
             resolved: (applied) => remember(applied ? 'applied' : 'declined'),
           })
         else remember('answer')

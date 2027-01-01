@@ -810,10 +810,20 @@ function App({ s }: { s: Session }) {
       message(e)
     }
   }
-  function runControl(control: Transport) {
+  function runControl(control: Transport, fromClick = false) {
     if (busy || document.querySelector('dialog[open]'))
       throw Error('열려 있는 창을 닫거나 현재 작업이 끝난 뒤에 요청하세요.')
     switch (control.type) {
+      case 'prepare_import': {
+        const mediaOnly = control.destination === 'media'
+        if (fromClick) chooseFiles(mediaOnly)
+        else setModal(mediaOnly ? 'importMedia' : 'importTimeline')
+        return { awaitingSelection: true, destination: control.destination }
+      }
+      case 'seek':
+        if (control.frame > total) throw Error('시퀀스 안의 위치를 선택하세요.')
+        seek(control.frame)
+        break
       case 'range':
         if (control.b <= control.a || control.b > total) throw Error('시퀀스 안에 구간을 설정하세요.')
         pause()
@@ -880,6 +890,8 @@ function App({ s }: { s: Session }) {
         return { awaitingSelection: true }
       case 'prepare_export':
         if (!total || (control.useRange && !region)) throw Error('내보내기 구간을 먼저 설정하세요.')
+        if (control.format === 'png' && control.useRange)
+          throw Error('PNG는 현재 프레임만 저장할 수 있습니다.')
         if (control.format === 'png' && control.checkAudio)
           throw Error('음량 검수는 MP4와 WAV에서만 사용할 수 있습니다.')
         open('export')
@@ -1364,6 +1376,7 @@ function App({ s }: { s: Session }) {
         {right &&
           (assist ? (
             <Assistant
+              runControl={(control) => runControl(control, true)}
               speech={() => open('speech')}
               key={p.id}
               range={region}
@@ -1515,6 +1528,26 @@ function App({ s }: { s: Session }) {
           }}
           close={() => setModal('')}
         />
+      )}
+      {(modal === 'importMedia' || modal === 'importTimeline') && (
+        <Modal title="MCP · 로컬 파일 가져오기" close={() => setModal('')}>
+          <p>
+            {modal === 'importMedia'
+              ? '선택한 파일을 미디어에만 추가합니다.'
+              : '선택한 파일을 타임라인의 V1과 A1 끝에 추가합니다.'}
+          </p>
+          <p>연결된 도구에서 파일명과 길이 등 편집 정보를 조회할 수 있습니다. 파일은 직접 선택하세요.</p>
+          <button
+            className="primary wide"
+            onClick={() => {
+              setModal('')
+              chooseFiles(modal === 'importMedia')
+            }}
+          >
+            <FolderOpen size={16} />
+            파일 선택
+          </button>
+        </Modal>
       )}
       {modal === 'keys' && (
         <Modal title="키보드 단축키" close={() => setModal('')}>

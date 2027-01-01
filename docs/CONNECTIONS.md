@@ -20,6 +20,19 @@ B.mp4 음량 -6dB
 
 특정 트랙만 편집할 때는 `3초부터 5초까지 V1 T1 들어내기` 또는 `3초부터 5초까지 V1 리플 삭제`처럼 트랙을 적습니다. MCP의 `edit_preview`에서도 `{"type":"lift","a":90,"b":150,"lanes":["V1","T1"]}`로 뒤 클립을 남기고 해당 구간을 비웁니다. `type`을 `ripple`로 바꾸면 뒤 클립을 앞으로 당깁니다. `lanes`를 명시하면 시퀀스 마커는 제자리에 남습니다. 잠긴 트랙이나 없는 트랙을 명시하면 전체 요청이 거절됩니다.
 
+### 채팅에서 화면 조작하기
+
+빠른 명령에서 화면 조작은 한 번에 하나씩 입력합니다. **변경 미리보기**를 누른 뒤 조작할 위치와 내용을 확인하세요. 앱에서 연결한 Codex와 Claude도 화면 조작을 제안할 수 있습니다. **화면 조작 실행**을 누르면 적용됩니다. 위치 이동과 미리보기 설정은 편집 실행 취소 목록에 쌓이지 않습니다.
+
+| 목적 | 빠른 명령 |
+| --- | --- |
+| 재생과 위치 | `재생`, `일시 정지`, `3.5초로 이동`, `원본 프레임 찾기` |
+| 구간 | `1초부터 4초까지 구간 설정`, `구간 반복 켜기`, `구간 해제` |
+| 미리보기와 도구 | `미리보기 540p`, `안전 영역 켜기`, `스냅 끄기`, `트랙 관리 열기`, `오디오 믹서 열기` |
+| 파일 | `미디어에만 가져오기`, `타임라인에 가져오기`, `구간 WAV 내보내기`, `MP4 내보내기 준비`, `PNG 내보내기` |
+
+**파일 선택**은 브라우저의 파일 창을 엽니다. 로컬 파일 경로나 URL을 제안에 넣을 수 없습니다. 내보내기는 저장 창을 열어 형식과 범위를 설정합니다. 실제 파일 저장은 사용자가 선택합니다. 앱에서 받는 모델 응답은 편집 목록과 화면 조작을 동시에 포함할 수 없습니다.
+
 ### 앱에서 Codex 또는 Claude에 요청하기
 
 별도 터미널에서 원하는 공급자의 `OPENAI_API_KEY` 또는 `ANTHROPIC_API_KEY` 환경 변수를 설정한 뒤 프로젝트 폴더에서 `npm run agent`를 실행합니다. 모델은 앱에서 전송을 승인한 뒤에만 호출됩니다. API 사용료가 발생할 수 있습니다. 키를 프로젝트 파일, 브라우저 입력칸, 채팅 메시지에 넣지 마세요.
@@ -61,10 +74,12 @@ claude mcp add --transport stdio framecut -- "$(command -v node)" "$PWD/scripts/
 - “현재 프로젝트를 읽고 첫 클립의 1초~3초에 확대 키프레임을 제안해. 승인 후 세로 도입부 비교 창을 열어줘.”처럼 요청합니다. 편집기에서 변경 요청을 검토하고 승인합니다.
 - `editor_loudness`에 현재 `projectId`, `revision`과 `"measurement":{"targetLufs":-16,"ceiling":-1}`을 보내면 마스터의 통합 음량과 트루 피크, 제안 게인을 반환합니다. `measurement` 안에 `"range":{"a":30,"b":150}`를 추가하면 해당 구간만 측정하고 변경은 제안하지 않습니다. 측정은 읽기 전용이며 전체 측정에서 반환한 `operations`를 `edit_preview`로 검토할 수 있습니다. 로컬 편집 명령에는 `마스터 음량 측정` 또는 `마스터 -16 LUFS 트루 피크 -1 dBTP`를 입력하세요.
 - `editor_select`로 여러 클립을 선택합니다. `editor_analyze`로 선택한 원본에서 컷 후보, 무음 구간, 피크를 로컬로 분석해 편집을 제안합니다. 예를 들어 `analysis`에 `{"type":"normalize","targetDb":-3}`을 전달하면 변경 전후 게인과 측정 피크, 적용할 작업이 반환됩니다. 선택한 음악의 덕킹은 `{"type":"duck","lane":"V1","reductionDb":12}`처럼 다른 트랙을 기준으로 요청합니다. 분석 결과는 승인 전에는 반영되지 않습니다.
+- `editor_transport`의 `control`에 `{"type":"prepare_import","destination":"media"}`를 전달하면 편집기에서 원본을 고를 수 있습니다. 즉시 반환되는 `awaitingSelection`은 대기 상태입니다. 직접 **파일 선택**을 누르고 가져오기가 끝나면 `editor_context`로 최신 원본 ID와 리비전을 확인합니다. 대상이 `timeline`이면 V1과 A1 끝에 배치합니다. `{"type":"seek","frame":105}`는 3.5초로 이동합니다.
 - `editor_transport`의 `control`에 `{"type":"prepare_export","format":"mp4","useRange":false,"size":1080,"checkAudio":true}`를 넣으면 **출력 후 음량 검수**를 켜고 저장 창을 엽니다. 사용자가 실제 저장을 결정합니다. MP4나 WAV를 검수한 뒤 `editor_context`의 `viewer.outputAudio`에서 파일명과 미디어 데이터 없이 측정값을 확인할 수 있습니다. `before`에는 인코딩 전 통합 음량과 트루 피크가 담깁니다. `peakFrame`은 재생할 오디오의 시작을 0으로 계산합니다. `start`는 시퀀스의 출력 시작 프레임입니다. 프로젝트 리비전이 달라지거나 다음 출력을 마치면 이전 측정값을 제외합니다.
 - `editor_context`의 `viewer.playback`에서 현재 또는 직전 재생의 미리보기 해상도, 그린 프레임 수, 누락 수와 첫 누락 위치, 최대 간격(ms), 영상 대기열 고갈과 오디오 예약 지연 횟수를 읽습니다. 처음 재생하기 전에는 `null`입니다. `firstMissed`가 숫자이면 `editor_seek`로 해당 프레임을 검토할 수 있습니다. 값이 0인 경우도 첫 프레임의 누락을 뜻합니다.
 - `editor_context`로 프로젝트와 리비전을 읽고 `editor_seek`로 이동합니다. `editor_transport`로 재생, 범위, 화질, 확대, 안내선, 스냅, 소스 모니터, 믹서, 세로 버전 비교, 교환 및 내보내기 창을 제어합니다. `edit_preview`가 반환한 제안을 `edit_apply`로 승인 요청합니다. `history_undo`와 `history_redo`도 편집기 승인이 필요합니다. 다운로드 위치는 편집기에서 선택합니다.
 
+- `editor_transport`의 `control`에 `{"type":"prepare_import","destination":"media"}`를 전달하면 편집기에서 원본을 고를 수 있습니다. 즉시 반환되는 `awaitingSelection`은 대기 상태입니다. 직접 **파일 선택**을 누르고 가져오기가 끝나면 `editor_context`로 최신 원본 ID와 리비전을 확인합니다. 대상이 `timeline`이면 V1과 A1 끝에 배치합니다. `{"type":"seek","frame":105}`는 3.5초로 이동합니다.
 - `editor_transport`의 `control`에 `{"type":"match_frame","frame":124}`를 전달하면 시퀀스에서 124번 프레임에 해당하는 원본을 엽니다. `frame`을 생략하면 재생 헤드를 사용합니다. 특정 클립의 `clipId`를 지정할 수 있으며, 결과의 `asset`과 `sourceFrame`으로 원본과 해당 위치를 확인합니다. 기존 소스 IN·OUT은 유지됩니다.
 
 - 원본에서 시퀀스 쪽으로 찾으려면 `editor_transport`에 `{"type":"find_source","asset":"원본 ID","sourceFrame":31}`을 지정합니다. `uses`에는 해당 프레임을 쓴 클립과 트랙, 시퀀스의 시작 프레임 `a`와 끝 다음 프레임 `b`가 담깁니다. 100건을 넘으면 `offset`을 100씩 늘려 조회합니다.
