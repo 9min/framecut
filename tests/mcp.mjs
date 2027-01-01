@@ -582,6 +582,26 @@ try {
   assert.deepEqual(withLevels.volume, [{ frame: 1, db: -4.5 }])
   assert.deepEqual(withLevels.fadeIn, { a: 0, b: 9 })
   assert.equal(audible.frames, updated.frames)
+  const unpack = await invoke('edit_preview', {
+    projectId,
+    revision: audible.revision,
+    operations: [{ type: 'expandSequence', id: entry.id }],
+  })
+  assert.match(unpack.changes[0], /시퀀스 펼치기 · 현장음 · 1개 클립/)
+  await confirm('edit_apply', {
+    projectId,
+    revision: audible.revision,
+    previewId: unpack.previewId,
+    requestId: 'test-unpack',
+  })
+  const expanded = await invoke('editor_context')
+  assert.equal(expanded.frames, audible.frames)
+  assert.ok(!expanded.clips.some((x) => x.id === entry.id))
+  assert.ok(expanded.sequences.some((s) => s.id === entry.sequence))
+  const restored = expanded.clips.find((x) => x.lane === music.lane && x.start === music.start)
+  assert.equal(restored.asset, music.asset)
+  assert.deepEqual(restored.fadeIn, { a: music.offset, b: music.offset + 9 })
+  assert.ok(restored.volume.every((k) => k.db === -4.5))
   await btn('MCP 연결').click()
   await btn('연결 해제').click()
   await page.getByText('연결 해제됨').waitFor()

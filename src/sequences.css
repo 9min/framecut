@@ -95,3 +95,52 @@
   pointer-events: none;
   background: #14223752;
 }
+
+.expand-name {
+  display: block;
+  overflow-wrap: anywhere;
+  font-weight: 560;
+}
+.nest-form > .expand-bars {
+  display: block;
+  margin: 12px 0;
+  padding: 12px;
+  background: #14161a;
+  border: 1px solid #ffffff10;
+  border-radius: 8px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  max-height: 38dvh;
+  overflow-y: auto;
+}
+.expand-time {
+  display: flex;
+  justify-content: space-between;
+  color: #b9c1ce;
+  margin: 0 36px 8px 32px;
+}
+.expand-row {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 24px minmax(0, 1fr) 28px;
+  gap: 8px;
+  padding-block: 4px;
+}
+.expand-row span {
+  color: #b9c1ce;
+  text-align: right;
+}
+.expand-row svg {
+  width: 100%;
+  height: 16px;
+  background: #21252b;
+  fill: #80b1ed;
+  stroke: #15171b;
+  border-radius: 3px;
+}
+.expand-row:has([aria-label^='A']) svg {
+  fill: var(--mint);
+}
+.expand-row:has([aria-label^='T']) svg {
+  fill: #ffcf86;
+}

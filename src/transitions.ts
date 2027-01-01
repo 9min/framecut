@@ -13,9 +13,16 @@ export type Exit = { kind: Effect; frames: number; target: string }
 export type TransitionEdit = { type: 'transition'; id: string; kind: Effect | 'none'; frames?: number }
 export const neighbour = (p: Project, c: Clip) =>
   p.clips.find((x) => x.lane === c.lane && x.start === c.start + c.len)
+export function transitionIssue(c: Clip, next?: Clip) {
+  if (c.sequence || next?.sequence) return '중첩 시퀀스를 펼치거나 내부 컷을 선택한 뒤 전환을 적용하세요.'
+  if (c.adjustment || next?.adjustment) return '조정 레이어 대신 영상이나 사진 두 개를 이어 붙이세요.'
+  return ''
+}
 export function exitEdit(p: Project, c: Clip, a: TransitionEdit): Exit | undefined {
   if (a.kind === 'none') return
   const next = neighbour(p, c)
+  const issue = transitionIssue(c, next)
+  if (issue) throw Error(issue)
   if (!next || !isVideo(c.lane)) throw Error('같은 영상 트랙에 두 클립을 붙여 주세요.')
   const limit = Math.min(150, c.len, next.len)
   const frames = a.frames ?? Math.min(18, limit)

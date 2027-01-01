@@ -138,6 +138,7 @@ claude mcp add --transport stdio framecut -- "$(command -v node)" "$PWD/scripts/
 | `nest` | `ids`와 선택 사항인 `name`으로 시퀀스를 만듭니다. |
 | `openSequence`, `closeSequence` | 열 때는 타임라인 배치의 `id`를 넣습니다. 닫을 때는 인자가 없습니다. `path`에서 현재 단계, `sequences`에서 재사용 가능한 소스 정보를 확인합니다. |
 | `independentSequence` | `id`에 선택한 중첩 클립 ID를 넣고 `name`으로 새 이름을 지정할 수 있습니다. 클립 ID와 배치, 원본 파일은 유지합니다. 사본 안의 시퀀스와 클립 ID는 새로 부여하므로 `editor_context`를 다시 읽으세요. |
+| `expandSequence` | `id`에 펼칠 배치의 클립 ID를 지정합니다. 빠른 명령은 `시퀀스 펼치기` 또는 `중첩 풀기`입니다. 적용 후 `editor_context`에서 새 클립 ID를 확인하세요. 원래 시퀀스와 더 안쪽의 시퀀스는 유지됩니다. |
 | `placeSequence` | `sequence`에 재사용할 시퀀스 ID, `lane`에 빈 구간이 있는 영상 트랙, `frame`에 시작 프레임을 넣습니다. |
 
 ### 외부 MCP 도구를 편집기에 연결하기

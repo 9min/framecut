@@ -21,6 +21,7 @@ const total = (key) => results.reduce((s, r) => s + r[key], 0)
 const pairs = proxy.before.samples.map((ms, i) => [ms, proxy.after.samples[i]])
 const max = Math.ceil(Math.max(...pairs.flat()) / 50) * 50
 const labels = {
+  unpack: '중첩 시퀀스를 원래 트랙으로 펼치고 MP4·공유 사본 대조',
   'sequence-volume': '중첩 배치의 음량 곡선, 분할 후 WAV·AAC와 공유 사본 검사',
   'multicam-dense': '매 프레임 전환하는 240컷 멀티캠 편집 창',
   'multicam-trim': '멀티캠 롤 편집, 컷 교체와 MP4 전환 위치',

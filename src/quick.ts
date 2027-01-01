@@ -124,6 +124,7 @@ export function parseCommands(
     const independent = s.match(/^(?:시퀀스\s*)?독립\s*사본(?:\s+(.+))?$/)
     const nest = s.match(/^(?:시퀀스\s*)?중첩(?:\s+(.+))?$/)
     if (s === '시퀀스 열기' || s === '중첩 열기') op = { type: 'openSequence', id: selection }
+    else if (/^(시퀀스|중첩)\s*(펼치기|풀기)$/.test(s)) op = { type: 'expandSequence', id: selection }
     else if (s === '상위 시퀀스로' || s === '시퀀스 닫기') op = { type: 'closeSequence' }
     else if (media) {
       const originals = q.assets.filter((asset) => asset.name === media[1])

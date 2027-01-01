@@ -3,6 +3,7 @@ import { ChevronLeft, Layers, ListVideo, Plus } from 'lucide-react'
 import { tc, type Project, type Action } from './model.ts'
 import { members } from './selection.ts'
 import { Modal } from './ui.tsx'
+import { expansion } from './expand-sequence.ts'
 import { sequenceEdit, independentTarget } from './sequences.ts'
 import './sequences.css'
 
@@ -183,6 +184,94 @@ export function IndependentDialog({
           </button>
         </footer>
       </form>
+    </Modal>
+  )
+}
+
+export function ExpandDialog({
+  p,
+  id,
+  act,
+  close,
+}: {
+  p: Project
+  id: string
+  act: (a: Action) => boolean
+  close: () => void
+}) {
+  let info: ReturnType<typeof expansion> | undefined
+  let issue = ''
+  try {
+    info = expansion(p, id)
+  } catch (e) {
+    issue = (e as Error).message
+  }
+  const nested = info?.parts.filter((c) => c.sequence).length ?? 0
+  return (
+    <Modal title="시퀀스 펼치기" close={close}>
+      <div className="nest-form">
+        {info && (
+          <>
+            <b className="expand-name">
+              {info.source.name} · {info.parts.length}개 클립
+            </b>
+            <div className="expand-bars">
+              <div className="expand-time">
+                <span>{tc(info.entry.start)}</span>
+                <span>{tc(info.entry.start + info.entry.len)}</span>
+              </div>
+              {info.lanes.map((lane) => {
+                const { entry, parts } = info
+                const list = parts.filter((c) => c.lane === lane)
+                return (
+                  <div className="expand-row" key={lane}>
+                    <b>{lane}</b>
+                    <svg
+                      viewBox={'0 0 ' + entry.len + ' 14'}
+                      preserveAspectRatio="none"
+                      role="img"
+                      aria-label={lane + ' ' + list.length + '개 클립'}
+                    >
+                      <path
+                        d={list
+                          .map((c) => 'M' + (c.start - entry.start) + ' 1h' + c.len + 'v12h-' + c.len + 'Z')
+                          .join('')}
+                        vectorEffect="non-scaling-stroke"
+                      />
+                    </svg>
+                    <span>{list.length}</span>
+                  </div>
+                )
+              })}
+            </div>
+            {!!info.added.length && <p>추가할 트랙 · {info.added.join(' · ')}</p>}
+            <p>
+              선택한 구간을 원래 트랙에 복사하고 이 배치를 교체합니다. 원본 시퀀스와 다른 배치는 유지됩니다.
+            </p>
+            {nested > 0 && <p>안쪽에 있는 중첩 시퀀스 {nested}개는 묶인 상태로 남습니다.</p>}
+            {p.focus && <p>현재 편집 중인 상위 시퀀스를 공유하는 모든 배치가 함께 바뀝니다.</p>}
+          </>
+        )}
+        {issue && (
+          <p role="alert" className="warning">
+            {issue}
+          </p>
+        )}
+        <footer>
+          <button type="button" className="secondary" onClick={close}>
+            취소
+          </button>
+          <button
+            className="primary"
+            disabled={!info}
+            onClick={() => {
+              if (info && act({ type: 'expandSequence', id })) close()
+            }}
+          >
+            개별 컷으로 펼치기
+          </button>
+        </footer>
+      </div>
     </Modal>
   )
 }

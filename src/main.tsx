@@ -40,7 +40,7 @@ import { rippleTrim } from './model.ts'
 import { parseCaptions, serializeCaptions } from './captions.ts'
 import { Command } from 'lucide-react'
 import { openings } from './vertical.ts'
-import { IndependentDialog, NestDialog, SequenceBack } from './sequences-ui.tsx'
+import { ExpandDialog, IndependentDialog, NestDialog, SequenceBack } from './sequences-ui.tsx'
 import { cameraRun } from './multicam.ts'
 import type { Take } from './takes.tsx'
 import { Pairing } from './pairing.tsx'
@@ -392,6 +392,14 @@ function App({ s }: { s: Session }) {
             .querySelector('[data-lane="' + lane + '"]')
             ?.scrollIntoView({ block: 'nearest', inline: 'nearest' }),
         )
+      }
+      if (a.type === 'expandSequence') {
+        const i = before.clips.findIndex((c) => c.id === a.id)
+        const pieces = next.clips.slice(i, i + next.clips.length - before.clips.length + 1)
+        const selected = pieces.find((x) => at(x, s.state.head)) ?? pieces[0]
+        sel = selected.id
+        if (!at(selected, s.state.head)) f = selected.start
+        message(pieces.length + '개 클립으로 펼쳤습니다.')
       }
       if (a.type === 'adjustment') sel = next.clips.at(-1)?.id
       s.commit(next, sel, keep ? s.state.head : f, files)
@@ -1466,6 +1474,7 @@ function App({ s }: { s: Session }) {
             <Inspector
               nest={() => open('nest')}
               independent={() => open('independent')}
+              expand={() => open('expandSequence')}
               inside={() => item && act({ type: 'openSequence', id: item.id })}
               multicam={multicam}
               duck={() => open('duck')}
@@ -1533,6 +1542,9 @@ function App({ s }: { s: Session }) {
           act={act}
           close={() => setModal('')}
         />
+      )}
+      {modal === 'expandSequence' && item && (
+        <ExpandDialog key={revision} p={project} id={item.id} act={act} close={() => setModal('')} />
       )}
       {modal === 'independent' && item && (
         <IndependentDialog key={item.id} p={project} id={item.id} act={act} close={() => setModal('')} />

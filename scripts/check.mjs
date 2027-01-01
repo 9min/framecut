@@ -66,6 +66,7 @@ const jobs = group.length
       'adjustment',
       'sequence',
       'sequence-volume',
+      'unpack',
       'independent',
       'sequence-perf',
       'sequence-layers',

@@ -6,6 +6,7 @@ import {
   transitionKinds,
   transitionNames,
   neighbour,
+  transitionIssue,
   repeats,
   type Effect,
   type TransitionEdit,
@@ -23,7 +24,9 @@ export function TransitionUI({
   dispatch: (a: TransitionEdit) => void
   seek: (n: number) => void
 }) {
-  const next = neighbour(p, c)
+  const adjacent = neighbour(p, c)
+  const issue = transitionIssue(c, adjacent)
+  const next = issue ? undefined : adjacent
   const max = Math.min(150, c.len, next?.len ?? 0)
   const [kind, choose] = useState<Effect>('dissolve')
   const [frames, set] = useState(18)
@@ -107,7 +110,8 @@ export function TransitionUI({
               </>
             ) : (
               <small>
-                바로 이어지는 두 영상이나 사진 중 앞쪽을 선택하세요. 각 클립에 최소 2프레임이 필요합니다.
+                {issue ||
+                  '바로 이어지는 두 영상이나 사진 중 앞쪽을 선택하세요. 각 클립에 최소 2프레임이 필요합니다.'}
               </small>
             )}
           </div>

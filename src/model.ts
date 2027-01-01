@@ -6,6 +6,7 @@ import {
   type Focus,
   type SequenceEdit,
 } from './sequences.ts'
+import { expandSequence } from './expand-sequence.ts'
 import { alignRecording, type RecordingEdit } from './recording.ts'
 import { addAdjustment, checkLayer, type AdjustmentEdit } from './adjustment.ts'
 import { checkAngles, cutCameras, type CameraEdit, type CameraRefine, type Angle } from './multicam.ts'
@@ -278,6 +279,7 @@ export const actions = {
   syncRecording: '외부 녹음 정렬',
   nest: '시퀀스 중첩',
   independentSequence: '시퀀스 독립 사본',
+  expandSequence: '시퀀스 펼치기',
   openSequence: '시퀀스 열기',
   closeSequence: '상위 시퀀스로',
   placeSequence: '시퀀스 배치',
@@ -285,6 +287,7 @@ export const actions = {
 export type Action =
   | RecordingEdit
   | SequenceEdit
+  | { type: 'expandSequence'; id: string }
   | AdjustmentEdit
   | CameraEdit
   | CameraRefine
@@ -647,6 +650,8 @@ export function edit(p: Project, a: Action): Project {
     case 'syncRecording':
       q.clips = alignRecording(p, a)
       break
+    case 'expandSequence':
+      return validate(expandSequence(p, a.id))
     case 'nest':
     case 'independentSequence':
     case 'openSequence':

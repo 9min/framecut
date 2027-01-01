@@ -309,7 +309,17 @@
 
 지금 연 상위 시퀀스 자체가 여러 곳에서 공유된다면 그 안의 변경도 함께 반영됩니다. 그중 한 곳만 바꾸려면 메인 타임라인에서 이 기능을 사용하세요. [Premiere의 중첩 편집 동작](https://helpx.adobe.com/premiere/desktop/edit-projects/edit-nested-sequences/about-nested-sequences.html)과 [Kdenlive의 시퀀스](https://docs.kdenlive.org/en/cutting_and_assembling/sequence.html)를 참고했습니다.
 
-최대 8단계까지 중첩할 수 있습니다. 배속, 클립 사이 전환, 음량 키프레임은 내부 클립에서 조절하세요. 시퀀스가 스스로를 포함하는 편집, 전환을 반으로 가르는 선택, 믹서 솔로 중의 중첩은 차단합니다. OTIO·EDL 컷 목록을 저장할 때는 원본 컷이 놓인 시퀀스를 여세요. [Premiere의 중첩 시퀀스](https://helpx.adobe.com/ca/premiere/desktop/edit-projects/edit-nested-sequences/nest-a-sequence-in-another-sequence.html)와 [Kdenlive의 시퀀스 메뉴](https://docs.kdenlive.org/en/user_interface/menu/sequence_menu.html)를 참고했습니다.
+최대 8단계까지 중첩할 수 있습니다. 배속과 클립 사이 전환은 내부 클립에서 조절하세요. 시퀀스가 스스로를 포함하는 편집, 전환을 반으로 가르는 선택, 믹서 솔로 중의 중첩은 차단합니다. OTIO·EDL 컷 목록을 저장할 때는 원본 컷이 놓인 시퀀스를 여세요. [Premiere의 중첩 시퀀스](https://helpx.adobe.com/ca/premiere/desktop/edit-projects/edit-nested-sequences/nest-a-sequence-in-another-sequence.html)와 [Kdenlive의 시퀀스 메뉴](https://docs.kdenlive.org/en/user_interface/menu/sequence_menu.html)를 참고했습니다.
+
+#### 시퀀스를 개별 컷으로 펼치기
+
+한 배치의 컷 순서를 바꾸거나 개별 컷을 다른 편집기로 넘길 때 사용합니다.
+
+1. 상위 타임라인에서 배치를 선택하고 **속성 → 시퀀스 펼치기**를 누릅니다. 트랙별 미리보기에서 돌아올 클립 수와 위치, 새로 필요한 트랙을 확인합니다.
+2. **개별 컷으로 펼치기**를 누릅니다. 현재 배치가 사용하는 부분만 한 단계 펼쳐집니다. 트림한 시작점, 연결 그룹, 양쪽 컷이 포함된 전환을 유지합니다. 배치의 음량과 내부 음량 키는 해당 소리의 시간에 맞춰 합칩니다.
+3. 펼친 일반 컷을 수정해도 라이브러리의 시퀀스와 다른 배치는 유지됩니다. 더 안쪽의 중첩 클립은 원본과 계속 연결됩니다. 한 단계 더 펼치거나 **독립 사본 만들기**로 분리할 수 있습니다. 전체 변경은 한 번에 실행 취소할 수 있습니다.
+
+트랙이 잠겨 있거나 다른 컷과 충돌하면 안내된 트랙을 확인하세요. 합성 순서가 바뀌거나 내부 조정 레이어가 바깥 영상에 영향을 주는 경우에도 펼치기를 막습니다. 배치 전체에 걸린 변형이나 색 보정, 잘린 전환, 겹친 페이드, 그대로 옮길 수 없는 믹서 설정은 먼저 조정하세요. 안쪽 마커는 원래 시퀀스에 남습니다.
 
 ### 여러 컷에 같은 색 보정 적용하기
 

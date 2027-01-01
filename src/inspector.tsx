@@ -19,6 +19,7 @@ import { useState } from 'react'
 import {
   PanelsTopLeft,
   Layers,
+  UnfoldHorizontal,
   AudioLines,
   Split,
   ChevronDown,
@@ -42,6 +43,7 @@ type Props = {
   nest: () => void
   inside: () => void
   independent: () => void
+  expand: () => void
   multicam: () => void
   normalize: () => void
   duck: () => void
@@ -71,6 +73,7 @@ export function Inspector({
   nest,
   inside,
   independent,
+  expand,
   multicam,
   normalize,
   duck,
@@ -305,6 +308,13 @@ export function Inspector({
                 title="이 배치와 그 안의 시퀀스를 별도로 편집합니다."
               >
                 <Copy size={15} /> 독립 사본 만들기
+              </button>
+              <button
+                className="secondary wide seq-open"
+                onClick={expand}
+                title="현재 배치에서 사용하는 컷만 상위 타임라인에 복사합니다."
+              >
+                <UnfoldHorizontal size={15} /> 시퀀스 펼치기
               </button>
               {audioControls}
             </>
